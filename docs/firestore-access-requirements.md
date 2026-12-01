@@ -148,6 +148,22 @@ allow those starting values on create and nothing else.
 Players read their own `prizePayouts` records (the app's ladder Summary shows a
 prize under review); admins read all of them.
 
+## Paid ladder payments
+
+Entry payments and payment accounts are written only by Cloud Functions
+(`createLadderEntryPayment`, `confirmLadderEntryPayment`, `refundLadderEntry`,
+`stripeWebhook`, `onLadderParticipantJoined`, `onLadderTeamJoined`,
+`settleLadderPayments`, `createPrizeBankLink`, `refreshPrizeBankAccount`).
+Prize payouts' cash fields (`cashStatus`, `cashSent`, `transferIds`) and
+`profileDetail.cashWon` are written only by `onLadderPrizePayoutWritten` and
+`settleLadderPayments`. Clients never write any of them.
+
+| Path | Who reads | Rule the joins depend on |
+|---|---|---|
+| `ladders/{ladderId}/entryPayments/{entrantKey}` | A player named in its `playerIds` | On a paid ladder (`entryFee > 0`), the `ladderParticipants/{userId}` create needs `entryPayments/{userId}` with `status == "paid"`, and the `ladderTeams/{teamKey}` create needs `entryPayments/{teamKey}` with `status == "paid"`. No client writes. |
+| `paymentAccounts/{userId}` | That player | No client writes. |
+| `ladders/{ladderId}` `entryRefundsDue`, `entryRefundsSettledAt` | Anyone who reads the ladder | Set by `processLadderPhases` when it cancels a paid ladder, cleared by `settleLadderPayments`. An admin cancelling a paid ladder from the website must also set `entryRefundsDue: true`. |
+
 ## Account strikes
 
 A player's account strikes are derived from their upheld `reports` (any

@@ -304,11 +304,9 @@ describe("a ladder with fewer than 128 registrations", () => {
     expect(await ladderData("L127")).toMatchObject({
       status: LADDER_STATUS.CANCELLED,
       cancelledReason: LADDER_CANCELLED_REASON.TOO_FEW_REGISTRATIONS,
+      entryRefundsDue: true,
     });
     expect(await tieCount("L127")).toBe(0);
-    expect(console.log).toHaveBeenCalledWith(
-      expect.stringContaining("Refund stub: ladder L127 would refund 127"),
-    );
 
     const all = await notifications();
     expect(all).toHaveLength(127);

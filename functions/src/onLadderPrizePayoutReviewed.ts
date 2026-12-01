@@ -16,7 +16,6 @@ import { formatLadderPrizeWon } from "courtchamps-shared/helpers";
 
 import { buildPrizeAwardUpdate } from "./helpers/prizeAwards";
 import { notifyLadderPlayers } from "./helpers/notifyLadderPlayers";
-import { payHeldLadderPrize } from "./helpers/payHeldLadderPrize";
 import { finishPlace } from "./helpers/ladderPlayoffTies";
 
 type Db = admin.firestore.Firestore;
@@ -93,7 +92,6 @@ export const applyLadderPrizeReview = async ({
   });
   if (!applied) return null;
 
-  await payHeldLadderPrize({ payout: applied, cash: applied.paid.cash });
   if (applied.status === LADDER_PRIZE_PAYOUT_STATUS.KEPT) return applied;
   const ladder = (await ladderRef.get()).data() as Ladder | undefined;
   const name = ladder?.name ?? "the ladder";
