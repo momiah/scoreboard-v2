@@ -1,0 +1,97 @@
+import { act, renderHook } from "@testing-library/react-native";
+
+import { useLadderEntryPayment, PAYMENTS_UNAVAILABLE_MESSAGE } from "./useLadderEntryPayment";
+
+const { __callables: callables } = jest.requireMock("firebase/functions");
+const { __stripe: stripe } = jest.requireMock("@stripe/stripe-react-native");
+
+const PAYMENT = {
+  alreadyPaid: false,
+  entrantKey: "user-1",
+  paymentIntentClientSecret: "pi_1_secret",
+  customerId: "cus_1",
+  customerEphemeralKeySecret: "ek_1",
+  total: 22,
+  currencyType: "GBP",
+};
+
+const pay = async (input = { ladderId: "L1" }) => {
+  const { result } = renderHook(() => useLadderEntryPayment());
+  let outcome;
+  await act(async () => {
+    outcome = await result.current.payLadderEntry(input);
+  });
+  return outcome;
+};
+
+beforeEach(() => {
+  process.env.EXPO_PUBLIC_STRIPE_PUBLISHABLE_KEY = "pk_test_123";
+  callables.createLadderEntryPayment = jest.fn(() => Promise.resolve({ data: PAYMENT }));
+  callables.confirmLadderEntryPayment = jest.fn(() => Promise.resolve({ data: { status: "paid" } }));
+  callables.refundLadderEntry = jest.fn(() => Promise.resolve({ data: { refunded: true } }));
+  stripe.initPaymentSheet.mockReset().mockResolvedValue({});
+  stripe.presentPaymentSheet.mockReset().mockResolvedValue({});
+});
+
+afterAll(() => {
+  delete process.env.EXPO_PUBLIC_STRIPE_PUBLISHABLE_KEY;
+});
+
+describe("useLadderEntryPayment", () => {
+  it("opens the payment sheet and confirms the payment", async () => {
+    expect(await pay({ ladderId: "L1", teamId: "T1" } as never)).toEqual({ status: "paid", entrantKey: "user-1" });
+    expect(callables.createLadderEntryPayment).toHaveBeenCalledWith({ ladderId: "L1", teamId: "T1" });
+    expect(stripe.initPaymentSheet).toHaveBeenCalledWith(
+      expect.objectContaining({
+        paymentIntentClientSecret: "pi_1_secret",
+        customerId: "cus_1",
+        customerEphemeralKeySecret: "ek_1",
+        returnURL: "courtchamps://stripe-redirect",
+      }),
+    );
+    expect(callables.confirmLadderEntryPayment).toHaveBeenCalledWith({ ladderId: "L1", entrantKey: "user-1" });
+  });
+
+  it("skips the sheet when the entry is already paid", async () => {
+    callables.createLadderEntryPayment.mockResolvedValue({ data: { ...PAYMENT, alreadyPaid: true } });
+    expect(await pay()).toEqual({ status: "paid", entrantKey: "user-1" });
+    expect(stripe.presentPaymentSheet).not.toHaveBeenCalled();
+  });
+
+  it("reports a cancelled sheet without confirming", async () => {
+    stripe.presentPaymentSheet.mockResolvedValue({ error: { code: "Canceled", message: "Cancelled" } });
+    expect(await pay()).toEqual({ status: "cancelled" });
+    expect(callables.confirmLadderEntryPayment).not.toHaveBeenCalled();
+  });
+
+  it("reports a declined card", async () => {
+    stripe.presentPaymentSheet.mockResolvedValue({ error: { code: "Failed", message: "Your card was declined." } });
+    expect(await pay()).toEqual({ status: "failed", message: "Your card was declined." });
+  });
+
+  it("reports a payment still processing", async () => {
+    callables.confirmLadderEntryPayment.mockResolvedValue({ data: { status: "pending" } });
+    expect(await pay()).toEqual({ status: "processing", entrantKey: "user-1" });
+  });
+
+  it("does nothing without a publishable key", async () => {
+    process.env.EXPO_PUBLIC_STRIPE_PUBLISHABLE_KEY = "";
+    expect(await pay()).toEqual({ status: "failed", message: PAYMENTS_UNAVAILABLE_MESSAGE });
+    expect(callables.createLadderEntryPayment).not.toHaveBeenCalled();
+  });
+
+  it("passes on the server's refusal", async () => {
+    callables.createLadderEntryPayment.mockRejectedValue(new Error("This ladder is full"));
+    expect(await pay()).toEqual({ status: "failed", message: "This ladder is full" });
+  });
+
+  it("refunds an entry", async () => {
+    const { result } = renderHook(() => useLadderEntryPayment());
+    let refunded;
+    await act(async () => {
+      refunded = await result.current.refundLadderEntry({ ladderId: "L1", entrantKey: "user-1" });
+    });
+    expect(refunded).toBe(true);
+    expect(callables.refundLadderEntry).toHaveBeenCalledWith({ ladderId: "L1", entrantKey: "user-1" });
+  });
+});

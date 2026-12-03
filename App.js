@@ -27,6 +27,8 @@ import BottomToast from "./components/Toasts/BottomToast";
 import { PopupContext } from "./context/PopupContext";
 import { getPlayoffTieRoute } from "./helpers/playoffTieRoute";
 import { initAppCheck } from "./services/appCheck";
+import { StripeProvider } from "@stripe/stripe-react-native";
+import { STRIPE_URL_SCHEME, getStripePublishableKey } from "./services/stripe";
 
 initAppCheck();
 
@@ -181,17 +183,22 @@ export default function App() {
 
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
-      <PopupProvider>
-        <UserProvider>
-          <LeagueProvider>
-            <LadderProvider>
-              <GameProvider>
-                <AppContent />
-              </GameProvider>
-            </LadderProvider>
-          </LeagueProvider>
-        </UserProvider>
-      </PopupProvider>
+      <StripeProvider
+        publishableKey={getStripePublishableKey()}
+        urlScheme={STRIPE_URL_SCHEME}
+      >
+        <PopupProvider>
+          <UserProvider>
+            <LeagueProvider>
+              <LadderProvider>
+                <GameProvider>
+                  <AppContent />
+                </GameProvider>
+              </LadderProvider>
+            </LeagueProvider>
+          </UserProvider>
+        </PopupProvider>
+      </StripeProvider>
     </GestureHandlerRootView>
   );
 }
