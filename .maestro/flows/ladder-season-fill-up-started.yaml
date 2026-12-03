@@ -9,7 +9,7 @@ onFlowStart:
     file: ../utilities/season/open-from-notification.yaml
     env:
       BUTTON: "maestro-seed-season-start-fill-up-started"
-      NOTIFICATION: ".*Maestro Season Start has started. Post or accept a match to start climbing the ladder.*"
+      NOTIFICATION: ".*Copenhagen Men's Singles has started. Post or accept a match to start climbing the ladder.*"
 - extendedWaitUntil:
     visible:
       id: "ladder-playoff-countdown"

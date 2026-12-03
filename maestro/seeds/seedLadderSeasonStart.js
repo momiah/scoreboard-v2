@@ -27,11 +27,22 @@ import {
   notificationSchema,
   notificationTypes,
   PAYOUT_STRUCTURE,
+  GENDER_TYPE,
+  getLadderName,
 } from "@shared";
 import { resetHomeCourtNotifications } from "./homeCourtFixtures";
 
 export const MAESTRO_SEASON_LADDER_ID = "maestro-season-start-ladder";
-export const MAESTRO_SEASON_LADDER_NAME = "Maestro Season Start";
+const MAESTRO_SEASON_LADDER_LOCATION = {
+  city: "Copenhagen",
+  region: "Copenhagen",
+  countryCode: "DK",
+  ladderType: LADDER_TYPE.SINGLES,
+  genderType: GENDER_TYPE.MENS,
+};
+export const MAESTRO_SEASON_LADDER_NAME = getLadderName(
+  MAESTRO_SEASON_LADDER_LOCATION,
+);
 export const MAESTRO_SEASON_LADDER_IDS = [MAESTRO_SEASON_LADDER_ID];
 
 export const SEASON_VARIANT = {
@@ -210,10 +221,7 @@ export const seedLadderSeasonStart = async ({
     description:
       "Seeded by maestro/seeds/seedLadderSeasonStart for Maestro E2E tests. Safe to ignore.",
     image: "",
-    region: "Test",
-    countryCode: "GB",
-    ladderType: LADDER_TYPE.SINGLES,
-    genderType: "Mixed",
+    ...MAESTRO_SEASON_LADDER_LOCATION,
     courtIds: [],
     entryFee: 0,
     payoutStructure: PAYOUT_STRUCTURE.LINEAR,

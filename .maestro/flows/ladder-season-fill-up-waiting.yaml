@@ -9,7 +9,7 @@ onFlowStart:
     file: ../utilities/season/open-from-notification.yaml
     env:
       BUTTON: "maestro-seed-season-start-fill-up"
-      NOTIFICATION: ".*open Maestro Season Start on Summary.*"
+      NOTIFICATION: ".*open Copenhagen Men's Singles on Summary.*"
 - extendedWaitUntil:
     visible:
       id: "ladder-preseason-notice"
@@ -21,10 +21,8 @@ onFlowStart:
     id: "ladder-fill-up-progress"
     text: "100 / 512 joined"
 - assertVisible:
-    id: "ladder-fill-up-progress-remaining"
-    text: "412 to go"
-- assertVisible:
-    id: "ladder-fill-up-share"
+    id: "ladder-fill-up-invite"
+    text: ".*Invite Players.*"
 - assertNotVisible:
     id: "ladder-preseason-body"
 - assertVisible: "To Start"

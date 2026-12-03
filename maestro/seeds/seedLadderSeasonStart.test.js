@@ -26,7 +26,10 @@ import {
   LADDER_STATUS,
   deriveExtendedLadderDates,
   getLadderEntrantsNeededToStart,
+  getLadderLocation,
+  getLadderName,
   getLadderSeasonStartStep,
+  getLadderTitle,
   getLadderSeasonStartUpdate,
   isFillUpLadder,
   isLadderSeasonStarted,
@@ -61,6 +64,14 @@ const seasonNotification = () =>
 beforeEach(() => mockDocs.clear());
 
 describe("seedLadderSeasonStart", () => {
+  it("seeds a real ladder: named, titled and located as the admin form writes it", async () => {
+    await seedLadderSeasonStart({ testUser });
+
+    expect(ladder().name).toBe(getLadderName(ladder()));
+    expect(getLadderTitle(ladder())).toBe("Men's Singles");
+    expect(getLadderLocation(ladder())).toBe("Copenhagen, DK");
+  });
+
   it("seeds a ladder before its season start, short of the minimum", async () => {
     await seedLadderSeasonStart({ testUser });
 

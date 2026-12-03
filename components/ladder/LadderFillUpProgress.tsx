@@ -1,9 +1,6 @@
 import React from "react";
 import styled from "styled-components/native";
-import {
-  getLadderEntrantsNeededToStart,
-  getLadderEntrantsToStart,
-} from "@shared/helpers";
+import { getLadderEntrantsToStart } from "@shared/helpers";
 import type { Ladder } from "@shared/types";
 
 interface LadderFillUpProgressProps {
@@ -11,6 +8,8 @@ interface LadderFillUpProgressProps {
     Pick<Ladder, "entryFee" | "startAtEntrants" | "participantCount">
   >;
   compact?: boolean;
+  /** Shown beside the joined count, e.g. an invite button. */
+  action?: React.ReactNode;
   testID?: string;
 }
 
@@ -18,14 +17,11 @@ interface LadderFillUpProgressProps {
 const LadderFillUpProgress: React.FC<LadderFillUpProgressProps> = ({
   ladder,
   compact,
+  action,
   testID,
 }) => {
   const target = getLadderEntrantsToStart(ladder);
   const joined = Math.min(ladder.participantCount ?? 0, target);
-  const remaining = getLadderEntrantsNeededToStart(
-    ladder.participantCount ?? 0,
-    ladder,
-  );
   const height = compact ? 4 : 6;
   return (
     <>
@@ -45,9 +41,7 @@ const LadderFillUpProgress: React.FC<LadderFillUpProgressProps> = ({
       ) : (
         <Row>
           <Label testID={testID}>{`${joined} / ${target} joined`}</Label>
-          <Remaining testID={testID ? `${testID}-remaining` : undefined}>
-            {remaining > 0 ? `${remaining} to go` : "Starting soon"}
-          </Remaining>
+          {action}
         </Row>
       )}
     </>
@@ -69,17 +63,10 @@ const Row = styled.View({
   alignItems: "center",
 });
 
-const Remaining = styled.Text({
-  color: "#9fb8c8",
-  fontSize: 13,
-  fontWeight: "600",
-  fontVariant: ["tabular-nums"],
-});
-
 const Label = styled.Text<{ compact?: boolean }>(
   ({ compact }: { compact?: boolean }) => ({
     color: compact ? "#c9d6e3" : "#ffffff",
-    fontSize: compact ? 11 : 13,
+    fontSize: compact ? 11 : 14,
     fontWeight: "600",
     marginTop: compact ? 4 : 0,
     fontVariant: ["tabular-nums"],

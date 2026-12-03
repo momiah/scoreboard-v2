@@ -25,6 +25,12 @@ import {
 
 type LadderTab = "cash" | "community";
 
+const RUNNING_STATUSES: string[] = [
+  LADDER_STATUS.REGISTRATION_OPEN,
+  LADDER_STATUS.REGISTRATION_CLOSED,
+  LADDER_STATUS.PLAYOFFS,
+];
+
 const TABS: { key: LadderTab; label: string }[] = [
   { key: "cash", label: "Cash" },
   { key: "community", label: "Community" },
@@ -51,18 +57,20 @@ const LadderPreRegistrations: React.FC = () => {
     fetchUpcomingLadders();
   }, [fetchUpcomingLadders]);
 
-  const openLadders = upcomingLadders.filter(
-    (ladder) => ladder.status === LADDER_STATUS.REGISTRATION_OPEN,
+  const runningLadders = upcomingLadders.filter((ladder) =>
+    RUNNING_STATUSES.includes(ladder.status),
   );
-  const openLadderIds = openLadders.map((ladder) => ladder.ladderId).join(",");
+  const runningLadderIds = runningLadders
+    .map((ladder) => ladder.ladderId)
+    .join(",");
 
   useEffect(() => {
-    if (!userId || !openLadderIds) {
+    if (!userId || !runningLadderIds) {
       setJoinedIds(new Set());
       return;
     }
     let cancelled = false;
-    const ids = openLadderIds.split(",");
+    const ids = runningLadderIds.split(",");
     Promise.all(ids.map((id) => checkLadderMembership(id, userId))).then(
       (joined) => {
         if (!cancelled) setJoinedIds(new Set(ids.filter((_, i) => joined[i])));
@@ -71,11 +79,11 @@ const LadderPreRegistrations: React.FC = () => {
     return () => {
       cancelled = true;
     };
-  }, [userId, openLadderIds, checkLadderMembership]);
+  }, [userId, runningLadderIds, checkLadderMembership]);
 
   const inTab = (ladder: { entryFee: number; currencyType?: string }) =>
     activeTab === "cash" ? isCashLadder(ladder) : !isCashLadder(ladder);
-  const visibleLadders = openLadders.filter(inTab);
+  const visibleLadders = runningLadders.filter(inTab);
   const visible = preRegistrations.filter(inTab);
   const nothingOpen = visibleLadders.length === 0 && visible.length === 0;
 
@@ -86,7 +94,13 @@ const LadderPreRegistrations: React.FC = () => {
         key={ladder.ladderId}
         testID={`ladder-option-${ladder.ladderId}`}
         ladder={ladder}
-        actionLabel={joined ? "You're in" : "Join"}
+        actionLabel={
+          joined
+            ? "You're in"
+            : ladder.status === LADDER_STATUS.REGISTRATION_OPEN
+              ? "Join"
+              : "View"
+        }
         actionDone={joined}
         onPress={() =>
           navigation.navigate("Ladder", { ladderId: ladder.ladderId })
@@ -133,8 +147,8 @@ const LadderPreRegistrations: React.FC = () => {
             </>
           ) : nothingOpen ? (
             <EmptyText>
-              No {activeTab === "cash" ? "Cash" : "Community"} Ladders are open
-              right now. Check back soon.
+              No {activeTab === "cash" ? "Cash" : "Community"} Ladders right
+              now. Check back soon.
             </EmptyText>
           ) : (
             <>

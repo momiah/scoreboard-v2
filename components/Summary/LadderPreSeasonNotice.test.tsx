@@ -75,22 +75,11 @@ describe("LadderPreSeasonNotice for a fill-up ladder", () => {
     );
   });
 
-  it("shows how many more are needed, with no extra text", () => {
+  it("shows the progress and an invite button, with no extra text", () => {
     const utils = render(<LadderPreSeasonNotice ladder={fillUp()} />);
-    expect(
-      utils.getByTestId("ladder-fill-up-progress-remaining").props.children,
-    ).toBe("475 to go");
+    expect(utils.getByTestId("ladder-fill-up-invite")).toBeTruthy();
+    expect(utils.getByText("Invite Players")).toBeTruthy();
     expect(utils.queryByTestId("ladder-preseason-body")).toBeNull();
-    expect(utils.getByTestId("ladder-fill-up-share")).toBeTruthy();
-  });
-
-  it("says it is starting once it has filled", () => {
-    const utils = render(
-      <LadderPreSeasonNotice ladder={fillUp({ participantCount: 512 })} />,
-    );
-    expect(
-      utils.getByTestId("ladder-fill-up-progress-remaining").props.children,
-    ).toBe("Starting soon");
   });
 
   it("starts paid ladders on their date", () => {

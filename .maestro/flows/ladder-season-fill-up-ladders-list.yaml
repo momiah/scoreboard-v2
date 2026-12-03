@@ -2,8 +2,9 @@ appId: com.courtchamp
 onFlowStart:
   - runFlow: ../login.yaml
 ---
-# A live fill-up ladder is listed on the Ladders screen under Community, its
-# ticket showing how full it is, and opens the ladder.
+# A live fill-up ladder shows on Home with its city and country, Browse Ladders
+# lists it under Community with its ticket showing how full it is, and the
+# ticket opens the ladder.
 - runFlow:
     file: ../utilities/playoffs/harness.yaml
     env:
@@ -15,9 +16,14 @@ onFlowStart:
           start: 50%, 25%
           end: 50%, 85%
           duration: 300
-- tapOn:
-    id: "ladder-pre-registration-banner"
-    point: 50%,10%
+- scrollUntilVisible:
+    element:
+      id: "home-ladder-card-maestro-season-start-ladder"
+    direction: DOWN
+- assertVisible:
+    id: "home-ladder-card-maestro-season-start-ladder"
+    text: ".*Copenhagen, DK.*"
+- tapOn: "Browse Ladders"
 - tapOn:
     id: "ladders-tab-community"
 - extendedWaitUntil:
@@ -26,7 +32,7 @@ onFlowStart:
     timeout: 20000
 - assertVisible:
     id: "ladder-option-maestro-season-start-ladder"
-    text: ".*100 / 512 joined to start.*"
+    text: ".*Men's Singles.*100 / 512 joined to start.*Copenhagen, DK.*"
 - tapOn:
     id: "ladder-option-maestro-season-start-ladder"
 - extendedWaitUntil:
