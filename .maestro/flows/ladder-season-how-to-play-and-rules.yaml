@@ -16,7 +16,7 @@ onFlowStart:
     timeout: 15000
 - repeat:
     while:
-      notVisible: "Season Starts"
+      notVisible: ".*Play starts once at least ${MAESTRO_LADDER_MIN_ENTRANTS} players have joined.*"
     times: 12
     commands:
       - tapOn:
