@@ -132,6 +132,13 @@ Stripe. Free ladders pay CP only and never touch Stripe. The code is in
   `payment_intent.canceled` and (Connect) `account.updated`.
 - Connect: Express accounts, transfers only. Players add their bank details on
   a Stripe-hosted page; Stripe checks their identity.
+- App: the publishable key goes in `EXPO_PUBLIC_STRIPE_PUBLISHABLE_KEY` (the EAS
+  build env). Without a `pk_test_` or `pk_live_` key the app never opens the
+  payment sheet. `@stripe/stripe-react-native` is a native module, so the
+  app's payment code ships in a store build, not an OTA. Apple Pay and Google
+  Pay are off until a merchant ID is set in its config plugin.
+- `hooks/useLadderEntryPayment` is the one client path to the payment sheet:
+  `payLadderEntry` (create, present the sheet, confirm) and `refundLadderEntry`.
 
 ## Entry fee
 
