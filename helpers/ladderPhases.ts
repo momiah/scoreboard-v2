@@ -5,6 +5,10 @@ import {
   LADDER_STATUS,
   LADDER_STATUS_SEQUENCE,
   LADDER_STATUS_LABELS,
+  getLadderEntrantNoun,
+  getLadderEntrantsToStart,
+  isFillUpLadder,
+  isLadderSeasonStarted,
 } from "@shared";
 
 type TimestampLike =
@@ -54,7 +58,33 @@ export const LADDER_STATUS_TAGS: Record<string, { label: string; color: string }
   [LADDER_STATUS.CANCELLED]: { label: "Cancelled", color: "#FF4757" },
 };
 
+/** A fill-up ladder's start target, or undefined for a dated ladder. */
+export const fillUpStartTarget = (
+  ladder: Partial<Pick<Ladder, "entryFee" | "startAtEntrants">> | null | undefined,
+): number | undefined =>
+  isFillUpLadder(ladder) ? getLadderEntrantsToStart(ladder) : undefined;
+
+/** A fill-up ladder that is still waiting for enough entrants. */
+export const isFillingUp = (ladder: Ladder): boolean =>
+  isFillUpLadder(ladder) && !isLadderSeasonStarted(ladder);
+
 export const getLadderPhases = (ladder: Ladder): LadderPhase[] => {
+  if (isFillingUp(ladder)) {
+    const noun = getLadderEntrantNoun(ladder.ladderType);
+    return LADDER_STATUS_SEQUENCE.map((status) => ({
+      status,
+      label: LADDER_STATUS_LABELS[status],
+      description:
+        status === LADDER_STATUS.REGISTRATION_OPEN
+          ? `${noun === "team" ? "Teams" : "Players"} sign up. Matches open as soon as ${getLadderEntrantsToStart(ladder)} have joined.`
+          : PHASE_DESCRIPTIONS[status],
+      start:
+        status === LADDER_STATUS.REGISTRATION_OPEN
+          ? toMoment(ladder.registrationOpensAt)
+          : null,
+      end: null,
+    }));
+  }
   const windows: Record<string, { start: Moment | null; end: Moment | null }> =
     {
       [LADDER_STATUS.REGISTRATION_OPEN]: {
@@ -121,11 +151,17 @@ export const timeLeftToSeasonStart = (
   return left === "Started" ? "Starting" : left;
 };
 
-/** "Sat 28 Nov", or "soon" when the season start is due or unknown. */
+/**
+ * "Sat 28 Nov", or "soon" when the season start is due or unknown; "at 512
+ * players" for a fill-up ladder.
+ */
 export const formatSeasonStart = (
   ladder: Ladder,
   now: Moment = moment(),
 ): string => {
+  if (isFillUpLadder(ladder)) {
+    return `at ${getLadderEntrantsToStart(ladder)} ${getLadderEntrantNoun(ladder.ladderType)}s`;
+  }
   const start = toMoment(ladder.seasonStartsAt);
   return start && start.isAfter(now) ? start.format("ddd D MMM") : "soon";
 };

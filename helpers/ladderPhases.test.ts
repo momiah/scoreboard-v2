@@ -79,3 +79,38 @@ describe("season start", () => {
     expect(formatSeasonStart(preSeason, moment(new Date(2026, 10, 29)))).toBe("soon");
   });
 });
+
+describe("fill-up ladders", () => {
+  const fillUp = {
+    ...ladder,
+    status: LADDER_STATUS.REGISTRATION_OPEN,
+    ladderType: "Singles",
+    entryFee: 0,
+    startAtEntrants: 512,
+  } as unknown as Ladder;
+
+  it("leaves the later phases undated until the ladder fills", () => {
+    expect(windowFor(fillUp, LADDER_STATUS.REGISTRATION_OPEN)).toEqual([
+      registrationOpensAt,
+      null,
+    ]);
+    expect(windowFor(fillUp, LADDER_STATUS.PLAYOFFS)).toEqual([null, null]);
+    expect(
+      getLadderPhases(fillUp).find(
+        (phase) => phase.status === LADDER_STATUS.REGISTRATION_OPEN,
+      )?.description,
+    ).toBe("Players sign up. Matches open as soon as 512 have joined.");
+  });
+
+  it("uses the real dates once the season has started", () => {
+    const started = { ...fillUp, seasonStartedAt: new Date() } as Ladder;
+    expect(windowFor(started, LADDER_STATUS.REGISTRATION_CLOSED)).toEqual([
+      dates.registrationClosesAt,
+      dates.playoffStartsAt,
+    ]);
+  });
+
+  it("says matches open at the start target", () => {
+    expect(formatSeasonStart(fillUp)).toBe("at 512 players");
+  });
+});

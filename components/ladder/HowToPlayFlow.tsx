@@ -58,6 +58,7 @@ import {
 } from "./howToPlayConfig";
 import { formatCurrency } from "../../helpers/formatCurrency";
 import { ladderEntrantNoun } from "../../helpers/ladderEntrantNoun";
+import { fillUpStartTarget } from "../../helpers/ladderPhases";
 import {
   getLadderPrizeTable,
   type LadderPrizeRow,
@@ -79,7 +80,8 @@ export type HowToPlayLadder = Pick<
   | "participantCount"
   | "playoffBracketSize"
   | "playoffEntrantCount"
->;
+> &
+  Partial<Pick<Ladder, "startAtEntrants">>;
 
 const SCORING_DETAIL_PAGES = ["cp-boosters", "upsets"];
 
@@ -388,6 +390,7 @@ const HowToPlayFlow: React.FC<HowToPlayFlowProps> = ({
               noun={noun}
               playoffSpots={playoffSpots}
               isPaid={(ladder?.entryFee ?? 0) > 0}
+              startAtEntrants={fillUpStartTarget(ladder)}
             />
           ),
         },
@@ -973,8 +976,9 @@ const seasonPhases = (
   noun: "player" | "team",
   playoffSpots: number,
   isPaid: boolean,
+  startAtEntrants?: number,
 ): SeasonPhase[] =>
-  getLadderSeasonPhases({ noun, playoffSpots, isPaid }).map((phase) => {
+  getLadderSeasonPhases({ noun, playoffSpots, isPaid, startAtEntrants }).map((phase) => {
     const completed = phase.key === LADDER_SEASON_PHASE.COMPLETED;
     return {
       icon: PHASE_ICONS[phase.key],
@@ -989,9 +993,10 @@ const SeasonPage: React.FC<{
   noun: "player" | "team";
   playoffSpots: number;
   isPaid: boolean;
-}> = ({ noun, playoffSpots, isPaid }) => {
+  startAtEntrants?: number;
+}> = ({ noun, playoffSpots, isPaid, startAtEntrants }) => {
   const compact = useCompactScreen();
-  const phases = seasonPhases(noun, playoffSpots, isPaid);
+  const phases = seasonPhases(noun, playoffSpots, isPaid, startAtEntrants);
   return (
     <ScrollView
       contentContainerStyle={{

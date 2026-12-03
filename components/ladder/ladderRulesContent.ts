@@ -12,7 +12,10 @@ export interface RuleSection {
   body: TextBlock[];
 }
 
-export const rulesFor = (noun: "player" | "team"): RuleSection[] => [
+export const rulesFor = (
+  noun: "player" | "team",
+  startAtEntrants?: number,
+): RuleSection[] => [
   {
     title: "How ladders work",
     body: [
@@ -24,7 +27,7 @@ export const rulesFor = (noun: "player" | "team"): RuleSection[] => [
     title: "Registration",
     body: [
       "Join while registration is open.",
-      ...getLadderSeasonStartRules(noun),
+      ...getLadderSeasonStartRules(noun, startAtEntrants),
       "Paid ladders require the entry fee before you are added to the standings.",
     ],
   },

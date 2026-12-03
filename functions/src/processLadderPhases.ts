@@ -32,7 +32,9 @@ import {
   getLadderSeasonCancelledNotification,
   getLadderSeasonExtendedNotification,
   getLadderSeasonStartStep,
+  getLadderSeasonStartUpdate,
   getLadderSeasonStartedNotification,
+  isLadderSeasonStartDue,
   isLadderSeasonStarted,
   isLadderStandingsFinal,
 } from "courtchamps-shared/helpers";
@@ -517,6 +519,7 @@ const countEntrants = async (
 /**
  * At the season start: with enough entrants the season starts and matches
  * open; with too few the dates move back once, then the ladder is cancelled.
+ * A fill-up ladder is checked every run and starts once it has enough.
  */
 const processSeasonStart = async ({
   db,
@@ -529,7 +532,7 @@ const processSeasonStart = async ({
   ladder: Ladder;
   now: Date;
 }): Promise<"started" | "extended" | "cancelled" | null> => {
-  if (!getLadderSeasonStartStep(ladder, LADDER_MIN_PLAYOFF_SIZE, now.getTime())) {
+  if (!isLadderSeasonStartDue(ladder, now.getTime())) {
     return null;
   }
   const entrantCount = await countEntrants(ladderRef, ladder);
@@ -554,8 +557,9 @@ const processSeasonStart = async ({
       return null;
     }
     if (step === "start") {
-      transaction.update(ladderRef, { seasonStartedAt: now });
-      return { ...data, seasonStartedAt: now };
+      const update = getLadderSeasonStartUpdate(data, now);
+      transaction.update(ladderRef, update);
+      return { ...data, ...update };
     }
     const seasonStartsAt = toDate(data.seasonStartsAt);
     if (!seasonStartsAt) return null;
@@ -824,7 +828,8 @@ const payUnpaidCompletedLadders = async (
 /**
  * Moves ladders through their scheduled phases. At the season start a ladder
  * with LADDER_MIN_PLAYOFF_SIZE entrants starts and matches open; with fewer its
- * dates move back once, then it is cancelled (and refunded). At registration
+ * dates move back once, then it is cancelled (and refunded); a fill-up ladder
+ * starts on the first run after startAtEntrants have joined. At registration
  * close a ladder that has dropped below LADDER_MIN_PLAYOFF_SIZE is cancelled,
  * otherwise registration is closed. At playoff start the top entrants are
  * placed into a knockout bracket and the ladder moves to Playoffs. Each step

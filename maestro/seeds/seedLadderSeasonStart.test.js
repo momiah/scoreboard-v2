@@ -25,10 +25,15 @@ import {
   LADDER_MIN_ENTRANTS_TO_START,
   LADDER_STATUS,
   deriveExtendedLadderDates,
+  getLadderEntrantsNeededToStart,
   getLadderSeasonStartStep,
+  getLadderSeasonStartUpdate,
+  isFillUpLadder,
   isLadderSeasonStarted,
 } from "@shared";
 import {
+  MAESTRO_FILL_UP_JOINED,
+  MAESTRO_FILL_UP_TARGET,
   MAESTRO_SEASON_LADDER_ID,
   MAESTRO_SEASON_SHORTFALL,
   SEASON_VARIANT,
@@ -121,5 +126,36 @@ describe("seedLadderSeasonStart", () => {
       ),
     ).toBe("cancel");
     expect(seasonNotification().title).toBe("Ladder cancelled");
+  });
+
+  it("seeds a free fill-up ladder still waiting for its target", async () => {
+    await seedLadderSeasonStart({ testUser, variant: SEASON_VARIANT.FILL_UP });
+
+    expect(isFillUpLadder(ladder())).toBe(true);
+    expect(isLadderSeasonStarted(ladder())).toBe(false);
+    expect(participants()).toHaveLength(MAESTRO_FILL_UP_JOINED);
+    expect(ladder().participantCount).toBe(participants().length);
+    expect(
+      getLadderSeasonStartStep(ladder(), participants().length, Date.now()),
+    ).toBe(null);
+    expect(getLadderEntrantsNeededToStart(participants().length, ladder())).toBe(
+      MAESTRO_FILL_UP_TARGET - MAESTRO_FILL_UP_JOINED,
+    );
+    expect(seasonNotification()).toBeUndefined();
+  });
+
+  it("seeds a fill-up ladder that started when it filled", async () => {
+    await seedLadderSeasonStart({
+      testUser,
+      variant: SEASON_VARIANT.FILL_UP_STARTED,
+    });
+
+    expect(isLadderSeasonStarted(ladder())).toBe(true);
+    expect(participants()).toHaveLength(ladder().startAtEntrants);
+    const startedAt = ladder().seasonStartedAt;
+    expect(ladder()).toMatchObject(
+      getLadderSeasonStartUpdate(ladder(), startedAt),
+    );
+    expect(seasonNotification().title).toBe("The season has started");
   });
 });

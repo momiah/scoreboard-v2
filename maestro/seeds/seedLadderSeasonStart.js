@@ -20,6 +20,7 @@ import {
   buildLadderParticipant,
   deriveExtendedLadderDates,
   deriveLadderDates,
+  deriveLadderSeasonDates,
   getLadderSeasonCancelledNotification,
   getLadderSeasonExtendedNotification,
   getLadderSeasonStartedNotification,
@@ -38,7 +39,13 @@ export const SEASON_VARIANT = {
   EXTENDED: "extended",
   STARTED: "started",
   CANCELLED: "cancelled",
+  FILL_UP: "fillUp",
+  FILL_UP_STARTED: "fillUpStarted",
 };
+
+/** The fill-up variant's start target and how many have joined so far. */
+export const MAESTRO_FILL_UP_TARGET = 512;
+export const MAESTRO_FILL_UP_JOINED = 100;
 
 /** Entrants seeded before the season start: short of the minimum by this many. */
 export const MAESTRO_SEASON_SHORTFALL = 28;
@@ -88,9 +95,31 @@ const daysAgo = (now, days) => new Date(now.getTime() - days * DAY_MS);
  * The ladder as processLadderPhases leaves it. Pre-season: registration opened
  * three days ago. Extended: the original start was five days ago and moved
  * back. Started: the start was due an hour ago with enough entrants. Cancelled:
- * the moved-back start passed with too few.
+ * the moved-back start passed with too few. Fill-up: a free ladder waiting for
+ * its target with no start date. Fill-up started: it filled just now, so its
+ * season dates count from now.
  */
 const ladderState = (variant, now) => {
+  if (variant === SEASON_VARIANT.FILL_UP) {
+    const registrationOpensAt = daysAgo(now, 9);
+    return {
+      registrationOpensAt,
+      ...deriveLadderDates(registrationOpensAt),
+      status: LADDER_STATUS.REGISTRATION_OPEN,
+      startAtEntrants: MAESTRO_FILL_UP_TARGET,
+      participantCount: MAESTRO_FILL_UP_JOINED,
+    };
+  }
+  if (variant === SEASON_VARIANT.FILL_UP_STARTED) {
+    return {
+      registrationOpensAt: daysAgo(now, 9),
+      ...deriveLadderSeasonDates(now),
+      status: LADDER_STATUS.REGISTRATION_OPEN,
+      startAtEntrants: LADDER_MIN_ENTRANTS_TO_START,
+      seasonStartedAt: now,
+      participantCount: LADDER_MIN_ENTRANTS_TO_START,
+    };
+  }
   if (variant === SEASON_VARIANT.PRE_SEASON) {
     const registrationOpensAt = daysAgo(now, 3);
     return {
@@ -149,7 +178,10 @@ const ladderCopy = {
 
 /** The notification processLadderPhases sends for the variant, if any. */
 const seasonNotification = (variant, participantCount) => {
-  if (variant === SEASON_VARIANT.STARTED) {
+  if (
+    variant === SEASON_VARIANT.STARTED ||
+    variant === SEASON_VARIANT.FILL_UP_STARTED
+  ) {
     return getLadderSeasonStartedNotification(ladderCopy);
   }
   if (variant === SEASON_VARIANT.EXTENDED) {

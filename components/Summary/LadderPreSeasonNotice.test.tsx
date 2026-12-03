@@ -50,10 +50,42 @@ describe("LadderPreSeasonNotice", () => {
 
   it("shows the season start day", () => {
     const utils = render(<LadderPreSeasonNotice ladder={ladder()} />);
-    expect(utils.getByTestId("ladder-preseason-title").props.children).toEqual([
-      "Season starts",
-      " ",
-      seasonStartsAt.format("ddd D MMM"),
-    ]);
+    expect(utils.getByTestId("ladder-preseason-title").props.children).toBe(
+      `Season starts ${seasonStartsAt.format("ddd D MMM")}`,
+    );
+  });
+});
+
+describe("LadderPreSeasonNotice for a fill-up ladder", () => {
+  const fillUp = (overrides: Partial<Ladder> = {}) =>
+    ladder({ entryFee: 0, startAtEntrants: 512, participantCount: 37, ...overrides });
+
+  it("shows the start target and how full the ladder is", () => {
+    const utils = render(<LadderPreSeasonNotice ladder={fillUp()} />);
+    expect(utils.getByTestId("ladder-preseason-title").props.children).toBe(
+      "Starts when 512 players join",
+    );
+    expect(utils.getByTestId("ladder-fill-up-progress").props.children).toBe(
+      "37 / 512 joined",
+    );
+  });
+
+  it("says how many more are needed, with no start date", () => {
+    expect(getPreSeasonNoticeBody(fillUp())).toBe(
+      "475 more players needed. There's no start date: play begins as soon as the ladder fills, so invite your friends.",
+    );
+  });
+
+  it("says matches open shortly once it has filled", () => {
+    expect(getPreSeasonNoticeBody(fillUp({ participantCount: 512 }))).toBe(
+      "The ladder is full enough to start. Matches open in the next few minutes.",
+    );
+  });
+
+  it("starts paid ladders on their date", () => {
+    const utils = render(
+      <LadderPreSeasonNotice ladder={fillUp({ entryFee: 10 })} />,
+    );
+    expect(utils.queryByTestId("ladder-fill-up-progress")).toBeNull();
   });
 });
