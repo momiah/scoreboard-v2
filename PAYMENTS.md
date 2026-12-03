@@ -137,17 +137,35 @@ Stripe. Free ladders pay CP only and never touch Stripe. The code is in
 
 1. The app calls `createLadderEntryPayment`. It checks the ladder is paid and
    open, the player (or doubles team) isn't on it, and nobody is blocked by
-   account strikes, then opens a PaymentIntent for the entry fee plus the 10%
-   platform fee (`getLadderEntryPrice`) and records
-   `ladders/{ladderId}/entryPayments/{entrantKey}` as `pending`. The entrant key
-   is the userId in singles and the teamKey in doubles: one team member pays
-   once for both.
+   account strikes, then opens a PaymentIntent for the player's entry fee plus
+   the 10% platform fee on it (`getLadderEntryShare`) and records
+   `ladders/{ladderId}/entryPayments/{userId}` as `pending`. Every player has
+   their own payment; its `entrantKey` is the place it pays for (the userId in
+   singles, the teamKey in doubles).
 2. The app shows Stripe's payment sheet, then calls `confirmLadderEntryPayment`
    (the webhook records the same result if the app never gets that far).
 3. With the payment `paid`, the app's existing join runs; the security rules
-   allow it on a paid ladder only when that payment is `paid`, so there is never
-   a joined-but-unpaid player. `onLadderParticipantJoined` /
-   `onLadderTeamJoined` stamp `joinedAt` on the payment.
+   allow it on a paid ladder only when every player's payment is `paid`, so
+   there is never a joined-but-unpaid player. `onLadderParticipantJoined` /
+   `onLadderTeamJoined` stamp `joinedAt` on every share of the place.
+
+### Doubles: each partner pays their own share
+
+`ladder.entryFee` is per team. Each player pays half, plus 10% of their half
+(£20 per team is £11 each). If the fee doesn't split into whole pence, the first
+player in sorted `playerIds` pays the extra penny. Each partner pays with
+their own Stripe customer, so neither has to trust the other with money.
+
+1. Player A picks the team and pays their share. The team has no place yet
+   (`getLadderTeamEntryStatus` is `awaitingPartner`).
+2. Once A's share is paid, the partner gets an in-app and push notification
+   (`data.action: "teamEntryPayment"`, with `teamKey` and `teamId`) that opens
+   the team entry screen.
+3. The partner pays their share before registration closes, and the team's
+   join runs. A can remind the partner (`remindLadderTeamPartnerToPay`, at
+   most once an hour).
+4. Before the partner pays, A can cancel, or the partner can decline
+   (`withdrawLadderTeamEntryPayment`). Either way A is refunded in full.
 
 The whole entry fee goes into the prize pool; the platform fee is retained by
 Court Champs.
@@ -157,8 +175,10 @@ Court Champs.
 | Case | Refund | How |
 |---|---|---|
 | Ladder cancelled by the platform | Everything | `processLadderPhases` sets `entryRefundsDue`; `settleLadderPayments` refunds each paid entry, then clears it |
-| Paid but never got a place (e.g. the ladder filled first) | Everything | The app calls `refundLadderEntry`; `settleLadderPayments` also refunds any such payment after 30 minutes |
-| Left before their first match (leaving is only open during registration) | Entry fee; platform fee kept | The app calls `refundLadderEntry` after leaving |
+| Paid but never got a place (e.g. the ladder filled first) | Everything | The app calls `refundLadderEntry`; `settleLadderPayments` also refunds any such payment 30 minutes after the place's last share was paid |
+| Doubles: A cancels, or the partner declines, before the partner pays | Everything, to A | `withdrawLadderTeamEntryPayment` |
+| Doubles: the partner never paid before registration closed or the ladder filled | Everything, to A | `settleLadderPayments`, which leaves a half-paid share alone while the partner can still pay |
+| Left before their first match (leaving is only open during registration) | Entry fee; platform fee kept. In doubles, each partner gets their own share. | The app calls `refundLadderEntry` after leaving; it refunds every share of the place |
 
 Each refund is keyed on the PaymentIntent, so it can only happen once.
 

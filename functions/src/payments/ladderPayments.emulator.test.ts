@@ -6,11 +6,18 @@ import {
   LADDER_PRIZE_CASH_STATUS,
   LADDER_PRIZE_PAYOUT_STATUS,
   LADDER_STATUS,
+  LADDER_TEAM_ENTRY_STATUS,
   LADDER_TYPE,
   REPORT_REASONS,
   REPORT_STATUS,
 } from "courtchamps-shared/types";
-import { createRootTeam, getLadderEntryPrice, toMinorUnits } from "courtchamps-shared/helpers";
+import {
+  createRootTeam,
+  getLadderEntryPrice,
+  getLadderEntryShare,
+  getLadderTeamEntryStatus,
+  toMinorUnits,
+} from "courtchamps-shared/helpers";
 
 const PROJECT_ID = "demo-courtchamps";
 
@@ -24,6 +31,8 @@ import {
   openLadderEntryPayment,
   recordLadderEntryPaymentIntent,
   refundLadderEntryWithoutPlace,
+  remindLadderTeamPartner,
+  withdrawLadderTeamEntry,
 } from "./ladderEntryPayments";
 import { sendAwaitingLadderPrizeCash, sendLadderPrizeCash, ladderPrizePayoutRef } from "./ladderPrizeCash";
 import { refundCancelledLadderEntries, refundUnjoinedLadderEntries } from "./settleLadderPayments";
@@ -178,20 +187,6 @@ describe("entry payments", () => {
     expect(fake.intents.size).toBe(0);
   });
 
-  it("keys a doubles entry by team and lets either player pay once for both", async () => {
-    await seedLadder({ ladderType: LADDER_TYPE.DOUBLES });
-    const players = [
-      { userId: "u1", username: "one" },
-      { userId: "u2", username: "two" },
-    ];
-    await db.doc("teams/T1").set({ players, playerIds: ["u1", "u2"], createdBy: "u1", status: "active" });
-    const { teamKey } = createRootTeam({ players: players as never, createdBy: "u1", teamId: "T1" });
-    const sheet = await open({ userId: "u2", teamId: "T1" });
-    expect(sheet.entrantKey).toBe(teamKey);
-    expect(await payment(teamKey)).toMatchObject({ payerId: "u2", playerIds: ["u1", "u2"], teamKey });
-    await expect(open({ userId: "u3", teamId: "T1" })).rejects.toThrow("not on this team");
-  });
-
   it("marks the payment paid only when Stripe says it succeeded, once", async () => {
     await seedLadder();
     await open();
@@ -216,7 +211,7 @@ describe("refunds", () => {
   it("refunds everything when a paid entry never got its place", async () => {
     await seedLadder();
     const id = await paidEntry();
-    expect(await refundLadderEntryWithoutPlace({ db, stripe: fake.stripe, userId: "u1", ladderId: "L1", entrantKey: "u1", now })).toEqual({ refunded: TOTAL });
+    expect(await refundLadderEntryWithoutPlace({ db, stripe: fake.stripe, userId: "u1", ladderId: "L1", now })).toEqual({ refunded: TOTAL });
     expect(fake.refunds).toEqual([expect.objectContaining({ payment_intent: id, amount: toMinorUnits(TOTAL) })]);
     expect(await payment()).toMatchObject({ status: LADDER_ENTRY_PAYMENT_STATUS.REFUNDED, refundReason: LADDER_ENTRY_REFUND_REASON.NOT_JOINED });
   });
@@ -224,7 +219,7 @@ describe("refunds", () => {
   it("keeps the platform fee when a player leaves before their first match", async () => {
     await seedLadder();
     await paidEntry({ joinedAt: now });
-    const result = await refundLadderEntryWithoutPlace({ db, stripe: fake.stripe, userId: "u1", ladderId: "L1", entrantKey: "u1", now });
+    const result = await refundLadderEntryWithoutPlace({ db, stripe: fake.stripe, userId: "u1", ladderId: "L1", now });
     expect(result).toEqual({ refunded: ENTRY_FEE });
     expect(fake.refunds[0].amount).toBe(toMinorUnits(ENTRY_FEE));
   });
@@ -234,12 +229,12 @@ describe("refunds", () => {
     await paidEntry({ joinedAt: now });
     await db.doc("ladders/L1/ladderParticipants/u1").set({ userId: "u1" });
     await expect(
-      refundLadderEntryWithoutPlace({ db, stripe: fake.stripe, userId: "u1", ladderId: "L1", entrantKey: "u1", now }),
+      refundLadderEntryWithoutPlace({ db, stripe: fake.stripe, userId: "u1", ladderId: "L1", now }),
     ).rejects.toThrow("still_joined");
     await db.doc("ladders/L1/ladderParticipants/u1").delete();
     await db.doc("ladders/L1").update({ status: LADDER_STATUS.REGISTRATION_CLOSED });
     await expect(
-      refundLadderEntryWithoutPlace({ db, stripe: fake.stripe, userId: "u1", ladderId: "L1", entrantKey: "u1", now }),
+      refundLadderEntryWithoutPlace({ db, stripe: fake.stripe, userId: "u1", ladderId: "L1", now }),
     ).rejects.toThrow("registration_closed");
     expect(fake.refunds).toHaveLength(0);
   });
@@ -273,6 +268,203 @@ describe("unjoined sweep", () => {
     expect(await refundUnjoinedLadderEntries({ db, stripe: fake.stripe, now })).toBe(1);
     expect(fake.refunds).toEqual([expect.objectContaining({ amount: toMinorUnits(TOTAL) })]);
     expect(await payment()).toMatchObject({ refundReason: LADDER_ENTRY_REFUND_REASON.NOT_JOINED });
+  });
+});
+
+const players = [
+  { userId: "u1", username: "one" },
+  { userId: "u2", username: "two" },
+];
+const { teamKey: TEAM_KEY } = createRootTeam({ players: players as never, createdBy: "u1", teamId: "T1" });
+const SHARE = getLadderEntryShare({ entryFee: ENTRY_FEE, playerIds: ["u1", "u2"], userId: "u1" });
+
+const seedDoubles = async (over: Record<string, unknown> = {}) => {
+  await seedLadder({ ladderType: LADDER_TYPE.DOUBLES, ...over });
+  await db.doc("teams/T1").set({ players, playerIds: ["u1", "u2"], createdBy: "u1", status: "active" });
+  await db.doc("users/u1").set({ firstName: "Sam" }, { merge: true });
+};
+
+const payShare = async (userId: string, paidAt = now) => {
+  await open({ userId, teamId: "T1" });
+  const { paymentIntentId } = (await payment(userId)) as { paymentIntentId: string };
+  await recordLadderEntryPaymentIntent({ db, paymentIntent: succeed(fake, paymentIntentId), now });
+  await db.doc(`ladders/L1/entryPayments/${userId}`).update({ paidAt });
+  return paymentIntentId;
+};
+
+const notificationsOf = async (userId: string) =>
+  (await db.collection(`users/${userId}/notifications`).get()).docs.map((doc) => doc.data());
+
+const teamStatus = async () =>
+  getLadderTeamEntryStatus({
+    teamKey: TEAM_KEY,
+    playerIds: ["u1", "u2"],
+    payments: (await db.collection("ladders/L1/entryPayments").get()).docs.map((doc) => doc.data()) as never,
+  }).status;
+
+describe("doubles split entry", () => {
+  beforeEach(() => {
+    jest.spyOn(console, "error").mockImplementation(() => undefined);
+  });
+
+  it("has each partner pay their own half of the team's entry, keyed by player", async () => {
+    await seedDoubles();
+    const sheet = await open({ userId: "u2", teamId: "T1" });
+    expect(sheet).toMatchObject({ entrantKey: TEAM_KEY, total: SHARE.total });
+    expect(SHARE).toEqual({ entryFee: ENTRY_FEE / 2, platformFee: 1, total: 11 });
+    expect(await payment("u2")).toMatchObject({
+      payerId: "u2",
+      entrantKey: TEAM_KEY,
+      teamKey: TEAM_KEY,
+      teamId: "T1",
+      playerIds: ["u1", "u2"],
+      entryFee: SHARE.entryFee,
+      total: SHARE.total,
+    });
+    const [intent] = [...fake.intents.values()];
+    expect(intent.amount).toBe(toMinorUnits(SHARE.total));
+    expect(intent.metadata).toMatchObject({ payerId: "u2", entrantKey: TEAM_KEY });
+    await expect(open({ userId: "u3", teamId: "T1" })).rejects.toThrow("not on this team");
+  });
+
+  it("asks the partner to pay once the first share is paid, and is paid when both are", async () => {
+    await seedDoubles();
+    await payShare("u1");
+    expect(await teamStatus()).toBe(LADDER_TEAM_ENTRY_STATUS.AWAITING_PARTNER);
+    const [prompt] = await notificationsOf("u2");
+    expect(prompt).toMatchObject({
+      title: "Pay your share to join",
+      data: expect.objectContaining({ action: "teamEntryPayment", teamKey: TEAM_KEY, teamId: "T1" }),
+    });
+    expect(prompt.message).toContain("Sam paid their share");
+    await payShare("u2");
+    expect(await teamStatus()).toBe(LADDER_TEAM_ENTRY_STATUS.PAID);
+    expect(await notificationsOf("u1")).toHaveLength(0);
+  });
+
+  it("refuses a player who already paid for another team on the ladder", async () => {
+    await seedDoubles();
+    await payShare("u1");
+    await db.doc("users/u3").set({});
+    await db.doc("teams/T2").set({
+      players: [{ userId: "u1" }, { userId: "u3" }],
+      playerIds: ["u1", "u3"],
+      createdBy: "u1",
+      status: "active",
+    });
+    await expect(open({ userId: "u1", teamId: "T2" })).rejects.toThrow("paid_for_another_team");
+  });
+
+  it("refunds in full when the player who paid cancels, and tells the partner", async () => {
+    await seedDoubles();
+    const intent = await payShare("u1");
+    const withdraw = () => withdrawLadderTeamEntry({ db, stripe: fake.stripe, userId: "u1", ladderId: "L1", teamKey: TEAM_KEY, now });
+    expect(await withdraw()).toEqual({ refunded: SHARE.total });
+    expect(fake.refunds).toEqual([expect.objectContaining({ payment_intent: intent, amount: toMinorUnits(SHARE.total) })]);
+    expect(await payment("u1")).toMatchObject({ refundReason: LADDER_ENTRY_REFUND_REASON.ENTRY_CANCELLED });
+    expect((await notificationsOf("u2")).map((notification) => notification.title)).toContain("Team entry cancelled");
+    await expect(withdraw()).rejects.toThrow("team_unpaid");
+  });
+
+  it("refunds the player who paid in full when the partner declines", async () => {
+    await seedDoubles();
+    await payShare("u1");
+    expect(
+      await withdrawLadderTeamEntry({ db, stripe: fake.stripe, userId: "u2", ladderId: "L1", teamKey: TEAM_KEY, now }),
+    ).toEqual({ refunded: 0 });
+    expect(fake.refunds).toEqual([expect.objectContaining({ amount: toMinorUnits(SHARE.total) })]);
+    expect(await payment("u1")).toMatchObject({
+      status: LADDER_ENTRY_PAYMENT_STATUS.REFUNDED,
+      refundReason: LADDER_ENTRY_REFUND_REASON.PARTNER_DID_NOT_PAY,
+    });
+    expect((await notificationsOf("u1")).map((notification) => notification.title)).toContain("Your partner declined");
+  });
+
+  it("can't be withdrawn once both have paid", async () => {
+    await seedDoubles();
+    await payShare("u1");
+    await payShare("u2");
+    await expect(
+      withdrawLadderTeamEntry({ db, stripe: fake.stripe, userId: "u1", ladderId: "L1", teamKey: TEAM_KEY, now }),
+    ).rejects.toThrow("team_paid");
+    expect(fake.refunds).toHaveLength(0);
+  });
+
+  it("reminds the partner at most once an hour", async () => {
+    await seedDoubles();
+    await payShare("u1");
+    const remind = (at: Date) => remindLadderTeamPartner({ db, userId: "u1", ladderId: "L1", teamKey: TEAM_KEY, now: at });
+    expect(await remind(now)).toEqual({ reminded: true });
+    expect(await remind(new Date(now.getTime() + 30 * 60 * 1000))).toEqual({ reminded: false });
+    expect(await remind(new Date(now.getTime() + 61 * 60 * 1000))).toEqual({ reminded: true });
+    const titles = (await notificationsOf("u2")).map((notification) => notification.title);
+    expect(titles.filter((title) => title === "Your team is waiting for you")).toHaveLength(2);
+    await expect(remindLadderTeamPartner({ db, userId: "u2", ladderId: "L1", teamKey: TEAM_KEY, now })).rejects.toThrow(
+      "not_paid",
+    );
+  });
+
+  it("keeps a half-paid share while the partner can still pay, and refunds it once registration closes", async () => {
+    await seedDoubles();
+    await payShare("u1", new Date(now.getTime() - 3 * 24 * 3600 * 1000));
+    expect(await refundUnjoinedLadderEntries({ db, stripe: fake.stripe, now })).toBe(0);
+    await db.doc("ladders/L1").update({ status: LADDER_STATUS.REGISTRATION_CLOSED });
+    expect(await refundUnjoinedLadderEntries({ db, stripe: fake.stripe, now })).toBe(1);
+    expect(await payment("u1")).toMatchObject({ refundReason: LADDER_ENTRY_REFUND_REASON.PARTNER_DID_NOT_PAY });
+    expect(fake.refunds).toEqual([expect.objectContaining({ amount: toMinorUnits(SHARE.total) })]);
+    expect((await notificationsOf("u1")).map((notification) => notification.title)).toContain("Your partner didn't pay");
+  });
+
+  it("refunds a half-paid share once the ladder fills", async () => {
+    await seedDoubles({ maxPlayers: 8 });
+    await payShare("u1");
+    await db.doc("ladders/L1").update({ participantCount: 8 });
+    expect(await refundUnjoinedLadderEntries({ db, stripe: fake.stripe, now })).toBe(1);
+  });
+
+  it("gives a fully paid team the grace period from its last share before refunding both", async () => {
+    await seedDoubles();
+    await payShare("u1", new Date(now.getTime() - 3 * 24 * 3600 * 1000));
+    await payShare("u2", new Date(now.getTime() - 10 * 60 * 1000));
+    expect(await refundUnjoinedLadderEntries({ db, stripe: fake.stripe, now })).toBe(0);
+    const later = new Date(now.getTime() + 30 * 60 * 1000);
+    expect(await refundUnjoinedLadderEntries({ db, stripe: fake.stripe, now: later })).toBe(2);
+    expect(fake.refunds.map((refund) => refund.amount)).toEqual([toMinorUnits(SHARE.total), toMinorUnits(SHARE.total)]);
+  });
+
+  it("stamps both shares joined when the team holds its place", async () => {
+    await seedDoubles();
+    await payShare("u1", new Date(now.getTime() - 60 * 60 * 1000));
+    await payShare("u2", new Date(now.getTime() - 60 * 60 * 1000));
+    await db.doc(`ladders/L1/ladderTeams/${TEAM_KEY}`).set({ teamKey: TEAM_KEY });
+    expect(await refundUnjoinedLadderEntries({ db, stripe: fake.stripe, now })).toBe(0);
+    expect((await payment("u1"))?.joinedAt).toBeTruthy();
+    expect((await payment("u2"))?.joinedAt).toBeTruthy();
+  });
+
+  it("gives each partner their own entry share back, keeping the platform fee, when the team leaves", async () => {
+    await seedDoubles();
+    await payShare("u1");
+    await payShare("u2");
+    await db.doc("ladders/L1/entryPayments/u1").update({ joinedAt: now });
+    await db.doc("ladders/L1/entryPayments/u2").update({ joinedAt: now });
+    expect(
+      await refundLadderEntryWithoutPlace({ db, stripe: fake.stripe, userId: "u2", ladderId: "L1", now }),
+    ).toEqual({ refunded: SHARE.entryFee });
+    expect(fake.refunds.map((refund) => refund.amount)).toEqual([
+      toMinorUnits(SHARE.entryFee),
+      toMinorUnits(SHARE.entryFee),
+    ]);
+    expect(await payment("u1")).toMatchObject({ refundReason: LADDER_ENTRY_REFUND_REASON.LEFT_BEFORE_FIRST_MATCH });
+  });
+
+  it("refunds every share in full when the ladder is cancelled", async () => {
+    await seedDoubles();
+    await payShare("u1");
+    await payShare("u2");
+    await db.doc("ladders/L1").update({ status: LADDER_STATUS.CANCELLED, entryRefundsDue: true });
+    expect(await refundCancelledLadderEntries({ db, stripe: fake.stripe, now })).toBe(2);
+    expect(fake.refunds.map((refund) => refund.amount)).toEqual([toMinorUnits(SHARE.total), toMinorUnits(SHARE.total)]);
   });
 });
 

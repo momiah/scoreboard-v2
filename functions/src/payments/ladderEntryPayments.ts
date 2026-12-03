@@ -6,6 +6,7 @@ import {
   LADDER_ENTRY_PAYMENT_STATUS,
   LADDER_ENTRY_REFUND_REASON,
   LADDER_STATUS,
+  LADDER_TEAM_ENTRY_STATUS,
   LADDER_TYPE,
   REPORTS_COLLECTION,
 } from "courtchamps-shared/types";
@@ -18,10 +19,12 @@ import type {
 import {
   createRootTeam,
   getAccountStrikes,
+  formatCurrency,
   getLadderEntrantKey,
-  getLadderEntryPrice,
   getLadderEntryRefundAmount,
+  getLadderEntryShare,
   getLadderRegistrationBlock,
+  getLadderTeamEntryStatus,
   getTeamRegistrationBlock,
   isCashLadder,
   normalizeLadderStatus,
@@ -29,6 +32,7 @@ import {
 } from "courtchamps-shared/helpers";
 import type { AccountStrikeReport } from "courtchamps-shared/helpers";
 
+import { notifyLadderPlayers } from "../helpers/notifyLadderPlayers";
 import { ensureStripeCustomer } from "./paymentAccounts";
 import { toStripeCurrency } from "./stripe";
 
@@ -36,13 +40,40 @@ type Db = admin.firestore.Firestore;
 
 export const LADDER_ENTRY_PAYMENT_KIND = "ladderEntry";
 
-/** A paid entry with no place this long after payment is refunded in full. */
+/** A paid entry with no place this long after its last share was paid is refunded in full. */
 export const UNJOINED_ENTRY_REFUND_MINUTES = 30;
+
+/** How often a player may remind their partner to pay their share. */
+export const PARTNER_REMINDER_MINUTES = 60;
+
+export const TEAM_ENTRY_NOTIFICATION_ACTION = "teamEntryPayment";
 
 const ladderRef = (db: Db, ladderId: string) => db.collection("ladders").doc(ladderId);
 
-export const entryPaymentRef = (db: Db, ladderId: string, entrantKey: string) =>
-  ladderRef(db, ladderId).collection(LADDER_ENTRY_PAYMENTS_COLLECTION).doc(entrantKey);
+/** Each player's own payment, in singles and doubles alike. */
+export const entryPaymentRef = (db: Db, ladderId: string, userId: string) =>
+  ladderRef(db, ladderId).collection(LADDER_ENTRY_PAYMENTS_COLLECTION).doc(userId);
+
+const readPayments = async (db: Db, ladderId: string, userIds: string[]): Promise<LadderEntryPayment[]> =>
+  (await db.getAll(...userIds.map((userId) => entryPaymentRef(db, ladderId, userId))))
+    .filter((snap) => snap.exists)
+    .map((snap) => snap.data() as LadderEntryPayment);
+
+/** Every paid share of one place: the player's payment in singles, both partners' in doubles. */
+export const readEntrantPayments = async (
+  db: Db,
+  ladderId: string,
+  entrantKey: string,
+): Promise<LadderEntryPayment[]> =>
+  (
+    await ladderRef(db, ladderId)
+      .collection(LADDER_ENTRY_PAYMENTS_COLLECTION)
+      .where("entrantKey", "==", entrantKey)
+      .get()
+  ).docs.map((doc) => doc.data() as LadderEntryPayment);
+
+const teamEntryStatus = (payment: LadderEntryPayment, payments: LadderEntryPayment[]) =>
+  getLadderTeamEntryStatus({ teamKey: payment.teamKey ?? "", playerIds: payment.playerIds, payments });
 
 export const entrantRef = (db: Db, ladderId: string, entrantKey: string, doubles: boolean) =>
   ladderRef(db, ladderId)
@@ -76,9 +107,9 @@ const resolveEntrant = async ({
   ladder: Ladder;
   userId: string;
   teamId?: string | null;
-}): Promise<{ entrantKey: string; teamKey: string | null; playerIds: string[] }> => {
+}): Promise<{ entrantKey: string; teamKey: string | null; teamId: string | null; playerIds: string[] }> => {
   if (ladder.ladderType !== LADDER_TYPE.DOUBLES) {
-    return { entrantKey: userId, teamKey: null, playerIds: [userId] };
+    return { entrantKey: userId, teamKey: null, teamId: null, playerIds: [userId] };
   }
   if (!teamId) throw new HttpsError("invalid-argument", "Choose a team to enter");
   const teamSnap = await db.collection("teams").doc(teamId).get();
@@ -94,7 +125,7 @@ const resolveEntrant = async ({
     createdBy: team.createdBy ?? "",
     teamId,
   });
-  return { entrantKey: getLadderEntrantKey({ userId, teamKey }), teamKey, playerIds };
+  return { entrantKey: getLadderEntrantKey({ userId, teamKey }), teamKey, teamId, playerIds };
 };
 
 const assertCanEnter = async ({
@@ -136,14 +167,17 @@ export interface LadderEntryPaymentSheet {
   paymentIntentClientSecret?: string;
   customerId?: string;
   customerEphemeralKeySecret?: string;
+  /** What this player pays: in doubles, their own share of the team's entry. */
   total: number;
   currencyType: string;
 }
 
 /**
  * Checks the player (or their team) may enter a paid ladder and opens a
- * payment for the entry fee plus the platform fee. The place itself is taken
- * by the existing join, which the rules allow only once this payment is paid.
+ * payment for the player's entry fee plus the platform fee. In doubles each
+ * partner pays their own share (getLadderEntryShare). The place itself is
+ * taken by the existing join, which the rules allow only once every player's
+ * payment is paid.
  */
 export const openLadderEntryPayment = async ({
   db,
@@ -165,12 +199,15 @@ export const openLadderEntryPayment = async ({
   const ladder = { ...(ladderSnap.data() as Ladder), ladderId };
   if (!isCashLadder(ladder)) throw new HttpsError("failed-precondition", "This ladder is free to enter");
 
-  const { entrantKey, teamKey, playerIds } = await resolveEntrant({ db, ladder, userId, teamId });
-  const { entryFee, platformFee, total } = getLadderEntryPrice(ladder.entryFee);
+  const { entrantKey, teamKey, playerIds, ...entrant } = await resolveEntrant({ db, ladder, userId, teamId });
+  const { entryFee, platformFee, total } = getLadderEntryShare({ entryFee: ladder.entryFee, playerIds, userId });
   const currencyType = ladder.currencyType || "GBP";
-  const paymentRef = entryPaymentRef(db, ladderId, entrantKey);
+  const paymentRef = entryPaymentRef(db, ladderId, userId);
   const existing = (await paymentRef.get()).data() as LadderEntryPayment | undefined;
   if (existing?.status === LADDER_ENTRY_PAYMENT_STATUS.PAID) {
+    if (existing.entrantKey !== entrantKey) {
+      throw new HttpsError("failed-precondition", "paid_for_another_team");
+    }
     return { alreadyPaid: true, entrantKey, total: existing.total, currencyType };
   }
 
@@ -179,7 +216,7 @@ export const openLadderEntryPayment = async ({
   const customerId = await ensureStripeCustomer({ db, stripe, userId });
   const reusable =
     existing?.status === LADDER_ENTRY_PAYMENT_STATUS.PENDING &&
-    existing.payerId === userId &&
+    existing.entrantKey === entrantKey &&
     existing.total === total
       ? await stripe.paymentIntents.retrieve(existing.paymentIntentId)
       : null;
@@ -205,6 +242,7 @@ export const openLadderEntryPayment = async ({
     payerId: userId,
     playerIds,
     teamKey,
+    teamId: entrant.teamId,
     entryFee,
     platformFee,
     total,
@@ -218,6 +256,7 @@ export const openLadderEntryPayment = async ({
     paidAt: null,
     joinedAt: null,
     refundedAt: null,
+    partnerRemindedAt: null,
   };
   await paymentRef.set(payment);
 
@@ -232,6 +271,45 @@ export const openLadderEntryPayment = async ({
   };
 };
 
+const playerName = async (db: Db, userId: string): Promise<string> => {
+  const user = (await db.collection("users").doc(userId).get()).data();
+  return user?.firstName || user?.username || "Your partner";
+};
+
+/** Asks a doubles partner who hasn't paid yet to pay their share. */
+const notifyPartnersToPay = async ({
+  db,
+  payment,
+  unpaidPlayerIds,
+  remindedAt,
+}: {
+  db: Db;
+  payment: LadderEntryPayment;
+  unpaidPlayerIds: string[];
+  remindedAt?: Date;
+}): Promise<void> => {
+  const [ladder, name] = await Promise.all([
+    ladderRef(db, payment.ladderId).get().then((snap) => snap.data() as Ladder | undefined),
+    playerName(db, payment.payerId),
+  ]);
+  const ladderName = ladder?.name ?? "the ladder";
+  await notifyLadderPlayers({
+    userIds: unpaidPlayerIds,
+    ladder: { ladderId: payment.ladderId },
+    kind: remindedAt
+      ? `team-entry-reminder-${payment.paymentIntentId}-${remindedAt.getTime()}`
+      : `team-entry-${payment.paymentIntentId}`,
+    title: remindedAt ? "Your team is waiting for you" : "Pay your share to join",
+    message: `${name} paid their share to enter ${ladderName}. Pay yours to join the ladder together.`,
+    tab: "Summary",
+    data: {
+      action: TEAM_ENTRY_NOTIFICATION_ACTION,
+      teamKey: payment.teamKey,
+      teamId: payment.teamId ?? null,
+    },
+  });
+};
+
 /** Records what Stripe says happened to an entry payment. */
 export const recordLadderEntryPaymentIntent = async ({
   db,
@@ -242,10 +320,11 @@ export const recordLadderEntryPaymentIntent = async ({
   paymentIntent: Stripe.PaymentIntent;
   now: Date;
 }): Promise<LadderEntryPayment | null> => {
-  const { kind, ladderId, entrantKey } = paymentIntent.metadata ?? {};
-  if (kind !== LADDER_ENTRY_PAYMENT_KIND || !ladderId || !entrantKey) return null;
-  const paymentRef = entryPaymentRef(db, ladderId, entrantKey);
-  return db.runTransaction(async (transaction) => {
+  const { kind, ladderId, payerId } = paymentIntent.metadata ?? {};
+  if (kind !== LADDER_ENTRY_PAYMENT_KIND || !ladderId || !payerId) return null;
+  const paymentRef = entryPaymentRef(db, ladderId, payerId);
+  let newlyPaid = false;
+  const recorded = await db.runTransaction(async (transaction) => {
     const snap = await transaction.get(paymentRef);
     if (!snap.exists) return null;
     const payment = snap.data() as LadderEntryPayment;
@@ -266,27 +345,35 @@ export const recordLadderEntryPaymentIntent = async ({
       ...(status === LADDER_ENTRY_PAYMENT_STATUS.PAID ? { paidAt: now } : {}),
     };
     transaction.update(paymentRef, update);
+    newlyPaid = status === LADDER_ENTRY_PAYMENT_STATUS.PAID;
     return { ...payment, ...update };
   });
+  if (newlyPaid && recorded?.teamKey) {
+    const team = teamEntryStatus(recorded, await readPayments(db, ladderId, recorded.playerIds));
+    if (team.status === LADDER_TEAM_ENTRY_STATUS.AWAITING_PARTNER) {
+      await notifyPartnersToPay({ db, payment: recorded, unpaidPlayerIds: team.unpaidPlayerIds });
+    }
+  }
+  return recorded;
 };
 
-/** Refunds an entry payment once; the amount depends on why (see getLadderEntryRefundAmount). */
+/** Refunds one player's entry payment once; the amount depends on why (see getLadderEntryRefundAmount). */
 export const refundLadderEntryPayment = async ({
   db,
   stripe,
   ladderId,
-  entrantKey,
+  payerId,
   reason,
   now,
 }: {
   db: Db;
   stripe: Stripe;
   ladderId: string;
-  entrantKey: string;
+  payerId: string;
   reason: LadderEntryRefundReason;
   now: Date;
 }): Promise<number> => {
-  const paymentRef = entryPaymentRef(db, ladderId, entrantKey);
+  const paymentRef = entryPaymentRef(db, ladderId, payerId);
   const payment = (await paymentRef.get()).data() as LadderEntryPayment | undefined;
   if (payment?.status !== LADDER_ENTRY_PAYMENT_STATUS.PAID) return 0;
   const amount = getLadderEntryRefundAmount(payment, reason);
@@ -294,7 +381,7 @@ export const refundLadderEntryPayment = async ({
     {
       payment_intent: payment.paymentIntentId,
       amount: toMinorUnits(amount),
-      metadata: { kind: LADDER_ENTRY_PAYMENT_KIND, ladderId, entrantKey, reason },
+      metadata: { kind: LADDER_ENTRY_PAYMENT_KIND, ladderId, entrantKey: payment.entrantKey, payerId, reason },
     },
     { idempotencyKey: `refund-${payment.paymentIntentId}` },
   );
@@ -309,42 +396,159 @@ export const refundLadderEntryPayment = async ({
 };
 
 /**
- * Refunds a player (or team) who paid but no longer holds a place: in full if
- * they never got one, the entry fee only if they left while leaving was open.
+ * Refunds every paid share of a place the entrant no longer holds: in full if
+ * it was never taken, the entry fee only if they left while leaving was open.
+ * In doubles both partners get their own share back.
  */
 export const refundLadderEntryWithoutPlace = async ({
   db,
   stripe,
   userId,
   ladderId,
-  entrantKey,
   now,
 }: {
   db: Db;
   stripe: Stripe;
   userId: string;
   ladderId: string;
-  entrantKey: string;
   now: Date;
 }): Promise<{ refunded: number }> => {
   const [ladderSnap, paymentSnap] = await Promise.all([
     ladderRef(db, ladderId).get(),
-    entryPaymentRef(db, ladderId, entrantKey).get(),
+    entryPaymentRef(db, ladderId, userId).get(),
   ]);
   const ladder = ladderSnap.data() as Ladder | undefined;
-  const payment = paymentSnap.data() as LadderEntryPayment | undefined;
-  if (!ladder || !payment) throw new HttpsError("not-found", "No entry payment found");
-  if (!payment.playerIds.includes(userId)) throw new HttpsError("permission-denied", "Not your entry");
-  if (payment.status !== LADDER_ENTRY_PAYMENT_STATUS.PAID) return { refunded: 0 };
+  const own = paymentSnap.data() as LadderEntryPayment | undefined;
+  if (!ladder || !own) throw new HttpsError("not-found", "No entry payment found");
   const doubles = ladder.ladderType === LADDER_TYPE.DOUBLES;
-  if ((await entrantRef(db, ladderId, entrantKey, doubles).get()).exists) {
+  if ((await entrantRef(db, ladderId, own.entrantKey, doubles).get()).exists) {
     throw new HttpsError("failed-precondition", "still_joined");
   }
-  if (payment.joinedAt && normalizeLadderStatus(ladder.status) !== LADDER_STATUS.REGISTRATION_OPEN) {
+  const paid = (await readEntrantPayments(db, ladderId, own.entrantKey)).filter(
+    (payment) => payment.status === LADDER_ENTRY_PAYMENT_STATUS.PAID,
+  );
+  if (!paid.length) return { refunded: 0 };
+  const joined = paid.some((payment) => payment.joinedAt);
+  if (joined && normalizeLadderStatus(ladder.status) !== LADDER_STATUS.REGISTRATION_OPEN) {
     throw new HttpsError("failed-precondition", "registration_closed");
   }
-  const reason = payment.joinedAt
-    ? LADDER_ENTRY_REFUND_REASON.LEFT_BEFORE_FIRST_MATCH
-    : LADDER_ENTRY_REFUND_REASON.NOT_JOINED;
-  return { refunded: await refundLadderEntryPayment({ db, stripe, ladderId, entrantKey, reason, now }) };
+  const reason = joined ? LADDER_ENTRY_REFUND_REASON.LEFT_BEFORE_FIRST_MATCH : LADDER_ENTRY_REFUND_REASON.NOT_JOINED;
+  let refunded = 0;
+  for (const payment of paid) {
+    const amount = await refundLadderEntryPayment({ db, stripe, ladderId, payerId: payment.payerId, reason, now });
+    if (payment.payerId === userId) refunded = amount;
+  }
+  return { refunded };
+};
+
+/** A doubles team that one partner has paid for and the other hasn't yet. */
+const readAwaitingTeamEntry = async ({
+  db,
+  ladderId,
+  userId,
+  teamKey,
+}: {
+  db: Db;
+  ladderId: string;
+  userId: string;
+  teamKey: string;
+}) => {
+  const ladder = (await ladderRef(db, ladderId).get()).data() as Ladder | undefined;
+  if (!ladder) throw new HttpsError("not-found", "Ladder not found");
+  const payments = (await readEntrantPayments(db, ladderId, teamKey)).filter((payment) =>
+    payment.playerIds.includes(userId),
+  );
+  const [anyPayment] = payments;
+  if (!anyPayment) throw new HttpsError("not-found", "No team entry found");
+  if ((await entrantRef(db, ladderId, teamKey, true).get()).exists) {
+    throw new HttpsError("failed-precondition", "already_joined");
+  }
+  const team = teamEntryStatus(anyPayment, payments);
+  if (team.status !== LADDER_TEAM_ENTRY_STATUS.AWAITING_PARTNER) {
+    throw new HttpsError("failed-precondition", `team_${team.status}`);
+  }
+  return { ladder, payments, team };
+};
+
+/**
+ * Before the partner has paid, either player may back out of a doubles entry:
+ * the player who paid cancels their share, or the partner declines. Either way
+ * every paid share is refunded in full and the other player is told.
+ */
+export const withdrawLadderTeamEntry = async ({
+  db,
+  stripe,
+  userId,
+  ladderId,
+  teamKey,
+  now,
+}: {
+  db: Db;
+  stripe: Stripe;
+  userId: string;
+  ladderId: string;
+  teamKey: string;
+  now: Date;
+}): Promise<{ refunded: number }> => {
+  const { ladder, payments, team } = await readAwaitingTeamEntry({ db, ladderId, userId, teamKey });
+  const cancelling = team.paidPlayerIds.includes(userId);
+  const reason = cancelling
+    ? LADDER_ENTRY_REFUND_REASON.ENTRY_CANCELLED
+    : LADDER_ENTRY_REFUND_REASON.PARTNER_DID_NOT_PAY;
+  let refunded = 0;
+  for (const payerId of team.paidPlayerIds) {
+    refunded += await refundLadderEntryPayment({ db, stripe, ladderId, payerId, reason, now });
+  }
+  const name = await playerName(db, userId);
+  const ladderName = ladder.name ?? "the ladder";
+  const others = payments[0].playerIds.filter((playerId) => playerId !== userId);
+  await notifyLadderPlayers({
+    userIds: others,
+    ladder: { ladderId },
+    kind: `team-entry-withdrawn-${teamKey}-${now.getTime()}`,
+    title: cancelling ? "Team entry cancelled" : "Your partner declined",
+    message: cancelling
+      ? `${name} cancelled your team's entry to ${ladderName}. Nothing was taken from you.`
+      : `${name} won't be entering ${ladderName}, so your ${formatCurrency(refunded, payments[0].currencyType)} has been refunded.`,
+    tab: "Summary",
+    data: { action: TEAM_ENTRY_NOTIFICATION_ACTION, teamKey, teamId: payments[0].teamId ?? null },
+  });
+  return { refunded: cancelling ? refunded : 0 };
+};
+
+/** Reminds a doubles partner to pay their share, at most once per PARTNER_REMINDER_MINUTES. */
+export const remindLadderTeamPartner = async ({
+  db,
+  userId,
+  ladderId,
+  teamKey,
+  now,
+}: {
+  db: Db;
+  userId: string;
+  ladderId: string;
+  teamKey: string;
+  now: Date;
+}): Promise<{ reminded: boolean }> => {
+  const { payments, team } = await readAwaitingTeamEntry({ db, ladderId, userId, teamKey });
+  const own = payments.find((payment) => payment.payerId === userId);
+  if (!own || !team.paidPlayerIds.includes(userId)) {
+    throw new HttpsError("failed-precondition", "not_paid");
+  }
+  const lastMs = toDateMs(own.partnerRemindedAt);
+  if (lastMs !== null && now.getTime() - lastMs < PARTNER_REMINDER_MINUTES * 60 * 1000) {
+    return { reminded: false };
+  }
+  await entryPaymentRef(db, ladderId, userId).update({ partnerRemindedAt: now, updatedAt: now });
+  await notifyPartnersToPay({ db, payment: own, unpaidPlayerIds: team.unpaidPlayerIds, remindedAt: now });
+  return { reminded: true };
+};
+
+export const toDateMs = (value: unknown): number | null => {
+  if (!value) return null;
+  if (value instanceof Date) return value.getTime();
+  if (typeof (value as { toDate?: () => Date }).toDate === "function") {
+    return (value as { toDate: () => Date }).toDate().getTime();
+  }
+  return null;
 };

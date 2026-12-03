@@ -11,8 +11,11 @@ import { ensureStripeConnectedAccount, readPaymentAccount, recordConnectedAccoun
 import {
   entryPaymentRef,
   openLadderEntryPayment,
+  readEntrantPayments,
   recordLadderEntryPaymentIntent,
   refundLadderEntryWithoutPlace,
+  remindLadderTeamPartner,
+  withdrawLadderTeamEntry,
 } from "./ladderEntryPayments";
 import { getLadderPrizeCashDue, sendAwaitingLadderPrizeCash, sendLadderPrizeCash } from "./ladderPrizeCash";
 import { STRIPE_CONNECT_WEBHOOK_SECRET, STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET, getStripe, requireStripe } from "./stripe";
@@ -48,12 +51,10 @@ export const createLadderEntryPayment = onCall({ secrets: [STRIPE_SECRET_KEY] },
 /** Called once the payment sheet succeeds, so the join need not wait for the webhook. */
 export const confirmLadderEntryPayment = onCall({ secrets: [STRIPE_SECRET_KEY] }, async (request) => {
   const userId = requireUser(request);
-  const data = (request.data ?? {}) as { ladderId?: unknown; entrantKey?: unknown };
+  const data = (request.data ?? {}) as { ladderId?: unknown };
   const ladderId = requireString(data.ladderId, "ladderId");
-  const entrantKey = requireString(data.entrantKey, "entrantKey");
-  const payment = (await entryPaymentRef(db(), ladderId, entrantKey).get()).data() as LadderEntryPayment | undefined;
+  const payment = (await entryPaymentRef(db(), ladderId, userId).get()).data() as LadderEntryPayment | undefined;
   if (!payment) throw new HttpsError("not-found", "No entry payment found");
-  if (!payment.playerIds.includes(userId)) throw new HttpsError("permission-denied", "Not your entry");
   const stripe = requireStripe();
   const recorded = await recordLadderEntryPaymentIntent({
     db: db(),
@@ -66,13 +67,39 @@ export const confirmLadderEntryPayment = onCall({ secrets: [STRIPE_SECRET_KEY] }
 /** Refunds an entry that no longer holds a place: after leaving, or a join that never happened. */
 export const refundLadderEntry = onCall({ secrets: [STRIPE_SECRET_KEY] }, async (request) => {
   const userId = requireUser(request);
-  const data = (request.data ?? {}) as { ladderId?: unknown; entrantKey?: unknown };
+  const data = (request.data ?? {}) as { ladderId?: unknown };
   return refundLadderEntryWithoutPlace({
     db: db(),
     stripe: requireStripe(),
     userId,
     ladderId: requireString(data.ladderId, "ladderId"),
-    entrantKey: requireString(data.entrantKey, "entrantKey"),
+    now: new Date(),
+  });
+});
+
+/** Doubles, before the partner has paid: the player who paid cancels, or the partner declines. */
+export const withdrawLadderTeamEntryPayment = onCall({ secrets: [STRIPE_SECRET_KEY] }, async (request) => {
+  const userId = requireUser(request);
+  const data = (request.data ?? {}) as { ladderId?: unknown; teamKey?: unknown };
+  return withdrawLadderTeamEntry({
+    db: db(),
+    stripe: requireStripe(),
+    userId,
+    ladderId: requireString(data.ladderId, "ladderId"),
+    teamKey: requireString(data.teamKey, "teamKey"),
+    now: new Date(),
+  });
+});
+
+/** Doubles: reminds the partner to pay their share. */
+export const remindLadderTeamPartnerToPay = onCall(async (request) => {
+  const userId = requireUser(request);
+  const data = (request.data ?? {}) as { ladderId?: unknown; teamKey?: unknown };
+  return remindLadderTeamPartner({
+    db: db(),
+    userId,
+    ladderId: requireString(data.ladderId, "ladderId"),
+    teamKey: requireString(data.teamKey, "teamKey"),
     now: new Date(),
   });
 });
@@ -178,11 +205,15 @@ export const onLadderPrizePayoutWritten = onDocumentWritten(
   },
 );
 
+/** Marks every paid share of an entrant (both partners in doubles) as having taken its place. */
 const markEntryJoined = async (ladderId: string, entrantKey: string): Promise<void> => {
-  const ref = entryPaymentRef(db(), ladderId, entrantKey);
-  const snap = await ref.get();
-  if (!snap.exists || snap.data()?.joinedAt) return;
-  await ref.update({ joinedAt: new Date(), updatedAt: new Date() });
+  const now = new Date();
+  const payments = await readEntrantPayments(db(), ladderId, entrantKey);
+  await Promise.all(
+    payments
+      .filter((payment) => !payment.joinedAt)
+      .map((payment) => entryPaymentRef(db(), ladderId, payment.payerId).update({ joinedAt: now, updatedAt: now })),
+  );
 };
 
 /** Marks a paid entry as having taken its place, so leaving later keeps the platform fee. */
