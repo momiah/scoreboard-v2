@@ -3,8 +3,8 @@ onFlowStart:
   - runFlow: ../login.yaml
 ---
 # A free fill-up ladder has no start date: the Summary shows the start target,
-# how full the ladder is and how many more are needed, and Matchmaking keeps
-# posting closed until it fills.
+# how full the ladder is, how many more are needed and an invite button, the
+# timeline waits on the target, and Matchmaking keeps posting closed until it fills.
 - runFlow:
     file: ../utilities/season/open-from-notification.yaml
     env:
@@ -21,14 +21,32 @@ onFlowStart:
     id: "ladder-fill-up-progress"
     text: "100 / 512 joined"
 - assertVisible:
+    id: "ladder-fill-up-progress-remaining"
+    text: "412 to go"
+- assertVisible:
+    id: "ladder-fill-up-share"
+- assertNotVisible:
     id: "ladder-preseason-body"
-    text: "412 more players needed. There's no start date: play begins as soon as the ladder fills, so invite your friends."
 - assertVisible: "To Start"
 - assertVisible:
     id: "ladder-season-countdown"
     text: "412 more"
 - assertNotVisible:
     id: "ladder-playoff-countdown"
+- scrollUntilVisible:
+    element:
+      id: "ladder-phase-seasonStarts-range"
+    direction: DOWN
+- assertVisible:
+    id: "ladder-phase-registrationOpen-range"
+    text: ".* · Until 512 join"
+- assertVisible:
+    id: "ladder-phase-seasonStarts-range"
+    text: "Day 1 - .*"
+- scrollUntilVisible:
+    element:
+      id: "ladder-tab-Matchmaking"
+    direction: UP
 - tapOn:
     id: "ladder-tab-Matchmaking"
 - extendedWaitUntil:

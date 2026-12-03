@@ -5,14 +5,17 @@ import {
   getLadderPlayoffStructure,
 } from "@shared";
 import {
+  COURT_CHAMPS_SITE_URL,
   formatLadderPrizePool,
   getFullLadderPrizeTable,
   getLadderEntrantNoun,
+  getLadderEntrantsNeededToStart,
+  isFillUpLadder,
   getLadderPreRegistrationShareUrl,
   getLadderPrizePoolAtSize,
   isCashLadder,
 } from "@shared/helpers";
-import type { LadderPreRegistrationDetails } from "@shared/types";
+import type { Ladder, LadderPreRegistrationDetails } from "@shared/types";
 
 export const LADDER_PRE_REGISTRATION_COLORS = {
   screen: "rgb(3, 16, 31)",
@@ -77,5 +80,27 @@ export const sharePreRegistration = async (
     });
   } catch (error) {
     console.error("Error sharing pre-registration:", error);
+  }
+};
+
+/** Invites friends to a live ladder; a fill-up ladder says how many more it needs to start. */
+export const shareLadder = async (
+  ladder: Pick<Ladder, "name" | "ladderType" | "participantCount"> &
+    Partial<Pick<Ladder, "entryFee" | "startAtEntrants">>,
+) => {
+  const noun = getLadderEntrantNoun(ladder.ladderType);
+  const needed = isFillUpLadder(ladder)
+    ? getLadderEntrantsNeededToStart(ladder.participantCount ?? 0, ladder)
+    : 0;
+  const start =
+    needed > 0
+      ? `\nIt starts as soon as ${needed} more ${noun}${needed === 1 ? "" : "s"} join.`
+      : "";
+  try {
+    await Share.share({
+      message: `Join me in ${ladder.name} on Court Champs 🏸${start}\n\n${COURT_CHAMPS_SITE_URL}`,
+    });
+  } catch (error) {
+    console.error("Error sharing ladder:", error);
   }
 };

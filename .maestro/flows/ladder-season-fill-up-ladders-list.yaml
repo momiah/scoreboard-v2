@@ -1,0 +1,36 @@
+appId: com.courtchamp
+onFlowStart:
+  - runFlow: ../login.yaml
+---
+# A live fill-up ladder is listed on the Ladders screen under Community, its
+# ticket showing how full it is, and opens the ladder.
+- runFlow:
+    file: ../utilities/playoffs/harness.yaml
+    env:
+      BUTTON: "maestro-seed-season-start-fill-up"
+- repeat:
+    times: 6
+    commands:
+      - swipe:
+          start: 50%, 25%
+          end: 50%, 85%
+          duration: 300
+- tapOn:
+    id: "ladder-pre-registration-banner"
+    point: 50%,10%
+- tapOn:
+    id: "ladders-tab-community"
+- extendedWaitUntil:
+    visible:
+      id: "ladder-option-maestro-season-start-ladder"
+    timeout: 20000
+- assertVisible:
+    id: "ladder-option-maestro-season-start-ladder"
+    text: ".*100 / 512 joined to start.*"
+- tapOn:
+    id: "ladder-option-maestro-season-start-ladder"
+- extendedWaitUntil:
+    visible:
+      id: "ladder-preseason-title"
+      text: "Starts when 512 players join"
+    timeout: 30000
