@@ -119,7 +119,7 @@ import { assertGameTransition } from "../helpers/assertGameTransition";
 import {
   getLadderRegistrationBlock,
   getTeamRegistrationBlock,
-} from "courtchamps-shared/helpers";
+} from "@shared/helpers";
 import type {
   LadderContextType,
   FetchLaddersOptions,
