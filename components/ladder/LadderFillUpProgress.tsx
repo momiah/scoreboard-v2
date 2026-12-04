@@ -8,8 +8,6 @@ interface LadderFillUpProgressProps {
     Pick<Ladder, "entryFee" | "startAtEntrants" | "participantCount">
   >;
   compact?: boolean;
-  caption?: string;
-  captionTestID?: string;
   testID?: string;
 }
 
@@ -17,8 +15,6 @@ interface LadderFillUpProgressProps {
 const LadderFillUpProgress: React.FC<LadderFillUpProgressProps> = ({
   ladder,
   compact,
-  caption,
-  captionTestID,
   testID,
 }) => {
   const target = getLadderEntrantsToStart(ladder);
@@ -40,10 +36,7 @@ const LadderFillUpProgress: React.FC<LadderFillUpProgressProps> = ({
           {`${joined} / ${target} joined to start`}
         </Label>
       ) : (
-        <Row>
-          <Label testID={testID}>{`${joined} / ${target} joined`}</Label>
-          {caption ? <Label testID={captionTestID}>{caption}</Label> : null}
-        </Row>
+        <Label testID={testID}>{`${joined} / ${target} joined`}</Label>
       )}
     </>
   );
@@ -56,12 +49,6 @@ const Track = styled.View({
 
 const Fill = styled.View({
   backgroundColor: "#00A2FF",
-});
-
-const Row = styled.View({
-  flexDirection: "row",
-  justifyContent: "space-between",
-  alignItems: "center",
 });
 
 const Label = styled.Text<{ compact?: boolean }>(

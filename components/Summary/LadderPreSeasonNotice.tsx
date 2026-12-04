@@ -48,18 +48,21 @@ const LadderPreSeasonNotice: React.FC<{ ladder: Ladder }> = ({ ladder }) => {
     <Card testID="ladder-preseason-notice">
       {fillUp ? (
         <>
-          <InviteButton
-            testID="ladder-fill-up-invite"
-            onPress={() => shareLadder(ladder)}
-          >
-            <Ionicons name="share-social-outline" size={16} color="#ffffff" />
-            <InviteText>Invite Players</InviteText>
-          </InviteButton>
+          <HeaderRow>
+            <Caption testID="ladder-preseason-title">
+              {getPreSeasonNoticeTitle(ladder)}
+            </Caption>
+            <InviteButton
+              testID="ladder-fill-up-invite"
+              onPress={() => shareLadder(ladder)}
+            >
+              <Ionicons name="share-social-outline" size={14} color="#00A2FF" />
+              <InviteText>Invite Players</InviteText>
+            </InviteButton>
+          </HeaderRow>
           <LadderFillUpProgress
             ladder={ladder}
             testID="ladder-fill-up-progress"
-            caption={getPreSeasonNoticeTitle(ladder)}
-            captionTestID="ladder-preseason-title"
           />
         </>
       ) : (
@@ -87,20 +90,28 @@ const Card = styled.View({
   marginBottom: 20,
 });
 
+const HeaderRow = styled.View({
+  flexDirection: "row",
+  justifyContent: "space-between",
+  alignItems: "center",
+});
+
+const Caption = styled.Text({
+  color: "#94a3b8",
+  fontSize: 12,
+  fontWeight: "600",
+});
+
 const InviteButton = styled.TouchableOpacity({
-  alignSelf: "flex-end",
   flexDirection: "row",
   alignItems: "center",
-  gap: 6,
-  paddingVertical: 8,
-  paddingHorizontal: 14,
-  borderRadius: 10,
-  backgroundColor: "#00A2FF",
+  gap: 4,
+  paddingVertical: 4,
 });
 
 const InviteText = styled.Text({
-  color: "#ffffff",
-  fontSize: 13,
+  color: "#00A2FF",
+  fontSize: 12,
   fontWeight: "bold",
 });
 
