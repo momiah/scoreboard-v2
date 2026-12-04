@@ -1255,8 +1255,8 @@ const FinalsPage: React.FC<{
     }
   }, [tight, viewportHeight, contentHeight]);
   const [champion, ...placed] = ladders;
-  const heroSize = tight ? 84 : compact ? 104 : 128;
-  const trophySize = tight ? 30 : 40;
+  const heroSize = tight ? 96 : compact ? 104 : 128;
+  const trophySize = tight ? 34 : 40;
   const followIconSize = tight ? 26 : 30;
   return (
     <ScrollView
@@ -1267,9 +1267,9 @@ const FinalsPage: React.FC<{
         flexGrow: 1,
         justifyContent: "center",
         alignItems: "center",
-        gap: tight ? 10 : compact ? 12 : 16,
+        gap: tight ? 14 : compact ? 12 : 16,
         paddingHorizontal: 24,
-        paddingVertical: tight ? 8 : 16,
+        paddingVertical: tight ? 12 : 16,
       }}
     >
       <Reveal from="pop">
@@ -1298,7 +1298,7 @@ const FinalsPage: React.FC<{
       </Reveal>
       <CardList
         firstOrder={5}
-        size={tight ? "smallest" : undefined}
+        size={tight ? "small" : undefined}
         cards={[
           {
             icon: "trophy-outline",
@@ -1329,7 +1329,7 @@ const FinalsPage: React.FC<{
         <FinalsActions>
           <ReadRulesButton
             onPress={onReadRules}
-            style={{ flex: 1, paddingVertical: tight ? 10 : 14 }}
+            style={{ flex: 1, paddingVertical: tight ? 12 : 14 }}
           >
             <AntDesign name="book" size={15} color="#00A2FF" />
             <ButtonText>Read the full rules</ButtonText>
@@ -1337,7 +1337,7 @@ const FinalsPage: React.FC<{
           {onInvite ? (
             <ReadRulesButton
               onPress={onInvite}
-              style={{ flex: 1, paddingVertical: tight ? 10 : 14 }}
+              style={{ flex: 1, paddingVertical: tight ? 12 : 14 }}
               testID="how-to-play-invite-players"
             >
               <Ionicons name="share-social-outline" size={16} color="#00A2FF" />
