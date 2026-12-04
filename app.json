@@ -3,7 +3,7 @@
     "name": "Court Champs",
     "slug": "court-champs",
     "scheme": "courtchamps",
-    "version": "3.1.0",
+    "version": "3.1.1",
     "runtimeVersion": "android-3.1.0",
     "orientation": "portrait",
     "icon": "./assets/court-champ-logo-icon-w-bg.png",
