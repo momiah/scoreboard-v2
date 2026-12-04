@@ -3,3 +3,8 @@
 # Maestro doesn't support them here). See .maestro/README.md to run.
 flows:
   - flows/*.yaml
+# Flows that pay through the Stripe payment sheet need Stripe test keys
+# (EXPO_PUBLIC_STRIPE_PUBLISHABLE_KEY and the functions' secrets). Run them with
+# `--include-tags needs-stripe-keys` once those exist.
+excludeTags:
+  - needs-stripe-keys
