@@ -1,10 +1,16 @@
 import moment, { Moment } from "moment";
-import type { Ladder, LadderStatus } from "@shared/types";
+import type { Ladder } from "@shared/types";
+import type { SeasonStartLadder } from "@shared/helpers";
+import type { LadderSeasonPhaseKey } from "@shared";
 import {
-  LADDER_MIN_ENTRANTS_TO_START,
+  LADDER_SEASON_PHASE,
   LADDER_STATUS,
-  LADDER_STATUS_SEQUENCE,
-  LADDER_STATUS_LABELS,
+  getLadderPlayoffStructure,
+  getLadderSeasonPhases,
+  getLadderEntrantNoun,
+  getLadderEntrantsToStart,
+  isFillUpLadder,
+  isLadderSeasonStarted,
 } from "@shared";
 
 type TimestampLike =
@@ -29,59 +35,128 @@ export const toMoment = (input: TimestampLike): Moment | null => {
   return parsed.isValid() ? parsed : null;
 };
 
+export type LadderPhaseState = "completed" | "active" | "upcoming";
+
 export interface LadderPhase {
-  status: LadderStatus;
+  key: LadderSeasonPhaseKey;
   label: string;
   description: string;
   start: Moment | null;
   end: Moment | null;
+  /** Shown when the phase has no dates yet, e.g. "Day 1 - 60". */
+  length?: string;
+  state: LadderPhaseState;
 }
 
-const PHASE_DESCRIPTIONS: Record<LadderStatus, string> = {
-  [LADDER_STATUS.REGISTRATION_OPEN]: `Players sign up. Matches open when the season starts, once ${LADDER_MIN_ENTRANTS_TO_START} have joined.`,
-  [LADDER_STATUS.REGISTRATION_CLOSED]:
-    "Ladder continues with no more new players.",
-  [LADDER_STATUS.PLAYOFFS]: "Single-elim bracket to crown the champion.",
-  [LADDER_STATUS.COMPLETED]: "Season over — prizes distributed.",
-  [LADDER_STATUS.CANCELLED]: "This ladder was cancelled.",
-};
-
-export const LADDER_STATUS_TAGS: Record<string, { label: string; color: string }> = {
-  [LADDER_STATUS.REGISTRATION_OPEN]: { label: "Registration Open", color: "#FAB234" },
-  [LADDER_STATUS.REGISTRATION_CLOSED]: { label: "Registration Closed", color: "#FF9800" },
+export const LADDER_STATUS_TAGS: Record<
+  string,
+  { label: string; color: string }
+> = {
+  [LADDER_STATUS.REGISTRATION_OPEN]: {
+    label: "Registration Open",
+    color: "#FAB234",
+  },
+  [LADDER_STATUS.REGISTRATION_CLOSED]: {
+    label: "Registration Closed",
+    color: "#FF9800",
+  },
   [LADDER_STATUS.PLAYOFFS]: { label: "Playoffs", color: "#286EFA" },
   [LADDER_STATUS.COMPLETED]: { label: "Completed", color: "#1A6B1A" },
   [LADDER_STATUS.CANCELLED]: { label: "Cancelled", color: "#FF4757" },
 };
 
-export const getLadderPhases = (ladder: Ladder): LadderPhase[] => {
-  const windows: Record<string, { start: Moment | null; end: Moment | null }> =
-    {
-      [LADDER_STATUS.REGISTRATION_OPEN]: {
-        start: toMoment(ladder.registrationOpensAt),
-        end: toMoment(ladder.registrationClosesAt),
-      },
-      [LADDER_STATUS.REGISTRATION_CLOSED]: {
-        start: toMoment(ladder.registrationClosesAt),
-        end: toMoment(ladder.playoffStartsAt),
-      },
-      [LADDER_STATUS.PLAYOFFS]: {
-        start: toMoment(ladder.playoffStartsAt),
-        end: toMoment(ladder.playoffsCompletedAt),
-      },
-      [LADDER_STATUS.COMPLETED]: {
-        start: toMoment(ladder.playoffsCompletedAt),
-        end: null,
-      },
-    };
+/** A fill-up ladder's start target, or undefined for a dated ladder. */
+export const fillUpStartTarget = (
+  ladder:
+    Partial<Pick<Ladder, "entryFee" | "startAtEntrants">> | null | undefined,
+): number | undefined =>
+  isFillUpLadder(ladder) ? getLadderEntrantsToStart(ladder) : undefined;
 
-  return LADDER_STATUS_SEQUENCE.map((status) => ({
-    status,
-    label: LADDER_STATUS_LABELS[status],
-    description: PHASE_DESCRIPTIONS[status],
-    start: windows[status]?.start ?? null,
-    end: windows[status]?.end ?? null,
-  }));
+/** A fill-up ladder that is still waiting for enough entrants. */
+export const isFillingUp = (ladder: SeasonStartLadder): boolean =>
+  isFillUpLadder(ladder) && !isLadderSeasonStarted(ladder);
+
+const PHASE_ORDER: LadderSeasonPhaseKey[] = [
+  LADDER_SEASON_PHASE.REGISTRATION_OPEN,
+  LADDER_SEASON_PHASE.SEASON_STARTS,
+  LADDER_SEASON_PHASE.REGISTRATION_CLOSED,
+  LADDER_SEASON_PHASE.PLAYOFFS,
+  LADDER_SEASON_PHASE.COMPLETED,
+];
+
+const currentPhase = (ladder: Ladder): LadderSeasonPhaseKey | null => {
+  switch (ladder.status) {
+    case LADDER_STATUS.REGISTRATION_OPEN:
+      return isLadderSeasonStarted(ladder)
+        ? LADDER_SEASON_PHASE.SEASON_STARTS
+        : LADDER_SEASON_PHASE.REGISTRATION_OPEN;
+    case LADDER_STATUS.REGISTRATION_CLOSED:
+      return LADDER_SEASON_PHASE.REGISTRATION_CLOSED;
+    case LADDER_STATUS.PLAYOFFS:
+      return LADDER_SEASON_PHASE.PLAYOFFS;
+    case LADDER_STATUS.COMPLETED:
+      return LADDER_SEASON_PHASE.COMPLETED;
+    default:
+      return null;
+  }
+};
+
+/** The season timeline (the shared How to Play phases) with this ladder's dates. */
+export const getLadderPhases = (ladder: Ladder): LadderPhase[] => {
+  const fillingUp = isFillingUp(ladder);
+  const seasonStart = fillingUp
+    ? null
+    : (toMoment(ladder.seasonStartedAt) ?? toMoment(ladder.seasonStartsAt));
+  const dated = (input: TimestampLike) => (fillingUp ? null : toMoment(input));
+  const windows: Record<LadderSeasonPhaseKey, [Moment | null, Moment | null]> =
+    {
+      [LADDER_SEASON_PHASE.REGISTRATION_OPEN]: [
+        toMoment(ladder.registrationOpensAt),
+        seasonStart,
+      ],
+      [LADDER_SEASON_PHASE.SEASON_STARTS]: [
+        seasonStart,
+        dated(ladder.registrationClosesAt),
+      ],
+      [LADDER_SEASON_PHASE.REGISTRATION_CLOSED]: [
+        dated(ladder.registrationClosesAt),
+        dated(ladder.playoffStartsAt),
+      ],
+      [LADDER_SEASON_PHASE.PLAYOFFS]: [
+        dated(ladder.playoffStartsAt),
+        toMoment(ladder.playoffsCompletedAt),
+      ],
+      [LADDER_SEASON_PHASE.COMPLETED]: [
+        toMoment(ladder.playoffsCompletedAt),
+        null,
+      ],
+    };
+  const current = currentPhase(ladder);
+  const currentIndex = current ? PHASE_ORDER.indexOf(current) : -1;
+
+  return getLadderSeasonPhases({
+    noun: getLadderEntrantNoun(ladder.ladderType),
+    playoffSpots: getLadderPlayoffStructure(ladder.maxPlayers).playoffSpots,
+    isPaid: (ladder.entryFee ?? 0) > 0,
+    startAtEntrants: fillUpStartTarget(ladder),
+  }).map((phase) => {
+    const index = PHASE_ORDER.indexOf(phase.key);
+    const [start, end] = windows[phase.key];
+    return {
+      key: phase.key,
+      label: phase.label,
+      description: phase.text,
+      start,
+      end,
+      length: phase.length,
+      state:
+        currentIndex < 0 || index > currentIndex
+          ? "upcoming"
+          : index === currentIndex
+            ? "active"
+            : "completed",
+    };
+  });
 };
 
 export const formatPhaseRange = (phase: LadderPhase): string => {
@@ -89,8 +164,8 @@ export const formatPhaseRange = (phase: LadderPhase): string => {
   const start = phase.start?.isValid() ? phase.start.format(fmt) : null;
   const end = phase.end?.isValid() ? phase.end.format(fmt) : null;
   if (start && end) return `${start} – ${end}`;
-  if (start) return start;
-  return "TBC";
+  if (start) return phase.length ? `${start} · ${phase.length}` : start;
+  return phase.length ?? "TBC";
 };
 
 const timeLeftUntil = (target: Moment | null, now: Moment): string => {
@@ -121,11 +196,17 @@ export const timeLeftToSeasonStart = (
   return left === "Started" ? "Starting" : left;
 };
 
-/** "Sat 28 Nov", or "soon" when the season start is due or unknown. */
+/**
+ * "Sat 28 Nov", or "soon" when the season start is due or unknown; "at 512
+ * players" for a fill-up ladder.
+ */
 export const formatSeasonStart = (
   ladder: Ladder,
   now: Moment = moment(),
 ): string => {
+  if (isFillUpLadder(ladder)) {
+    return `at ${getLadderEntrantsToStart(ladder)} ${getLadderEntrantNoun(ladder.ladderType)}s`;
+  }
   const start = toMoment(ladder.seasonStartsAt);
   return start && start.isAfter(now) ? start.format("ddd D MMM") : "soon";
 };

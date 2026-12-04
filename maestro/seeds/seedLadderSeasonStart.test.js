@@ -1,4 +1,8 @@
 const mockDocs = new Map();
+const mockCourts = [
+  { id: "court-dk-verified", data: () => ({ verified: true }) },
+  { id: "court-dk-unverified", data: () => ({ verified: false }) },
+];
 
 jest.mock("../../services/firebase.config", () => ({ db: {} }));
 jest.mock("firebase/firestore", () => ({
@@ -7,7 +11,7 @@ jest.mock("firebase/firestore", () => ({
     path: [parent?.path, ...path].filter(Boolean).join("/"),
   }),
   deleteDoc: async () => undefined,
-  getDocs: async () => ({ docs: [] }),
+  getDocs: async (ref) => ({ docs: ref.path === "courts" ? mockCourts : [] }),
   query: (ref) => ref,
   where: () => ({}),
   setDoc: async (ref, data) => mockDocs.set(ref.path, data),
@@ -16,7 +20,8 @@ jest.mock("firebase/firestore", () => ({
     return {
       set: (ref, data) => writes.push([ref.path, data]),
       delete: () => undefined,
-      commit: async () => writes.forEach(([path, data]) => mockDocs.set(path, data)),
+      commit: async () =>
+        writes.forEach(([path, data]) => mockDocs.set(path, data)),
     };
   },
 }));
@@ -25,10 +30,18 @@ import {
   LADDER_MIN_ENTRANTS_TO_START,
   LADDER_STATUS,
   deriveExtendedLadderDates,
+  getLadderEntrantsNeededToStart,
+  getLadderLocation,
+  getLadderName,
   getLadderSeasonStartStep,
+  getLadderTitle,
+  getLadderSeasonStartUpdate,
+  isFillUpLadder,
   isLadderSeasonStarted,
 } from "@shared";
 import {
+  MAESTRO_FILL_UP_JOINED,
+  MAESTRO_FILL_UP_TARGET,
   MAESTRO_SEASON_LADDER_ID,
   MAESTRO_SEASON_SHORTFALL,
   SEASON_VARIANT,
@@ -56,6 +69,15 @@ const seasonNotification = () =>
 beforeEach(() => mockDocs.clear());
 
 describe("seedLadderSeasonStart", () => {
+  it("seeds a real ladder: named, titled and located as the admin form writes it", async () => {
+    await seedLadderSeasonStart({ testUser });
+
+    expect(ladder().name).toBe(getLadderName(ladder()));
+    expect(getLadderTitle(ladder())).toBe("Men's Singles");
+    expect(getLadderLocation(ladder())).toBe("Copenhagen, DK");
+    expect(ladder().courtIds).toEqual(["court-dk-verified"]);
+  });
+
   it("seeds a ladder before its season start, short of the minimum", async () => {
     await seedLadderSeasonStart({ testUser });
 
@@ -109,7 +131,10 @@ describe("seedLadderSeasonStart", () => {
   });
 
   it("seeds a ladder cancelled at its moved-back start", async () => {
-    await seedLadderSeasonStart({ testUser, variant: SEASON_VARIANT.CANCELLED });
+    await seedLadderSeasonStart({
+      testUser,
+      variant: SEASON_VARIANT.CANCELLED,
+    });
 
     expect(ladder().status).toBe(LADDER_STATUS.CANCELLED);
     expect(ladder().seasonStartsAt.getTime()).toBeLessThanOrEqual(Date.now());
@@ -121,5 +146,36 @@ describe("seedLadderSeasonStart", () => {
       ),
     ).toBe("cancel");
     expect(seasonNotification().title).toBe("Ladder cancelled");
+  });
+
+  it("seeds a free fill-up ladder still waiting for its target", async () => {
+    await seedLadderSeasonStart({ testUser, variant: SEASON_VARIANT.FILL_UP });
+
+    expect(isFillUpLadder(ladder())).toBe(true);
+    expect(isLadderSeasonStarted(ladder())).toBe(false);
+    expect(participants()).toHaveLength(MAESTRO_FILL_UP_JOINED);
+    expect(ladder().participantCount).toBe(participants().length);
+    expect(
+      getLadderSeasonStartStep(ladder(), participants().length, Date.now()),
+    ).toBe(null);
+    expect(
+      getLadderEntrantsNeededToStart(participants().length, ladder()),
+    ).toBe(MAESTRO_FILL_UP_TARGET - MAESTRO_FILL_UP_JOINED);
+    expect(seasonNotification()).toBeUndefined();
+  });
+
+  it("seeds a fill-up ladder that started when it filled", async () => {
+    await seedLadderSeasonStart({
+      testUser,
+      variant: SEASON_VARIANT.FILL_UP_STARTED,
+    });
+
+    expect(isLadderSeasonStarted(ladder())).toBe(true);
+    expect(participants()).toHaveLength(ladder().startAtEntrants);
+    const startedAt = ladder().seasonStartedAt;
+    expect(ladder()).toMatchObject(
+      getLadderSeasonStartUpdate(ladder(), startedAt),
+    );
+    expect(seasonNotification().title).toBe("The season has started");
   });
 });

@@ -54,6 +54,34 @@ describe("getLadderRegistrationBlock", () => {
   });
 });
 
+describe("getLadderRegistrationBlock for a fill-up ladder", () => {
+  const fillUp = {
+    ...open,
+    entryFee: 0,
+    startAtEntrants: 512,
+    registrationClosesAt: new Date("2026-06-10T00:00:00Z"),
+  };
+
+  it("stays open past its placeholder close date until it starts", () => {
+    expect(getLadderRegistrationBlock(fillUp, NOW)).toBeNull();
+  });
+
+  it("closes on its real close date once it has started", () => {
+    expect(
+      getLadderRegistrationBlock(
+        { ...fillUp, seasonStartedAt: new Date("2026-04-11T00:00:00Z") },
+        NOW,
+      ),
+    ).toBe("closed");
+  });
+
+  it("is still capped at maxPlayers", () => {
+    expect(getLadderRegistrationBlock({ ...fillUp, participantCount: 2048 }, NOW)).toBe(
+      "full",
+    );
+  });
+});
+
 describe("getTeamRegistrationBlock", () => {
   it("allows an active team of two", () => {
     expect(getTeamRegistrationBlock({ status: "active", playerIds: ["a", "b"] } as never)).toBeNull();

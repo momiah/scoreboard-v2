@@ -1,0 +1,59 @@
+appId: com.courtchamp
+onFlowStart:
+  - runFlow: ../login.yaml
+---
+# A free fill-up ladder has no start date: the Summary shows the start target,
+# how full the ladder is, how many more are needed and an invite button, the
+# timeline waits on the target, and Matchmaking keeps posting closed until it fills.
+- runFlow:
+    file: ../utilities/season/open-from-notification.yaml
+    env:
+      BUTTON: "maestro-seed-season-start-fill-up"
+      NOTIFICATION: ".*open Copenhagen Men's Singles on Summary.*"
+- extendedWaitUntil:
+    visible:
+      id: "ladder-preseason-notice"
+    timeout: 30000
+- assertVisible:
+    id: "ladder-preseason-title"
+    text: "Starts when 512 players join"
+- assertVisible:
+    id: "ladder-fill-up-progress"
+    text: "100 / 512 joined"
+- assertVisible:
+    id: "ladder-fill-up-invite"
+    text: ".*Invite Players.*"
+- assertNotVisible:
+    id: "ladder-preseason-body"
+- assertVisible: "To Start"
+- assertVisible:
+    id: "ladder-season-countdown"
+    text: "412 more"
+- assertNotVisible:
+    id: "ladder-playoff-countdown"
+- scrollUntilVisible:
+    element:
+      id: "ladder-phase-seasonStarts-range"
+    direction: DOWN
+- assertVisible:
+    id: "ladder-phase-registrationOpen-range"
+    text: ".* · Until 512 join"
+- assertVisible:
+    id: "ladder-phase-seasonStarts-range"
+    text: "Day 1 - .*"
+- scrollUntilVisible:
+    element:
+      id: "ladder-tab-Matchmaking"
+    direction: UP
+- tapOn:
+    id: "ladder-tab-Matchmaking"
+- extendedWaitUntil:
+    visible:
+      id: "matchmaking-post-match"
+    timeout: 20000
+- assertVisible: "Matches open at 512 players"
+- assertNotVisible: "Post a Match"
+- tapOn:
+    id: "matchmaking-post-match"
+- assertNotVisible:
+    id: "add-ladder-match-court-selector"

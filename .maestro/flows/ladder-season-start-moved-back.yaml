@@ -9,7 +9,7 @@ onFlowStart:
     file: ../utilities/season/open-from-notification.yaml
     env:
       BUTTON: "maestro-seed-season-start-extended"
-      NOTIFICATION: ".*Maestro Season Start needs .* more players to start, so the season now starts ${MAESTRO_LADDER_SEASON_EXTENSION_DAYS} days later.*"
+      NOTIFICATION: ".*Copenhagen Men's Singles needs .* more players to start, so the season now starts ${MAESTRO_LADDER_SEASON_EXTENSION_DAYS} days later.*"
 - extendedWaitUntil:
     visible:
       id: "ladder-preseason-notice"

@@ -9,9 +9,11 @@ import { ladderEntrantNoun } from "../../helpers/ladderEntrantNoun";
 
 const LadderRulesView: React.FC<{
   ladderType?: string;
+  /** A fill-up ladder's start target (fillUpStartTarget). */
+  startAtEntrants?: number;
   onBack: () => void;
-}> = ({ ladderType, onBack }) => {
-  const rules = rulesFor(ladderEntrantNoun(ladderType));
+}> = ({ ladderType, startAtEntrants, onBack }) => {
+  const rules = rulesFor(ladderEntrantNoun(ladderType), startAtEntrants);
 
   return (
     <Screen>

@@ -20,9 +20,9 @@ import HorizontalCardCarousel, {
 import { LadderContext } from "../../context/LadderContext";
 import { ccDefaultImage } from "../../mockImages/index";
 import type { Ladder } from "@shared/types";
-import { LADDER_TYPE } from "@shared";
+import { LADDER_TYPE, formatCurrency } from "@shared";
+import { getLadderLocation, isCashLadder } from "@shared/helpers";
 import { LADDER_STATUS_TAGS } from "../../helpers/ladderPhases";
-
 
 interface HomeLadderSectionProps {
   loading: boolean;
@@ -34,7 +34,11 @@ const HomeLadderSection: React.FC<HomeLadderSectionProps> = ({ loading }) => {
 
   return (
     <>
-      <SubHeader title="Ladders" />
+      <SubHeader
+        title="Ladders"
+        actionText="Browse Ladders"
+        navigationRoute={"LadderPreRegistrations"}
+      />
       {loading ? (
         <HorizontalLeagueCarouselSkeleton />
       ) : upcomingLadders.length > 0 ? (
@@ -76,9 +80,15 @@ const HomeLadderSection: React.FC<HomeLadderSectionProps> = ({ loading }) => {
 
                   <CardTitle>{ladder.name}</CardTitle>
                   <CardRow>
-                    <CardSubtitle>{ladder.region || ""}</CardSubtitle>
-                    <View style={{ flexDirection: "row", alignItems: "center" }}>
-                      <CardSubtitle>{ladder.countryCode || ""}</CardSubtitle>
+                    <CardSubtitle>
+                      {isCashLadder(ladder)
+                        ? `${formatCurrency(ladder.entryFee, ladder.currencyType)} entry`
+                        : "Free entry"}
+                    </CardSubtitle>
+                    <View
+                      style={{ flexDirection: "row", alignItems: "center" }}
+                    >
+                      <CardSubtitle>{getLadderLocation(ladder)}</CardSubtitle>
                       <Ionicons
                         name="location"
                         size={15}
