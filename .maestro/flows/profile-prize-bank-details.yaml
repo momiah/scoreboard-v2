@@ -1,0 +1,29 @@
+appId: com.courtchamp
+onFlowStart:
+  - runFlow: ../login.yaml
+---
+# Profile Settings has Prize Bank Details. With no bank account added it says so
+# and offers "Add bank details". Without Stripe keys (or the payment functions
+# deployed) tapping it shows an error instead of opening Stripe's page.
+- tapOn:
+    id: "tab-profile"
+- tapOn:
+    id: "profile-menu-button"
+- tapOn:
+    id: "profile-menu-PrizeBankDetails"
+- extendedWaitUntil:
+    visible:
+      id: "prize-bank-status-none"
+    timeout: 10000
+- assertVisible: "No bank details yet"
+- assertVisible: "Add bank details"
+- tapOn:
+    id: "prize-bank-open"
+- extendedWaitUntil:
+    visible:
+      id: "prize-bank-error"
+    timeout: 20000
+- tapOn:
+    id: "prize-bank-back"
+- assertVisible:
+    id: "profile-menu-PrizeBankDetails"

@@ -139,6 +139,9 @@ Stripe. Free ladders pay CP only and never touch Stripe. The code is in
   Pay are off until a merchant ID is set in its config plugin.
 - `hooks/useLadderEntryPayment` is the one client path to the payment sheet:
   `payLadderEntry` (create, present the sheet, confirm) and `refundLadderEntry`.
+- Profile Settings → Prize Bank Details (`hooks/usePrizeBankAccount`) opens
+  `createPrizeBankLink` in the browser and calls `refreshPrizeBankAccount` when
+  the user comes back to the app; `account.updated` keeps it current too.
 
 ## Entry fee
 

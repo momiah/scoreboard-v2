@@ -57,6 +57,7 @@ import EditTournament from "../screens/Home/Tournaments/EditTournament";
 import Tournaments from "../screens/Home/Tournaments/Tournaments";
 import FAQ from "../screens/Profile/FAQ";
 import LinkedAccounts from "../screens/Profile/LinkedAccounts";
+import PrizeBankDetails from "../screens/Profile/PrizeBankDetails";
 import Chats from "../screens/Chats";
 import CompetitionsScreen from "../screens/Competition/CompetitionScreen";
 import LadderPreRegistrations from "../screens/Home/LadderPreRegistration/LadderPreRegistrations";
@@ -142,6 +143,7 @@ const HomeStack = () => {
       <Stack.Screen name="BulkGamePublisher" component={BulkGamePublisher} />
       <Stack.Screen name="FAQ" component={FAQ} />
       <Stack.Screen name="LinkedAccounts" component={LinkedAccounts} />
+      <Stack.Screen name="PrizeBankDetails" component={PrizeBankDetails} />
       <Stack.Screen name="Tournament" component={Tournament} />
       <Stack.Screen name="Tournaments" component={Tournaments} />
       <Stack.Screen name="InvitePlayer" component={InvitePlayer} />
@@ -217,6 +219,7 @@ const ProfileStack = () => {
       <Stack.Screen name="AccountSupport" component={AccountSupport} />
       <Stack.Screen name="PendingRequests" component={PendingRequests} />
       <Stack.Screen name="LinkedAccounts" component={LinkedAccounts} />
+      <Stack.Screen name="PrizeBankDetails" component={PrizeBankDetails} />
       <Stack.Screen name="InvitePlayer" component={InvitePlayer} />
       <Stack.Screen name="Login" component={Login} />
       <Stack.Screen name="SignupIntro" component={SignupIntroScreen} />
@@ -274,6 +277,7 @@ const ChatsStack = () => {
       <Stack.Screen name="InvitePlayer" component={InvitePlayer} />
       <Stack.Screen name="FAQ" component={FAQ} />
       <Stack.Screen name="LinkedAccounts" component={LinkedAccounts} />
+      <Stack.Screen name="PrizeBankDetails" component={PrizeBankDetails} />
       <Stack.Screen name="Tournament" component={Tournament} />
       <Stack.Screen name="Tournaments" component={Tournaments} />
       <Stack.Screen name="GameScreen" component={GameScreen} />
@@ -327,6 +331,7 @@ const CompetitionsStack = () => {
       <Stack.Screen name="InvitePlayer" component={InvitePlayer} />
       <Stack.Screen name="FAQ" component={FAQ} />
       <Stack.Screen name="LinkedAccounts" component={LinkedAccounts} />
+      <Stack.Screen name="PrizeBankDetails" component={PrizeBankDetails} />
       <Stack.Screen name="Tournament" component={Tournament} />
       <Stack.Screen name="Tournaments" component={Tournaments} />
       <Stack.Screen name="GameScreen" component={GameScreen} />
