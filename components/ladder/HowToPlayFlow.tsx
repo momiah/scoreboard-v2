@@ -1,4 +1,10 @@
-import React, { useContext, useEffect, useMemo, useRef } from "react";
+import React, {
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import {
   Animated,
   Easing,
@@ -617,8 +623,10 @@ const CardList: React.FC<{
   cards: Card[];
   firstOrder?: number;
   dense?: boolean;
-}> = ({ cards, firstOrder = 2, dense = false }) => {
-  const size = useBeatSize(dense);
+  size?: BeatSize;
+}> = ({ cards, firstOrder = 2, dense = false, size: sizeOverride }) => {
+  const beatSize = useBeatSize(dense);
+  const size = sizeOverride ?? beatSize;
   return (
     <BeatList size={size}>
       {cards.map((card, index) => (
@@ -1238,17 +1246,30 @@ const FinalsPage: React.FC<{
   showSocialFollow: boolean;
 }> = ({ onReadRules, onInvite, prizePlaces, isPaid, showSocialFollow }) => {
   const compact = useCompactScreen();
+  const [viewportHeight, setViewportHeight] = useState(0);
+  const [contentHeight, setContentHeight] = useState(0);
+  const [tight, setTight] = useState(false);
+  useEffect(() => {
+    if (!tight && viewportHeight > 0 && contentHeight > viewportHeight + 1) {
+      setTight(true);
+    }
+  }, [tight, viewportHeight, contentHeight]);
   const [champion, ...placed] = ladders;
-  const heroSize = compact ? 104 : 128;
+  const heroSize = tight ? 96 : compact ? 104 : 128;
+  const trophySize = tight ? 34 : 40;
+  const followIconSize = tight ? 26 : 30;
   return (
     <ScrollView
+      testID={tight ? "how-to-play-finals-tight" : "how-to-play-finals"}
+      onLayout={(event) => setViewportHeight(event.nativeEvent.layout.height)}
+      onContentSizeChange={(_, height) => setContentHeight(height)}
       contentContainerStyle={{
         flexGrow: 1,
         justifyContent: "center",
         alignItems: "center",
-        gap: compact ? 12 : 16,
+        gap: tight ? 14 : compact ? 12 : 16,
         paddingHorizontal: 24,
-        paddingVertical: 16,
+        paddingVertical: tight ? 12 : 16,
       }}
     >
       <Reveal from="pop">
@@ -1264,15 +1285,20 @@ const FinalsPage: React.FC<{
       <TrophyRow>
         {placed.map((trophy, index) => (
           <Reveal key={index} order={1 + index} from="pop">
-            <TrophyImage source={trophy} resizeMode="contain" size={40} />
+            <TrophyImage
+              source={trophy}
+              resizeMode="contain"
+              size={trophySize}
+            />
           </Reveal>
         ))}
       </TrophyRow>
       <Reveal order={4}>
-        <PageTitle compact={compact}>Winning the Final</PageTitle>
+        <PageTitle compact={compact || tight}>Winning the Final</PageTitle>
       </Reveal>
       <CardList
         firstOrder={5}
+        size={tight ? "small" : undefined}
         cards={[
           {
             icon: "trophy-outline",
@@ -1291,7 +1317,7 @@ const FinalsPage: React.FC<{
             text: (
               <>
                 <Accent gold>Cash prizes</Accent>
-                {" are paid and "}
+                {" (for paid ladders) are paid and "}
                 <Accent blue>CP</Accent>
                 {" is awarded once the playoffs finish."}
               </>
@@ -1301,14 +1327,17 @@ const FinalsPage: React.FC<{
       />
       <Reveal order={7} style={{ alignSelf: "stretch" }}>
         <FinalsActions>
-          <ReadRulesButton onPress={onReadRules} style={{ flex: 1 }}>
+          <ReadRulesButton
+            onPress={onReadRules}
+            style={{ flex: 1, paddingVertical: tight ? 12 : 14 }}
+          >
             <AntDesign name="book" size={15} color="#00A2FF" />
             <ButtonText>Read the full rules</ButtonText>
           </ReadRulesButton>
           {onInvite ? (
             <ReadRulesButton
               onPress={onInvite}
-              style={{ flex: 1 }}
+              style={{ flex: 1, paddingVertical: tight ? 12 : 14 }}
               testID="how-to-play-invite-players"
             >
               <Ionicons name="share-social-outline" size={16} color="#00A2FF" />
@@ -1336,7 +1365,7 @@ const FinalsPage: React.FC<{
                 >
                   <Ionicons
                     name={ICON_MAP[platform as keyof typeof ICON_MAP]}
-                    size={30}
+                    size={followIconSize}
                     color="#00A2FF"
                   />
                 </TouchableOpacity>
