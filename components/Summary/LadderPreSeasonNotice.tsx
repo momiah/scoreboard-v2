@@ -46,34 +46,34 @@ const LadderPreSeasonNotice: React.FC<{ ladder: Ladder }> = ({ ladder }) => {
   const fillUp = isFillUpLadder(ladder);
   return (
     <Card testID="ladder-preseason-notice">
-      <TitleRow>
-        <Ionicons
-          name={fillUp ? "people-outline" : "calendar-outline"}
-          size={18}
-          color="#00A2FF"
-        />
-        <Title testID="ladder-preseason-title">
-          {getPreSeasonNoticeTitle(ladder)}
-        </Title>
-      </TitleRow>
       {fillUp ? (
-        <LadderFillUpProgress
-          ladder={ladder}
-          testID="ladder-fill-up-progress"
-          action={
-            <InviteButton
-              testID="ladder-fill-up-invite"
-              onPress={() => shareLadder(ladder)}
-            >
-              <Ionicons name="share-social-outline" size={16} color="#ffffff" />
-              <InviteText>Invite Players</InviteText>
-            </InviteButton>
-          }
-        />
+        <>
+          <InviteButton
+            testID="ladder-fill-up-invite"
+            onPress={() => shareLadder(ladder)}
+          >
+            <Ionicons name="share-social-outline" size={16} color="#ffffff" />
+            <InviteText>Invite Players</InviteText>
+          </InviteButton>
+          <LadderFillUpProgress
+            ladder={ladder}
+            testID="ladder-fill-up-progress"
+            caption={getPreSeasonNoticeTitle(ladder)}
+            captionTestID="ladder-preseason-title"
+          />
+        </>
       ) : (
-        <Body testID="ladder-preseason-body">
-          {getPreSeasonNoticeBody(ladder)}
-        </Body>
+        <>
+          <TitleRow>
+            <Ionicons name="calendar-outline" size={18} color="#00A2FF" />
+            <Title testID="ladder-preseason-title">
+              {getPreSeasonNoticeTitle(ladder)}
+            </Title>
+          </TitleRow>
+          <Body testID="ladder-preseason-body">
+            {getPreSeasonNoticeBody(ladder)}
+          </Body>
+        </>
       )}
     </Card>
   );
@@ -88,6 +88,7 @@ const Card = styled.View({
 });
 
 const InviteButton = styled.TouchableOpacity({
+  alignSelf: "flex-end",
   flexDirection: "row",
   alignItems: "center",
   gap: 6,

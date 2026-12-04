@@ -8,8 +8,8 @@ interface LadderFillUpProgressProps {
     Pick<Ladder, "entryFee" | "startAtEntrants" | "participantCount">
   >;
   compact?: boolean;
-  /** Shown beside the joined count, e.g. an invite button. */
-  action?: React.ReactNode;
+  caption?: string;
+  captionTestID?: string;
   testID?: string;
 }
 
@@ -17,7 +17,8 @@ interface LadderFillUpProgressProps {
 const LadderFillUpProgress: React.FC<LadderFillUpProgressProps> = ({
   ladder,
   compact,
-  action,
+  caption,
+  captionTestID,
   testID,
 }) => {
   const target = getLadderEntrantsToStart(ladder);
@@ -41,7 +42,7 @@ const LadderFillUpProgress: React.FC<LadderFillUpProgressProps> = ({
       ) : (
         <Row>
           <Label testID={testID}>{`${joined} / ${target} joined`}</Label>
-          {action}
+          {caption ? <Label testID={captionTestID}>{caption}</Label> : null}
         </Row>
       )}
     </>
@@ -65,8 +66,8 @@ const Row = styled.View({
 
 const Label = styled.Text<{ compact?: boolean }>(
   ({ compact }: { compact?: boolean }) => ({
-    color: compact ? "#c9d6e3" : "#ffffff",
-    fontSize: compact ? 11 : 14,
+    color: compact ? "#c9d6e3" : "#94a3b8",
+    fontSize: compact ? 11 : 12,
     fontWeight: "600",
     marginTop: compact ? 4 : 0,
     fontVariant: ["tabular-nums"],
