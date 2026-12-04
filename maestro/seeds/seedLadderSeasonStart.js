@@ -167,7 +167,10 @@ const ladderState = (variant, now) => {
   // Two hours of margin: the dates add calendar days, so a clock change
   // inside the window would otherwise put the moved-back start in the future.
   const registrationOpensAt = new Date(
-    daysAgo(now, LADDER_SEASON_START_DAYS + LADDER_SEASON_EXTENSION_DAYS).getTime() -
+    daysAgo(
+      now,
+      LADDER_SEASON_START_DAYS + LADDER_SEASON_EXTENSION_DAYS,
+    ).getTime() -
       2 * 60 * 60 * 1000,
   );
   const { seasonStartsAt } = deriveLadderDates(registrationOpensAt);
@@ -204,17 +207,37 @@ const seasonNotification = (variant, participantCount) => {
   return null;
 };
 
+/** The live verified courts in the ladder's country, as the admin form picks them. */
+const fetchSeasonLadderCourtIds = async () => {
+  const snapshot = await getDocs(
+    query(
+      collection(db, "courts"),
+      where(
+        "location.countryCode",
+        "==",
+        MAESTRO_SEASON_LADDER_LOCATION.countryCode,
+      ),
+    ),
+  );
+  return snapshot.docs
+    .filter((courtDoc) => courtDoc.data().verified === true)
+    .map((courtDoc) => courtDoc.id);
+};
+
 export const seedLadderSeasonStart = async ({
   testUser,
   variant = SEASON_VARIANT.PRE_SEASON,
 }) => {
   if (!testUser?.userId) {
-    throw new Error("seedLadderSeasonStart: testUser with a userId is required");
+    throw new Error(
+      "seedLadderSeasonStart: testUser with a userId is required",
+    );
   }
   const now = new Date();
   const state = ladderState(variant, now);
 
   await resetLadderTree(MAESTRO_SEASON_LADDER_ID);
+  const courtIds = await fetchSeasonLadderCourtIds();
   await setDoc(doc(db, "ladders", MAESTRO_SEASON_LADDER_ID), {
     ladderId: MAESTRO_SEASON_LADDER_ID,
     name: MAESTRO_SEASON_LADDER_NAME,
@@ -222,7 +245,7 @@ export const seedLadderSeasonStart = async ({
       "Seeded by maestro/seeds/seedLadderSeasonStart for Maestro E2E tests. Safe to ignore.",
     image: "",
     ...MAESTRO_SEASON_LADDER_LOCATION,
-    courtIds: [],
+    courtIds,
     entryFee: 0,
     payoutStructure: PAYOUT_STRUCTURE.LINEAR,
     currencyType: "GBP",
@@ -251,17 +274,18 @@ export const seedLadderSeasonStart = async ({
     ...fixtureUsers.map(
       (user) => (batch) => batch.set(doc(db, "users", user.userId), user),
     ),
-    ...[testUser, ...fixtureUsers].map((user, index) => (batch) =>
-      batch.set(
-        doc(
-          db,
-          "ladders",
-          MAESTRO_SEASON_LADDER_ID,
-          "ladderParticipants",
-          user.userId,
+    ...[testUser, ...fixtureUsers].map(
+      (user, index) => (batch) =>
+        batch.set(
+          doc(
+            db,
+            "ladders",
+            MAESTRO_SEASON_LADDER_ID,
+            "ladderParticipants",
+            user.userId,
+          ),
+          { ...buildLadderParticipant(user), joinedAt: joinedAt(index) },
         ),
-        { ...buildLadderParticipant(user), joinedAt: joinedAt(index) },
-      ),
     ),
   ]);
 
@@ -273,7 +297,13 @@ export const seedLadderSeasonStart = async ({
   const notification = seasonNotification(variant, state.participantCount);
   if (notification) {
     await setDoc(
-      doc(db, "users", testUser.userId, "notifications", SEASON_NOTIFICATION_ID),
+      doc(
+        db,
+        "users",
+        testUser.userId,
+        "notifications",
+        SEASON_NOTIFICATION_ID,
+      ),
       {
         ...notificationSchema,
         createdAt: now,

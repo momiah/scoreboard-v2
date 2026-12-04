@@ -1,4 +1,8 @@
 const mockDocs = new Map();
+const mockCourts = [
+  { id: "court-dk-verified", data: () => ({ verified: true }) },
+  { id: "court-dk-unverified", data: () => ({ verified: false }) },
+];
 
 jest.mock("../../services/firebase.config", () => ({ db: {} }));
 jest.mock("firebase/firestore", () => ({
@@ -7,7 +11,7 @@ jest.mock("firebase/firestore", () => ({
     path: [parent?.path, ...path].filter(Boolean).join("/"),
   }),
   deleteDoc: async () => undefined,
-  getDocs: async () => ({ docs: [] }),
+  getDocs: async (ref) => ({ docs: ref.path === "courts" ? mockCourts : [] }),
   query: (ref) => ref,
   where: () => ({}),
   setDoc: async (ref, data) => mockDocs.set(ref.path, data),
@@ -16,7 +20,8 @@ jest.mock("firebase/firestore", () => ({
     return {
       set: (ref, data) => writes.push([ref.path, data]),
       delete: () => undefined,
-      commit: async () => writes.forEach(([path, data]) => mockDocs.set(path, data)),
+      commit: async () =>
+        writes.forEach(([path, data]) => mockDocs.set(path, data)),
     };
   },
 }));
@@ -70,6 +75,7 @@ describe("seedLadderSeasonStart", () => {
     expect(ladder().name).toBe(getLadderName(ladder()));
     expect(getLadderTitle(ladder())).toBe("Men's Singles");
     expect(getLadderLocation(ladder())).toBe("Copenhagen, DK");
+    expect(ladder().courtIds).toEqual(["court-dk-verified"]);
   });
 
   it("seeds a ladder before its season start, short of the minimum", async () => {
@@ -125,7 +131,10 @@ describe("seedLadderSeasonStart", () => {
   });
 
   it("seeds a ladder cancelled at its moved-back start", async () => {
-    await seedLadderSeasonStart({ testUser, variant: SEASON_VARIANT.CANCELLED });
+    await seedLadderSeasonStart({
+      testUser,
+      variant: SEASON_VARIANT.CANCELLED,
+    });
 
     expect(ladder().status).toBe(LADDER_STATUS.CANCELLED);
     expect(ladder().seasonStartsAt.getTime()).toBeLessThanOrEqual(Date.now());
@@ -149,9 +158,9 @@ describe("seedLadderSeasonStart", () => {
     expect(
       getLadderSeasonStartStep(ladder(), participants().length, Date.now()),
     ).toBe(null);
-    expect(getLadderEntrantsNeededToStart(participants().length, ladder())).toBe(
-      MAESTRO_FILL_UP_TARGET - MAESTRO_FILL_UP_JOINED,
-    );
+    expect(
+      getLadderEntrantsNeededToStart(participants().length, ladder()),
+    ).toBe(MAESTRO_FILL_UP_TARGET - MAESTRO_FILL_UP_JOINED);
     expect(seasonNotification()).toBeUndefined();
   });
 
