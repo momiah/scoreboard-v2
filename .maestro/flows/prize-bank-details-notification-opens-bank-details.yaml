@@ -1,0 +1,22 @@
+appId: com.courtchamp
+onFlowStart:
+  - runFlow: ../login.yaml
+---
+# The "Add your bank details" notification a winner without a bank account
+# gets (sendLadderPrizeCash) opens Prize Bank Details, not the ladder.
+- runFlow:
+    file: ../utilities/playoffs/harness.yaml
+    env:
+      BUTTON: "maestro-mock-prize-bank-details-notification"
+- runFlow:
+    file: ../utilities/playoffs/open-notifications.yaml
+- extendedWaitUntil:
+    visible: ".*Maestro: add your bank details.*"
+    timeout: 30000
+- tapOn: ".*Maestro: add your bank details.*"
+- extendedWaitUntil:
+    visible:
+      id: "prize-bank-open"
+    timeout: 20000
+- assertNotVisible:
+    id: "ladder-burger"

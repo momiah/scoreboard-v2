@@ -1,4 +1,7 @@
-import { LADDER_TEAM_ENTRY_NOTIFICATION_ACTION } from "@shared/types";
+import {
+  LADDER_PRIZE_BANK_DETAILS_NOTIFICATION_ACTION,
+  LADDER_TEAM_ENTRY_NOTIFICATION_ACTION,
+} from "@shared/types";
 
 import { getLadderNotificationRoute } from "./ladderNotificationRoute";
 
@@ -11,6 +14,16 @@ describe("getLadderNotificationRoute", () => {
         action: LADDER_TEAM_ENTRY_NOTIFICATION_ACTION,
       }),
     ).toEqual({ name: "LadderTeamEntry", params: { ladderId: "L1" } });
+  });
+
+  it("opens Prize Bank Details for a winner asked to add their bank details", () => {
+    expect(
+      getLadderNotificationRoute({
+        ladderId: "L1",
+        tab: "Summary",
+        action: LADDER_PRIZE_BANK_DETAILS_NOTIFICATION_ACTION,
+      }),
+    ).toEqual({ name: "PrizeBankDetails", params: undefined });
   });
 
   it("still opens a playoff tie", () => {

@@ -1,6 +1,7 @@
 import * as admin from "firebase-admin";
 import type Stripe from "stripe";
 import {
+  LADDER_PRIZE_BANK_DETAILS_NOTIFICATION_ACTION,
   LADDER_PRIZE_CASH_STATUS,
   LADDER_PRIZE_PAYOUTS_COLLECTION,
   LADDER_PRIZE_PAYOUT_STATUS,
@@ -89,7 +90,7 @@ export const sendLadderPrizeCash = async ({
           formatLadderPrizeWon({ cash: due, cp: 0 }, payout.currencyType) ?? "cash"
         } prize.`,
         tab: "Summary",
-        data: { action: "prizeBankDetails" },
+        data: { action: LADDER_PRIZE_BANK_DETAILS_NOTIFICATION_ACTION },
       });
     }
     return "awaiting_account";

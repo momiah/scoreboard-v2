@@ -70,6 +70,7 @@ import {
   mockApproveCourtSubmission,
   mockRejectCourtSubmission,
 } from "../seeds/mockCourtSubmissionReview";
+import { mockPrizeBankDetailsNotification } from "../seeds/mockPrizeBankDetailsNotification";
 import { mockPartnerSetHomeCourt } from "../seeds/mockPartnerSetHomeCourt";
 import {
   INACTIVITY_VARIANT,
@@ -1424,6 +1425,12 @@ const LadderButtons = memo(({ currentUser }: { currentUser: UserProfile }) => (
             testUser: currentUser,
             homeCourt: HOME_COURT_VARIANT.CHANGE_USED,
           }),
+      },
+      {
+        id: "maestro-mock-prize-bank-details-notification",
+        label: "Mock Add Bank Details Notification",
+        title: "Mocked",
+        run: () => mockPrizeBankDetailsNotification({ testUser: currentUser }),
       },
       {
         id: "maestro-mock-approve-court-submission",
