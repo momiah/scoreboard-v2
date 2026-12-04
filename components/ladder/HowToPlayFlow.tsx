@@ -1291,7 +1291,7 @@ const FinalsPage: React.FC<{
             text: (
               <>
                 <Accent gold>Cash prizes</Accent>
-                {" are paid and "}
+                {" (for paid ladders) are paid and "}
                 <Accent blue>CP</Accent>
                 {" is awarded once the playoffs finish."}
               </>
