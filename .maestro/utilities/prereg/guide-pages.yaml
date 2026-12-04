@@ -83,6 +83,7 @@ appId: com.courtchamp
 - extendedWaitUntil:
     visible: "Winning the Final"
     timeout: 10000
+- assertVisible: ".*Cash prizes \\(for paid ladders\\) are paid.*"
 - assertVisible: ".*Read the full rules.*"
 - assertVisible:
     id: "how-to-play-invite-players"
