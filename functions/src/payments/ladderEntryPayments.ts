@@ -396,10 +396,53 @@ export const refundLadderEntryPayment = async ({
 };
 
 /**
- * Refunds every paid share of a place the entrant no longer holds: in full if
- * it was never taken, the entry fee only if they left while leaving was open.
- * In doubles both partners get their own share back.
+ * Refunds every paid share of a place nobody holds any more: in full if it was
+ * never taken, the entry fee only if it was left while leaving was open. In
+ * doubles both partners get their own share back. Returns each payer's refund.
  */
+const refundEntrantWithoutPlace = async ({
+  db,
+  stripe,
+  ladder,
+  ladderId,
+  entrantKey,
+  now,
+}: {
+  db: Db;
+  stripe: Stripe;
+  ladder: Ladder;
+  ladderId: string;
+  entrantKey: string;
+  now: Date;
+}): Promise<Record<string, number>> => {
+  const doubles = ladder.ladderType === LADDER_TYPE.DOUBLES;
+  if ((await entrantRef(db, ladderId, entrantKey, doubles).get()).exists) {
+    throw new HttpsError("failed-precondition", "still_joined");
+  }
+  const paid = (await readEntrantPayments(db, ladderId, entrantKey)).filter(
+    (payment) => payment.status === LADDER_ENTRY_PAYMENT_STATUS.PAID,
+  );
+  if (!paid.length) return {};
+  const joined = paid.some((payment) => payment.joinedAt);
+  if (joined && normalizeLadderStatus(ladder.status) !== LADDER_STATUS.REGISTRATION_OPEN) {
+    throw new HttpsError("failed-precondition", "registration_closed");
+  }
+  const reason = joined ? LADDER_ENTRY_REFUND_REASON.LEFT_BEFORE_FIRST_MATCH : LADDER_ENTRY_REFUND_REASON.NOT_JOINED;
+  const refunds: Record<string, number> = {};
+  for (const payment of paid) {
+    refunds[payment.payerId] = await refundLadderEntryPayment({
+      db,
+      stripe,
+      ladderId,
+      payerId: payment.payerId,
+      reason,
+      now,
+    });
+  }
+  return refunds;
+};
+
+/** The app's refund after leaving, or after a join that never happened. */
 export const refundLadderEntryWithoutPlace = async ({
   db,
   stripe,
@@ -420,25 +463,39 @@ export const refundLadderEntryWithoutPlace = async ({
   const ladder = ladderSnap.data() as Ladder | undefined;
   const own = paymentSnap.data() as LadderEntryPayment | undefined;
   if (!ladder || !own) throw new HttpsError("not-found", "No entry payment found");
-  const doubles = ladder.ladderType === LADDER_TYPE.DOUBLES;
-  if ((await entrantRef(db, ladderId, own.entrantKey, doubles).get()).exists) {
-    throw new HttpsError("failed-precondition", "still_joined");
+  const refunds = await refundEntrantWithoutPlace({ db, stripe, ladder, ladderId, entrantKey: own.entrantKey, now });
+  return { refunded: refunds[userId] ?? 0 };
+};
+
+/**
+ * When a paid entrant leaves (their participant or team doc is deleted) while
+ * registration is open, refunds every share without waiting for the app's
+ * call, which may never arrive. Leaving is only open during registration, so
+ * a delete at any other time is not a leave and refunds nothing.
+ */
+export const refundLeftLadderEntry = async ({
+  db,
+  stripe,
+  ladderId,
+  entrantKey,
+  now,
+}: {
+  db: Db;
+  stripe: Stripe;
+  ladderId: string;
+  entrantKey: string;
+  now: Date;
+}): Promise<number> => {
+  const ladder = (await ladderRef(db, ladderId).get()).data() as Ladder | undefined;
+  if (!ladder || !isCashLadder(ladder)) return 0;
+  if (normalizeLadderStatus(ladder.status) !== LADDER_STATUS.REGISTRATION_OPEN) return 0;
+  try {
+    const refunds = await refundEntrantWithoutPlace({ db, stripe, ladder, ladderId, entrantKey, now });
+    return Object.keys(refunds).length;
+  } catch (error) {
+    if (error instanceof HttpsError && error.code === "failed-precondition") return 0;
+    throw error;
   }
-  const paid = (await readEntrantPayments(db, ladderId, own.entrantKey)).filter(
-    (payment) => payment.status === LADDER_ENTRY_PAYMENT_STATUS.PAID,
-  );
-  if (!paid.length) return { refunded: 0 };
-  const joined = paid.some((payment) => payment.joinedAt);
-  if (joined && normalizeLadderStatus(ladder.status) !== LADDER_STATUS.REGISTRATION_OPEN) {
-    throw new HttpsError("failed-precondition", "registration_closed");
-  }
-  const reason = joined ? LADDER_ENTRY_REFUND_REASON.LEFT_BEFORE_FIRST_MATCH : LADDER_ENTRY_REFUND_REASON.NOT_JOINED;
-  let refunded = 0;
-  for (const payment of paid) {
-    const amount = await refundLadderEntryPayment({ db, stripe, ladderId, payerId: payment.payerId, reason, now });
-    if (payment.payerId === userId) refunded = amount;
-  }
-  return { refunded };
 };
 
 /** A doubles team that one partner has paid for and the other hasn't yet. */

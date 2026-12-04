@@ -32,6 +32,7 @@ import {
   recordLadderEntryPaymentIntent,
   readLadderTeamEntry,
   refundLadderEntryWithoutPlace,
+  refundLeftLadderEntry,
   remindLadderTeamPartner,
   withdrawLadderTeamEntry,
 } from "./ladderEntryPayments";
@@ -262,6 +263,48 @@ describe("refunds", () => {
   });
 });
 
+describe("refund on leaving, without the app asking", () => {
+  const left = (entrantKey = "u1") => refundLeftLadderEntry({ db, stripe: fake.stripe, ladderId: "L1", entrantKey, now });
+
+  it("refunds the entry fee when a paid player left during registration, once", async () => {
+    await seedLadder();
+    await paidEntry({ joinedAt: now });
+    expect(await left()).toBe(1);
+    expect(await payment()).toMatchObject({ refundReason: LADDER_ENTRY_REFUND_REASON.LEFT_BEFORE_FIRST_MATCH });
+    expect(fake.refunds).toEqual([expect.objectContaining({ amount: toMinorUnits(ENTRY_FEE) })]);
+    expect(await left()).toBe(0);
+    expect(fake.refunds).toHaveLength(1);
+  });
+
+  it("does nothing when the app already refunded the leave", async () => {
+    await seedLadder();
+    await paidEntry({ joinedAt: now });
+    await refundLadderEntryWithoutPlace({ db, stripe: fake.stripe, userId: "u1", ladderId: "L1", now });
+    expect(await left()).toBe(0);
+    expect(fake.refunds).toHaveLength(1);
+  });
+
+  it("refunds nothing once registration has closed, for a player who rejoined, or on a free ladder", async () => {
+    await seedLadder({ status: LADDER_STATUS.REGISTRATION_CLOSED });
+    await db.doc("ladders/L1/entryPayments/u1").set({
+      entrantKey: "u1",
+      ladderId: "L1",
+      payerId: "u1",
+      playerIds: ["u1"],
+      status: LADDER_ENTRY_PAYMENT_STATUS.PAID,
+      joinedAt: now,
+    });
+    expect(await left()).toBe(0);
+    await seedLadder();
+    await db.doc("ladders/L1/ladderParticipants/u1").set({ userId: "u1" });
+    expect(await left()).toBe(0);
+    await db.doc("ladders/L1/ladderParticipants/u1").delete();
+    await seedLadder({ entryFee: 0 });
+    expect(await left()).toBe(0);
+    expect(fake.refunds).toHaveLength(0);
+  });
+});
+
 describe("unjoined sweep", () => {
   it("refunds in full an entry paid over the grace period ago that never took its place", async () => {
     await seedLadder();
@@ -480,6 +523,20 @@ describe("doubles split entry", () => {
       status: LADDER_TEAM_ENTRY_STATUS.PAID,
       joined: true,
     });
+  });
+
+  it("refunds both partners' entry shares when the team left, without the app asking", async () => {
+    jest.spyOn(console, "error").mockImplementation(() => undefined);
+    await seedDoubles();
+    await payShare("u1");
+    await payShare("u2");
+    await db.doc("ladders/L1/entryPayments/u1").update({ joinedAt: now });
+    await db.doc("ladders/L1/entryPayments/u2").update({ joinedAt: now });
+    expect(await refundLeftLadderEntry({ db, stripe: fake.stripe, ladderId: "L1", entrantKey: TEAM_KEY, now })).toBe(2);
+    expect(fake.refunds.map((refund) => refund.amount)).toEqual([
+      toMinorUnits(SHARE.entryFee),
+      toMinorUnits(SHARE.entryFee),
+    ]);
   });
 
   it("refunds every share in full when the ladder is cancelled", async () => {

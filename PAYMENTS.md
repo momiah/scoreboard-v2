@@ -188,7 +188,7 @@ Court Champs.
 | Paid but never got a place (e.g. the ladder filled first) | Everything | The app calls `refundLadderEntry`; `settleLadderPayments` also refunds any such payment 30 minutes after the place's last share was paid |
 | Doubles: A cancels, or the partner declines, before the partner pays | Everything, to A | `withdrawLadderTeamEntryPayment` |
 | Doubles: the partner never paid before registration closed or the ladder filled | Everything, to A | `settleLadderPayments`, which leaves a half-paid share alone while the partner can still pay |
-| Left before their first match (leaving is only open during registration) | Entry fee; platform fee kept. In doubles, each partner gets their own share. | The app calls `refundLadderEntry` after leaving; it refunds every share of the place |
+| Left before their first match (leaving is only open during registration) | Entry fee; platform fee kept. In doubles, each partner gets their own share. | The app calls `refundLadderEntry` after leaving, and refunds every share of the place. `onLadderParticipantLeft` / `onLadderTeamLeft` do the same when the entrant's doc is deleted during registration, in case the app's call never arrives |
 
 Each refund is keyed on the PaymentIntent, so it can only happen once.
 

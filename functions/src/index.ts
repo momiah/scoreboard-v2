@@ -40,6 +40,8 @@ import {
   onLadderPrizePayoutWritten,
   onLadderParticipantJoined,
   onLadderTeamJoined,
+  onLadderParticipantLeft,
+  onLadderTeamLeft,
   settleLadderPayments,
 } from "./payments/paymentFunctions";
 import {
@@ -88,5 +90,7 @@ export {
   onLadderPrizePayoutWritten,
   onLadderParticipantJoined,
   onLadderTeamJoined,
+  onLadderParticipantLeft,
+  onLadderTeamLeft,
   settleLadderPayments,
 };

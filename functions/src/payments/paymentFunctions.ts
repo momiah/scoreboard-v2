@@ -1,6 +1,6 @@
 import * as admin from "firebase-admin";
 import { onCall, onRequest, HttpsError } from "firebase-functions/v2/https";
-import { onDocumentCreated, onDocumentWritten } from "firebase-functions/v2/firestore";
+import { onDocumentCreated, onDocumentDeleted, onDocumentWritten } from "firebase-functions/v2/firestore";
 import { onSchedule } from "firebase-functions/v2/scheduler";
 import type Stripe from "stripe";
 import { COURT_CHAMPS_SITE_URL } from "courtchamps-shared/helpers";
@@ -15,6 +15,7 @@ import {
   readLadderTeamEntry,
   recordLadderEntryPaymentIntent,
   refundLadderEntryWithoutPlace,
+  refundLeftLadderEntry,
   remindLadderTeamPartner,
   withdrawLadderTeamEntry,
 } from "./ladderEntryPayments";
@@ -233,6 +234,23 @@ export const onLadderParticipantJoined = onDocumentCreated(
 export const onLadderTeamJoined = onDocumentCreated(
   "ladders/{ladderId}/ladderTeams/{teamKey}",
   async (event) => markEntryJoined(event.params.ladderId, event.params.teamKey),
+);
+
+const refundOnLeave = async (ladderId: string, entrantKey: string): Promise<void> => {
+  const stripe = getStripe();
+  if (!stripe) return;
+  await refundLeftLadderEntry({ db: db(), stripe, ladderId, entrantKey, now: new Date() });
+};
+
+/** Refunds a paid entry that left during registration, even if the app never asks. */
+export const onLadderParticipantLeft = onDocumentDeleted(
+  { document: "ladders/{ladderId}/ladderParticipants/{userId}", secrets: [STRIPE_SECRET_KEY] },
+  async (event) => refundOnLeave(event.params.ladderId, event.params.userId),
+);
+
+export const onLadderTeamLeft = onDocumentDeleted(
+  { document: "ladders/{ladderId}/ladderTeams/{teamKey}", secrets: [STRIPE_SECRET_KEY] },
+  async (event) => refundOnLeave(event.params.ladderId, event.params.teamKey),
 );
 
 /**
