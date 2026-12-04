@@ -972,6 +972,9 @@ export const expectedState = async ({ testUser }) => {
         prizes,
         userGames,
         scores: Object.fromEntries(games.map((g) => [g.gameNumber, scoreFor(g, order).join("-")])),
+        gamePlayers: Object.fromEntries(
+          games.map((g) => [g.gameNumber, sideIds(g.team1).concat(sideIds(g.team2))]),
+        ),
         openGames: games
           .filter((g) => !isApproved(g) && sideIds(g.team1).length > 0 && sideIds(g.team2).length > 0)
           .map((g) => g.gameNumber),

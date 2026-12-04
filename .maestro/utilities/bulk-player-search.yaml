@@ -1,0 +1,39 @@
+# Types TEXT into the bulk publish player search field FIELD
+# ("bulk-player-search" or "bulk-player-search-second"), then closes the
+# keyboard (Android presses Back while it is open; hideKeyboard would leave the
+# screen once it has closed).
+appId: com.courtchamp
+---
+- tapOn:
+    id: ${FIELD}
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - inputText: ${TEXT}
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      # A debug Android build reloads on two R key presses in a row
+      # ("Rrsingles"), so Android types the name in parts split between the Rs.
+      - evalScript: ${output.searchParts = TEXT.replace(/([Rr])(?=[Rr])/g, '$1|').split('|'); output.sp = 0}
+      - repeat:
+          while:
+            true: ${output.sp < output.searchParts.length}
+          commands:
+            - inputText: ${output.searchParts[output.sp]}
+            - waitForAnimationToEnd
+            - evalScript: ${output.sp = output.sp + 1}
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - hideKeyboard:
+          optional: true
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - pressKey: Back
+- waitForAnimationToEnd
