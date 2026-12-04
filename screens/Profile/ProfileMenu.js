@@ -55,6 +55,11 @@ const ProfileMenu = ({ navigation }) => {
     // FAQ
     { label: "FAQ", icon: "help-buoy-outline", action: "FAQ" },
     {
+      label: "Prize Bank Details",
+      icon: "card-outline",
+      action: "PrizeBankDetails",
+    },
+    {
       label: "Linked Accounts",
       icon: "link-outline",
       action: "LinkedAccounts",
@@ -142,6 +147,7 @@ const ProfileMenu = ({ navigation }) => {
           <MenuItem
             key={option.label}
             onPress={() => handlePress(option.action)}
+            testID={`profile-menu-${option.action}`}
           >
             <LeftContainer>
               <Ionicons

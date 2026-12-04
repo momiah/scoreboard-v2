@@ -305,6 +305,7 @@ const UserProfile = () => {
               </TouchableOpacity>
               <TouchableOpacity
                 style={{ alignSelf: "flex-end", paddingHorizontal: 20 }}
+                testID="profile-menu-button"
                 onPress={() => navigation.navigate("ProfileMenu")}
               >
                 <Ionicons name="menu" size={30} color="#aaa" />
