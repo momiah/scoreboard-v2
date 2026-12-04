@@ -94,4 +94,36 @@ describe("useLadderEntryPayment", () => {
     expect(refunded).toBe(true);
     expect(callables.refundLadderEntry).toHaveBeenCalledWith({ ladderId: "L1", entrantKey: "user-1" });
   });
+
+  it("loads the team entry, withdraws it and reminds the partner", async () => {
+    const entry = { teamKey: "t1", status: "awaitingPartner" };
+    callables.getLadderTeamEntry = jest.fn(() => Promise.resolve({ data: entry }));
+    callables.withdrawLadderTeamEntryPayment = jest.fn(() => Promise.resolve({ data: { refunded: 11 } }));
+    callables.remindLadderTeamPartnerToPay = jest.fn(() => Promise.resolve({ data: { reminded: false } }));
+    const { result } = renderHook(() => useLadderEntryPayment());
+    let loaded;
+    let withdrawn;
+    let reminded;
+    await act(async () => {
+      loaded = await result.current.getLadderTeamEntry("L1");
+      withdrawn = await result.current.withdrawLadderTeamEntry({ ladderId: "L1", teamKey: "t1" });
+      reminded = await result.current.remindLadderTeamPartner({ ladderId: "L1", teamKey: "t1" });
+    });
+    expect(loaded).toEqual(entry);
+    expect(callables.getLadderTeamEntry).toHaveBeenCalledWith({ ladderId: "L1" });
+    expect(withdrawn).toBe(true);
+    expect(callables.withdrawLadderTeamEntryPayment).toHaveBeenCalledWith({ ladderId: "L1", teamKey: "t1" });
+    expect(reminded).toBe(false);
+  });
+
+  it("reports a refused withdrawal", async () => {
+    jest.spyOn(console, "error").mockImplementation(() => undefined);
+    callables.withdrawLadderTeamEntryPayment = jest.fn(() => Promise.reject(new Error("team_paid")));
+    const { result } = renderHook(() => useLadderEntryPayment());
+    let withdrawn;
+    await act(async () => {
+      withdrawn = await result.current.withdrawLadderTeamEntry({ ladderId: "L1", teamKey: "t1" });
+    });
+    expect(withdrawn).toBe(false);
+  });
 });

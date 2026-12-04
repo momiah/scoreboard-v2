@@ -27,6 +27,8 @@ import { ccDefaultImage } from "../../../mockImages/index";
 import Matchmaking from "./tabs/Matchmaking";
 import Schedule from "./tabs/Schedule";
 import LadderPlayoffs from "../../../components/ladder/LadderPlayoffs";
+import TeamEntryBanner from "../../../components/ladder/TeamEntryBanner";
+import { isCashLadder } from "@shared/helpers";
 
 type LadderTab =
   | "Summary"
@@ -206,6 +208,9 @@ const Ladder: React.FC = () => {
               ))}
             </ScrollView>
           </TabsContainer>
+
+          {ladderById.ladderType === LADDER_TYPE.DOUBLES &&
+            isCashLadder(ladderById) && <TeamEntryBanner ladderId={ladderId} />}
 
           {renderTab()}
         </>

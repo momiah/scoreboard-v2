@@ -18,6 +18,7 @@ import LadderTerms from "../screens/Home/Ladders/LadderTerms";
 import MatchDetails from "../screens/Home/Ladders/MatchDetails";
 import LadderStandings from "../screens/Home/Ladders/LadderStandings";
 import SelectDoublesTeam from "../screens/Home/Ladders/SelectDoublesTeam";
+import LadderTeamEntry from "../screens/Home/Ladders/LadderTeamEntry";
 import CreateTeam from "../screens/Home/Ladders/CreateTeam";
 import TeamDetails from "../components/Modals/TeamDetailsModal";
 import PlayerDetails from "../components/Modals/PlayerDetailsModal";
@@ -91,6 +92,7 @@ const renderLadderScreens = () => (
     <Stack.Screen name="MatchDetails" component={MatchDetails} />
     <Stack.Screen name="LadderStandings" component={LadderStandings} />
     <Stack.Screen name="SelectDoublesTeam" component={SelectDoublesTeam} />
+    <Stack.Screen name="LadderTeamEntry" component={LadderTeamEntry} />
     <Stack.Screen name="CreateTeam" component={CreateTeam} />
     <Stack.Screen name="TeamDetails" component={TeamDetails} />
     <Stack.Screen name="PlayerDetails" component={PlayerDetails} />

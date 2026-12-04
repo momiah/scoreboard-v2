@@ -25,7 +25,7 @@ import Tabs from "./navigation/tabs";
 import { linking } from "./navigation/linking";
 import BottomToast from "./components/Toasts/BottomToast";
 import { PopupContext } from "./context/PopupContext";
-import { getPlayoffTieRoute } from "./helpers/playoffTieRoute";
+import { getLadderNotificationRoute } from "./helpers/ladderNotificationRoute";
 import { initAppCheck } from "./services/appCheck";
 import { StripeProvider } from "@stripe/stripe-react-native";
 import { STRIPE_URL_SCHEME, getStripePublishableKey } from "./services/stripe";
@@ -140,7 +140,7 @@ export default function App() {
       (response) => {
         if (!navigationRef.current) return;
 
-        const tieRoute = getPlayoffTieRoute(
+        const ladderRoute = getLadderNotificationRoute(
           response?.notification?.request?.content?.data,
         );
         navigationRef.current.dispatch(
@@ -148,12 +148,12 @@ export default function App() {
             name: "Competitions",
             params: {
               state: {
-                index: tieRoute ? 2 : 1,
+                index: ladderRoute ? 2 : 1,
                 routes: [
                   { name: "CompetitionsList" },
                   { name: "Notifications" },
-                  ...(tieRoute
-                    ? [{ name: tieRoute.name, params: tieRoute.params }]
+                  ...(ladderRoute
+                    ? [{ name: ladderRoute.name, params: ladderRoute.params }]
                     : []),
                 ],
               },

@@ -6,6 +6,7 @@ import {
   LADDER_ENTRY_PAYMENT_STATUS,
   LADDER_ENTRY_REFUND_REASON,
   LADDER_STATUS,
+  LADDER_TEAM_ENTRY_NOTIFICATION_ACTION,
   LADDER_TEAM_ENTRY_STATUS,
   LADDER_TYPE,
   REPORTS_COLLECTION,
@@ -14,6 +15,7 @@ import type {
   Ladder,
   LadderEntryPayment,
   LadderEntryRefundReason,
+  LadderTeamEntryStatus,
   TeamStats,
 } from "courtchamps-shared/types";
 import {
@@ -45,8 +47,6 @@ export const UNJOINED_ENTRY_REFUND_MINUTES = 30;
 
 /** How often a player may remind their partner to pay their share. */
 export const PARTNER_REMINDER_MINUTES = 60;
-
-export const TEAM_ENTRY_NOTIFICATION_ACTION = "teamEntryPayment";
 
 const ladderRef = (db: Db, ladderId: string) => db.collection("ladders").doc(ladderId);
 
@@ -303,7 +303,7 @@ const notifyPartnersToPay = async ({
     message: `${name} paid their share to enter ${ladderName}. Pay yours to join the ladder together.`,
     tab: "Summary",
     data: {
-      action: TEAM_ENTRY_NOTIFICATION_ACTION,
+      action: LADDER_TEAM_ENTRY_NOTIFICATION_ACTION,
       teamKey: payment.teamKey,
       teamId: payment.teamId ?? null,
     },
@@ -511,7 +511,7 @@ export const withdrawLadderTeamEntry = async ({
       ? `${name} cancelled your team's entry to ${ladderName}. Nothing was taken from you.`
       : `${name} won't be entering ${ladderName}, so your ${formatCurrency(refunded, payments[0].currencyType)} has been refunded.`,
     tab: "Summary",
-    data: { action: TEAM_ENTRY_NOTIFICATION_ACTION, teamKey, teamId: payments[0].teamId ?? null },
+    data: { action: LADDER_TEAM_ENTRY_NOTIFICATION_ACTION, teamKey, teamId: payments[0].teamId ?? null },
   });
   return { refunded: cancelling ? refunded : 0 };
 };
@@ -551,4 +551,57 @@ export const toDateMs = (value: unknown): number | null => {
     return (value as { toDate: () => Date }).toDate().getTime();
   }
   return null;
+};
+
+export interface LadderTeamEntryView {
+  teamKey: string;
+  teamId: string | null;
+  playerIds: string[];
+  status: LadderTeamEntryStatus;
+  paidPlayerIds: string[];
+  /** What each player pays for their share. */
+  shares: Record<string, number>;
+  currencyType: string;
+  joined: boolean;
+}
+
+/**
+ * The caller's doubles team entry on a ladder that at least one partner has
+ * paid towards, or null. Feeds the team entry screen and the ladder banner.
+ */
+export const readLadderTeamEntry = async ({
+  db,
+  userId,
+  ladderId,
+}: {
+  db: Db;
+  userId: string;
+  ladderId: string;
+}): Promise<LadderTeamEntryView | null> => {
+  const ladder = (await ladderRef(db, ladderId).get()).data() as Ladder | undefined;
+  if (!ladder || ladder.ladderType !== LADDER_TYPE.DOUBLES) return null;
+  const paid = await ladderRef(db, ladderId)
+    .collection(LADDER_ENTRY_PAYMENTS_COLLECTION)
+    .where("playerIds", "array-contains", userId)
+    .where("status", "==", LADDER_ENTRY_PAYMENT_STATUS.PAID)
+    .get();
+  const [first] = paid.docs.map((doc) => doc.data() as LadderEntryPayment);
+  if (!first?.teamKey) return null;
+  const payments = await readEntrantPayments(db, ladderId, first.entrantKey);
+  const team = teamEntryStatus(first, payments);
+  return {
+    teamKey: first.teamKey,
+    teamId: first.teamId ?? null,
+    playerIds: first.playerIds,
+    status: team.status,
+    paidPlayerIds: team.paidPlayerIds,
+    shares: Object.fromEntries(
+      first.playerIds.map((playerId) => [
+        playerId,
+        getLadderEntryShare({ entryFee: ladder.entryFee, playerIds: first.playerIds, userId: playerId }).total,
+      ]),
+    ),
+    currencyType: first.currencyType,
+    joined: (await entrantRef(db, ladderId, first.entrantKey, true).get()).exists,
+  };
 };

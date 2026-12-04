@@ -981,6 +981,7 @@ const LadderButtons = memo(({ currentUser }: { currentUser: UserProfile }) => (
         ["window-closed", JOIN_VARIANT.WINDOW_CLOSED],
         ["partner-in-ladder", JOIN_VARIANT.PARTNER_IN_LADDER],
         ["claim-race", JOIN_VARIANT.CLAIM_RACE],
+        ["paid", JOIN_VARIANT.PAID],
       ].map(([key, variant]) => ({
         id: `maestro-seed-join-doubles-${key}`,
         label: `Seed Join Doubles (${key})`,

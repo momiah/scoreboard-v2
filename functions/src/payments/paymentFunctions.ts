@@ -12,6 +12,7 @@ import {
   entryPaymentRef,
   openLadderEntryPayment,
   readEntrantPayments,
+  readLadderTeamEntry,
   recordLadderEntryPaymentIntent,
   refundLadderEntryWithoutPlace,
   remindLadderTeamPartner,
@@ -89,6 +90,13 @@ export const withdrawLadderTeamEntryPayment = onCall({ secrets: [STRIPE_SECRET_K
     teamKey: requireString(data.teamKey, "teamKey"),
     now: new Date(),
   });
+});
+
+/** Doubles: where the caller's team entry stands (who has paid), or null. */
+export const getLadderTeamEntry = onCall(async (request) => {
+  const userId = requireUser(request);
+  const data = (request.data ?? {}) as { ladderId?: unknown };
+  return readLadderTeamEntry({ db: db(), userId, ladderId: requireString(data.ladderId, "ladderId") });
 });
 
 /** Doubles: reminds the partner to pay their share. */

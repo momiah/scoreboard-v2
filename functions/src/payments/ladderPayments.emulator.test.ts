@@ -30,6 +30,7 @@ if (admin.apps.length === 0) admin.initializeApp({ projectId: PROJECT_ID });
 import {
   openLadderEntryPayment,
   recordLadderEntryPaymentIntent,
+  readLadderTeamEntry,
   refundLadderEntryWithoutPlace,
   remindLadderTeamPartner,
   withdrawLadderTeamEntry,
@@ -456,6 +457,29 @@ describe("doubles split entry", () => {
       toMinorUnits(SHARE.entryFee),
     ]);
     expect(await payment("u1")).toMatchObject({ refundReason: LADDER_ENTRY_REFUND_REASON.LEFT_BEFORE_FIRST_MATCH });
+  });
+
+  it("shows both partners where their team entry stands", async () => {
+    await seedDoubles();
+    expect(await readLadderTeamEntry({ db, userId: "u2", ladderId: "L1" })).toBeNull();
+    await payShare("u1");
+    const expected = {
+      teamKey: TEAM_KEY,
+      teamId: "T1",
+      status: LADDER_TEAM_ENTRY_STATUS.AWAITING_PARTNER,
+      paidPlayerIds: ["u1"],
+      shares: { u1: SHARE.total, u2: SHARE.total },
+      currencyType: "GBP",
+      joined: false,
+    };
+    expect(await readLadderTeamEntry({ db, userId: "u2", ladderId: "L1" })).toMatchObject(expected);
+    expect(await readLadderTeamEntry({ db, userId: "u1", ladderId: "L1" })).toMatchObject(expected);
+    await payShare("u2");
+    await db.doc(`ladders/L1/ladderTeams/${TEAM_KEY}`).set({ teamKey: TEAM_KEY });
+    expect(await readLadderTeamEntry({ db, userId: "u1", ladderId: "L1" })).toMatchObject({
+      status: LADDER_TEAM_ENTRY_STATUS.PAID,
+      joined: true,
+    });
   });
 
   it("refunds every share in full when the ladder is cancelled", async () => {

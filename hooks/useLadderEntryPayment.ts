@@ -3,6 +3,7 @@ import { getFunctions, httpsCallable } from "firebase/functions";
 import { useStripe } from "@stripe/stripe-react-native";
 
 import { LADDER_ENTRY_PAYMENT_STATUS } from "@shared/types";
+import type { LadderTeamEntryStatus } from "@shared/types";
 import {
   STRIPE_MERCHANT_NAME,
   STRIPE_RETURN_URL,
@@ -19,6 +20,18 @@ interface CreateLadderEntryPaymentResult {
   customerEphemeralKeySecret?: string;
   total: number;
   currencyType: string;
+}
+
+/** A doubles team's entry where at least one partner has paid (from getLadderTeamEntry). */
+export interface LadderTeamEntry {
+  teamKey: string;
+  teamId: string | null;
+  playerIds: string[];
+  status: LadderTeamEntryStatus;
+  paidPlayerIds: string[];
+  shares: Record<string, number>;
+  currencyType: string;
+  joined: boolean;
 }
 
 export type LadderEntryPaymentOutcome =
@@ -111,5 +124,53 @@ export const useLadderEntryPayment = () => {
     [],
   );
 
-  return { paying, payLadderEntry, refundLadderEntry };
+  /** Doubles: the user's team entry on this ladder, or null when nobody has paid. */
+  const getLadderTeamEntry = useCallback(
+    async (ladderId: string): Promise<LadderTeamEntry | null> =>
+      (await httpsCallable(getFunctions(), "getLadderTeamEntry")({ ladderId }))
+        .data as LadderTeamEntry | null,
+    [],
+  );
+
+  /**
+   * Doubles, before the partner has paid: the user cancels their share, or
+   * declines to pay theirs. Either way whoever paid is refunded in full.
+   */
+  const withdrawLadderTeamEntry = useCallback(
+    async ({ ladderId, teamKey }: { ladderId: string; teamKey: string }): Promise<boolean> => {
+      try {
+        await httpsCallable(getFunctions(), "withdrawLadderTeamEntryPayment")({ ladderId, teamKey });
+        return true;
+      } catch (error) {
+        console.error("Withdrawing team entry failed:", error);
+        return false;
+      }
+    },
+    [],
+  );
+
+  /** Doubles: reminds the partner to pay; false when they were reminded within the hour. */
+  const remindLadderTeamPartner = useCallback(
+    async ({ ladderId, teamKey }: { ladderId: string; teamKey: string }): Promise<boolean> => {
+      try {
+        const result = (
+          await httpsCallable(getFunctions(), "remindLadderTeamPartnerToPay")({ ladderId, teamKey })
+        ).data as { reminded: boolean };
+        return result.reminded;
+      } catch (error) {
+        console.error("Reminding partner failed:", error);
+        return false;
+      }
+    },
+    [],
+  );
+
+  return {
+    paying,
+    payLadderEntry,
+    refundLadderEntry,
+    getLadderTeamEntry,
+    withdrawLadderTeamEntry,
+    remindLadderTeamPartner,
+  };
 };
