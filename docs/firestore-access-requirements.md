@@ -154,7 +154,7 @@ Entry payments and payment accounts are written only by Cloud Functions
 (`createLadderEntryPayment`, `confirmLadderEntryPayment`, `refundLadderEntry`,
 `withdrawLadderTeamEntryPayment`, `remindLadderTeamPartnerToPay`, `stripeWebhook`,
 `getLadderTeamEntry` (read only: the app reads a doubles team's payment state through it, not from Firestore), `onLadderParticipantJoined`, `onLadderTeamJoined`,
-`settleLadderPayments`, `createPrizeBankLink`, `refreshPrizeBankAccount`).
+`onLadderParticipantLeft`, `onLadderTeamLeft`, `settleLadderPayments`, `createPrizeBankLink`, `refreshPrizeBankAccount`).
 Prize payouts' cash fields (`cashStatus`, `cashSent`, `transferIds`) and
 `profileDetail.cashWon` are written only by `onLadderPrizePayoutWritten` and
 `settleLadderPayments`. Clients never write any of them.

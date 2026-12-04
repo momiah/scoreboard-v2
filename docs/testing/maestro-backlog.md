@@ -262,7 +262,7 @@ results-closed messages are as shown below.
 | 26 | `ladder-playoffs-notifications-open-playoffs` |
 | 27-29 | `ladder-playoffs-guide-button`, `-guide-pages` |
 | 30 | `ladder-summary-prize-pool` |
-| 31 | `ladder-join-fee-on-top`, `ladder-join-payment-stub` |
+| 31 | `ladder-join-fee-on-top`, `ladder-join-paid-singles-without-stripe-keys` |
 | 32 | `ladder-match-lobby-address` |
 | 33-34 | `ladder-playoffs-through-and-ready`, `-tie-wording` |
 | 35-36 | `ladder-posting-closes-7-days`, `ladder-results-closing-banner`, `ladder-results-closed` |
