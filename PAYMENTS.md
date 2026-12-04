@@ -174,6 +174,9 @@ their own Stripe customer, so neither has to trust the other with money.
 4. Before the partner pays, A can cancel, or the partner can decline
    (`withdrawLadderTeamEntryPayment`). Either way A is refunded in full.
 
+The app's Team Entry screen and the ladder banner read the team's state from
+`getLadderTeamEntry`. The partner's notification opens Team Entry.
+
 The whole entry fee goes into the prize pool; the platform fee is retained by
 Court Champs.
 
