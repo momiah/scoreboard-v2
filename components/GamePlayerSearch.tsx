@@ -18,14 +18,16 @@ const SearchField = ({
   placeholder,
   value,
   onChangeText,
+  editable = true,
 }: {
   testID: string;
   icon: React.ComponentProps<typeof Ionicons>["name"];
   placeholder: string;
   value: string;
   onChangeText: (text: string) => void;
+  editable?: boolean;
 }) => (
-  <FieldRow>
+  <FieldRow style={{ opacity: editable ? 1 : 0.5 }}>
     <Ionicons name={icon} size={16} color="#888" />
     <FieldInput
       testID={testID}
@@ -33,6 +35,7 @@ const SearchField = ({
       placeholderTextColor="#666"
       value={value}
       onChangeText={onChangeText}
+      editable={editable}
       autoCapitalize="none"
       autoCorrect={false}
       returnKeyType="search"
@@ -70,22 +73,23 @@ const GamePlayerSearch = ({
 
   return (
     <Container>
-      <SearchField
-        testID="bulk-player-search"
-        icon="search"
-        placeholder="Search player"
-        value={player}
-        onChangeText={handleChangePlayer}
-      />
-      {player.trim() !== "" && (
+      <FieldsRow>
+        <SearchField
+          testID="bulk-player-search"
+          icon="search"
+          placeholder="Search player"
+          value={player}
+          onChangeText={handleChangePlayer}
+        />
         <SearchField
           testID="bulk-player-search-second"
           icon="people-outline"
-          placeholder="With or against (optional)"
+          placeholder="With or against"
           value={secondPlayer}
           onChangeText={onChangeSecondPlayer}
+          editable={player.trim() !== ""}
         />
-      )}
+      </FieldsRow>
       {searching && (
         <CountText testID="bulk-player-search-count">
           {`Showing ${shownCount} of ${totalCount} ${totalCount === 1 ? "game" : "games"}`}
@@ -100,19 +104,26 @@ const Container = styled.View({
   marginBottom: 12,
 });
 
+const FieldsRow = styled.View({
+  flexDirection: "row",
+  gap: 8,
+});
+
 const FieldRow = styled.View({
+  flex: 1,
   flexDirection: "row",
   alignItems: "center",
-  gap: 8,
+  gap: 6,
   backgroundColor: "rgba(255, 255, 255, 0.06)",
   borderWidth: 1,
   borderColor: "rgb(9, 33, 62)",
   borderRadius: 8,
-  paddingHorizontal: 12,
+  paddingHorizontal: 10,
 });
 
 const FieldInput = styled.TextInput({
   flex: 1,
+  minWidth: 0,
   color: "white",
   fontSize: 14,
   paddingVertical: 10,
