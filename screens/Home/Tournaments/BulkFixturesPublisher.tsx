@@ -749,9 +749,8 @@ const BulkFixturesPublisher = () => {
       </Header>
 
       <SubHeader>
-        <SubHeaderText>
-          Enter scores for games you want to publish{"\n"}({totalCompletedCount}
-          /{gamesWithScores.length} completed)
+        <SubHeaderText numberOfLines={1} adjustsFontSizeToFit>
+          {`Enter scores for games you want to publish (${totalCompletedCount}/${gamesWithScores.length} completed)`}
         </SubHeaderText>
       </SubHeader>
 
@@ -854,11 +853,11 @@ const HeaderTitle = styled.Text({
   fontWeight: "bold",
 });
 
-const SubHeader = styled.View({ marginBottom: 20 });
+const SubHeader = styled.View({ marginBottom: 12, paddingHorizontal: 20 });
 
 const SubHeaderText = styled.Text({
   color: "#ccc",
-  fontSize: 14,
+  fontSize: 12,
   textAlign: "center",
 });
 
