@@ -288,6 +288,11 @@ export const seedLeagueScenario = async ({
       leagueId,
       leagueName: scenario.name,
       ids: JSON.stringify(idOf),
+      fullNames: JSON.stringify(
+        Object.fromEntries(
+          scenario.users.map((u, i) => [`f${i + 1}`, `${u.firstName} ${u.lastName}`]),
+        ),
+      ),
       games: JSON.stringify(
         scenario.games.map((g) => ({
           team1: g.team1.map((p) => idOf[p]),
