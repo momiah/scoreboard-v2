@@ -30,6 +30,7 @@ export const MAESTRO_HC_OTHER_LADDER_ID = "maestro-hc-other-ladder";
 export const MAESTRO_HC_MATCH_ID = "maestro-hc-match";
 export const MAESTRO_HC_DOUBLES_MATCH_ID = "maestro-hc-doubles-match";
 export const MAESTRO_HC_BONUS_MATCH_ID = "maestro-hc-bonus-match";
+export const MAESTRO_HC_BONUS_DONE_MATCH_ID = "maestro-hc-bonus-done";
 
 export const MAESTRO_HC_LADDER_NAME = "Maestro Home Court Ladder";
 export const MAESTRO_HC_DOUBLES_LADDER_NAME =

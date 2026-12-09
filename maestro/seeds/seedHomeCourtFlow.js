@@ -4,10 +4,12 @@ import { db } from "../../services/firebase.config";
 import {
   LADDER_TYPE,
   LADDER_MATCH_STATUS,
+  LADDER_STATUS,
   BOUNTY_XP,
   GAME_XP_BASE,
   buildLadderParticipant,
   getWinStreakXpMultiplier,
+  planLadderGameApproval,
 } from "@shared";
 import {
   HOME_COURT_VARIANT,
@@ -19,6 +21,7 @@ import {
   MAESTRO_HC_COURT_A_SINGLES_ID,
   MAESTRO_HC_COURT_C_SINGLES_ID,
   MAESTRO_HC_BONUS_MATCH_ID,
+  MAESTRO_HC_BONUS_DONE_MATCH_ID,
   MAESTRO_HC_COURT_FAR_ID,
   deleteUserSubmittedCourts,
   farHomeCourtEntrantFields,
@@ -30,12 +33,14 @@ import {
   seedHomeCourtCourts,
   seedHomeCourtLadder,
 } from "./homeCourtFixtures";
+import { baselineProfileDetail, toPlayer } from "./seedRejectGameFlow";
 
 export {
   HOME_COURT_VARIANT,
   MAESTRO_HC_LADDER_ID,
   MAESTRO_HC_MATCH_ID,
   MAESTRO_HC_BONUS_MATCH_ID,
+  MAESTRO_HC_BONUS_DONE_MATCH_ID,
 };
 
 const GAMES_WON_PER_MATCH = 2;
@@ -43,11 +48,11 @@ const WINNING_SCORE = 21;
 const LOSING_SCORE = 15;
 
 /**
- * The record a player on the longest bounty-earning run of match wins would
- * have: every match won 2-0, each game scored through the win-streak CP.
+ * The record a player on a run of match wins would have (the longest bounty
+ * run by default): every match won 2-0, each game scored through the
+ * win-streak CP.
  */
-const matchWinRunFields = () => {
-  const matches = BOUNTY_XP[0].streak;
+const matchWinRunFields = (matches = BOUNTY_XP[0].streak) => {
   const games = matches * GAMES_WON_PER_MATCH;
   const margin = WINNING_SCORE - LOSING_SCORE;
   let competitionXP = 0;
@@ -73,6 +78,75 @@ const matchWinRunFields = () => {
     averagePointDifference: margin,
     lastActive: moment().subtract(1, "days").format("DD-MM-YYYY"),
   };
+};
+
+const reportedGame = (game, { winner, loser, at }) => ({
+  ...game,
+  team1: { player1: { userId: winner.userId, username: winner.username } },
+  team2: { player1: { userId: loser.userId, username: loser.username } },
+  gamescore: `${WINNING_SCORE}-${LOSING_SCORE}`,
+  date: moment(at).format("DD-MM-YYYY"),
+  reportedAt: at,
+  reportedTime: moment(at).format("HH:mm"),
+  result: {
+    winner: { team: "Team 1", players: [winner.userId], score: WINNING_SCORE },
+    loser: { team: "Team 2", players: [loser.userId], score: LOSING_SCORE },
+  },
+  approvalStatus: "Pending",
+  reporter: winner.userId,
+  numberOfApprovals: 0,
+  numberOfDeclines: 0,
+  approvers: [],
+});
+
+/**
+ * Plays a best-of-3 match the winner takes 2-0 through the shared
+ * planLadderGameApproval, so the match, its recorded bonuses and both
+ * participants come out as production would have written them.
+ */
+const playMatchWonTwoNil = async ({
+  match,
+  winner,
+  loser,
+  participants,
+  playedAt,
+}) => {
+  let current = { ...match, gameReportedAt: {} };
+  let currentParticipants = participants;
+  let users = [winner, loser].map((player) => ({
+    ...player,
+    profileDetail: baselineProfileDetail(500),
+  }));
+  for (let index = 0; index < GAMES_WON_PER_MATCH; index += 1) {
+    const at = new Date(playedAt.getTime() + (index + 1) * 15 * 60 * 1000);
+    const games = [...current.games];
+    games[index] = reportedGame(games[index], { winner, loser, at });
+    current = {
+      ...current,
+      games,
+      gameReportedAt: { ...current.gameReportedAt, [games[index].gameId]: at },
+    };
+    const plan = await planLadderGameApproval({
+      match: current,
+      gameId: games[index].gameId,
+      actor: { kind: "user", userId: loser.userId, username: loser.username },
+      ladderStatus: LADDER_STATUS.REGISTRATION_CLOSED,
+      participants: currentParticipants,
+      users,
+      ladderTeams: [],
+      now: new Date(at.getTime() + 10 * 60 * 1000),
+    });
+    if (!plan.ok) {
+      throw new Error(`seedHomeCourtFlow: approval refused (${plan.reason})`);
+    }
+    current = plan.nextMatch;
+    currentParticipants = plan.participants;
+    users = plan.users;
+  }
+  if (current.matchStatus !== LADDER_MATCH_STATUS.COMPLETED) {
+    throw new Error("seedHomeCourtFlow: the bonus match did not complete");
+  }
+  return { match: current, participants: currentParticipants };
 };
 
 export const seedHomeCourtFlow = async ({
@@ -120,7 +194,7 @@ export const seedHomeCourtFlow = async ({
     ladderId: MAESTRO_HC_LADDER_ID,
     ladderName: MAESTRO_HC_LADDER_NAME,
     ladderType: LADDER_TYPE.SINGLES,
-    maxPlayers: 2,
+    maxPlayers: bonusOpponent ? 3 : 2,
     extraCourts: extraLadderCourts,
     extraCourtIds: bonusOpponent ? [MAESTRO_HC_COURT_FAR_ID] : [],
     ...(ladderStatus ? { status: ladderStatus } : {}),
@@ -193,6 +267,61 @@ export const seedHomeCourtFlow = async ({
         acceptedBy: testUser.userId,
         acceptedAt: new Date(),
       },
+    );
+
+    const playedAt = moment().subtract(2, "days").hour(18).startOf("hour");
+    const { match, participants } = await playMatchWonTwoNil({
+      match: {
+        ...postedMatchDocument({
+          matchId: MAESTRO_HC_BONUS_DONE_MATCH_ID,
+          createdBy: otherSubmitter.userId,
+          participants: [otherSubmitter.userId, testUser.userId],
+          ladderType: LADDER_TYPE.SINGLES,
+        }),
+        matchDate: playedAt.format("DD-MM-YYYY"),
+        createdAt: moment(playedAt).subtract(3, "days").toDate(),
+        matchStatus: LADDER_MATCH_STATUS.ACCEPTED,
+        acceptedBy: testUser.userId,
+        acceptedAt: moment(playedAt).subtract(2, "days").toDate(),
+      },
+      winner: { ...toPlayer(testUser), username: testUser.username ?? "" },
+      loser: { ...toPlayer(otherSubmitter), username: otherSubmitter.username },
+      participants: [
+        {
+          ...buildLadderParticipant(testUser),
+          ...homeCourtEntrantFields(homeCourt),
+        },
+        {
+          ...buildLadderParticipant(otherSubmitter),
+          ...farHomeCourtEntrantFields(),
+          ...matchWinRunFields(BOUNTY_XP[BOUNTY_XP.length - 1].streak),
+        },
+      ],
+      playedAt: playedAt.toDate(),
+    });
+    await setDoc(
+      doc(
+        db,
+        "ladders",
+        MAESTRO_HC_LADDER_ID,
+        "ladderMatches",
+        MAESTRO_HC_BONUS_DONE_MATCH_ID,
+      ),
+      match,
+    );
+    await Promise.all(
+      participants.map((participant) =>
+        setDoc(
+          doc(
+            db,
+            "ladders",
+            MAESTRO_HC_LADDER_ID,
+            "ladderParticipants",
+            participant.userId,
+          ),
+          participant,
+        ),
+      ),
     );
   }
 

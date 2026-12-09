@@ -67,6 +67,24 @@ const opponentKey = (
   return match.participants.find((id) => id !== userId);
 };
 
+const recordedBonuses = (
+  match: LadderMatch,
+  isDoubles: boolean,
+  userId: string,
+): LadderMatchBonuses | null => {
+  const record = match.matchBonuses;
+  if (!record) return null;
+  const ownKey = isDoubles
+    ? match.teams?.find((team) => team.playerIds.includes(userId))?.teamKey
+    : userId;
+  const bonuses = {
+    distanceMiles: record.distanceMiles,
+    distanceMultiplier: record.distanceMultiplier,
+    bountyXp: (ownKey && record.bountyXp[ownKey]) || 0,
+  };
+  return hasLadderMatchBonus(bonuses) ? bonuses : null;
+};
+
 export const getMatchBonusesForUser = (
   match: LadderMatch,
   isDoubles: boolean,
@@ -74,6 +92,9 @@ export const getMatchBonusesForUser = (
   entrants: Entrants,
 ): LadderMatchBonuses | null => {
   if (!userId || match.playoffTieId) return null;
+  if (match.matchStatus === LADDER_MATCH_STATUS.COMPLETED) {
+    return recordedBonuses(match, isDoubles, userId);
+  }
   if (!OPEN_STATUSES.includes(match.matchStatus)) return null;
   const key = opponentKey(match, isDoubles, userId);
   const opponent = key ? entrants.byKey.get(key) : undefined;
@@ -88,7 +109,8 @@ export const getMatchBonusesForUser = (
 
 /**
  * The long-distance and bounty bonuses the current user would earn by beating
- * the opponent in each open match of this ladder, refreshed on focus.
+ * the opponent in each open match of this ladder (refreshed on focus), or the
+ * ones a completed match was played for.
  */
 export const useLadderMatchBonuses = (
   ladder: Pick<Ladder, "ladderId" | "ladderType">,

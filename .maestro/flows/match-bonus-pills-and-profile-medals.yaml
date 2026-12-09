@@ -50,4 +50,20 @@ onFlowStart:
 - assertVisible:
     id: "schedule-card-maestro-hc-bonus-match"
     text: ".*×${MAESTRO_LONG_DISTANCE_TOP_MULTIPLIER} CP.*\\+${MAESTRO_BOUNTY_TOP_XP} CP.*"
+- scrollUntilVisible:
+    element:
+      id: "schedule-card-maestro-hc-bonus-done"
+    direction: DOWN
+- assertVisible:
+    id: "schedule-card-maestro-hc-bonus-done"
+    text: ".*×${MAESTRO_LONG_DISTANCE_TOP_MULTIPLIER} CP.*\\+${MAESTRO_BOUNTY_SMALLEST_XP} CP.*Completed.*"
 - takeScreenshot: match-bonus-schedule
+- tapOn:
+    id: "tab-profile"
+- scrollUntilVisible:
+    element:
+      id: "ladder-bonus-medals"
+    direction: DOWN
+- assertVisible: "Long Distance"
+- assertVisible: "Bounty"
+- takeScreenshot: match-bonus-profile-medals

@@ -51,7 +51,27 @@ describe("getMatchBonusesForUser", () => {
     ).toBeNull();
   });
 
-  it("drops bonuses on playoff, finished and signed-out matches", () => {
+  it("shows a completed match's recorded bonuses from the user's side", () => {
+    const completed = match({
+      matchStatus: "completed",
+      participants: ["poster", "me"],
+      matchBonuses: {
+        distanceMiles: 16.2,
+        distanceMultiplier: 2,
+        bountyXp: { me: 80, poster: 0 },
+      },
+    });
+    expect(getMatchBonusesForUser(completed, false, "me", singles)).toEqual({
+      distanceMiles: 16.2,
+      distanceMultiplier: 2,
+      bountyXp: 80,
+    });
+    expect(
+      getMatchBonusesForUser(completed, false, "poster", singles)?.bountyXp,
+    ).toBe(0);
+  });
+
+  it("drops bonuses on playoff, unrecorded finished and signed-out matches", () => {
     expect(
       getMatchBonusesForUser(
         match({ playoffTieId: "t" }),

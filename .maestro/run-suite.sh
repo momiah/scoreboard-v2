@@ -18,6 +18,7 @@ export MAESTRO_LADDER_MIN_ENTRANTS="$(node -p "require('courtchamps-shared').LAD
 export MAESTRO_LADDER_SEASON_EXTENSION_DAYS="$(node -p "require('courtchamps-shared').LADDER_SEASON_EXTENSION_DAYS")"
 export MAESTRO_LONG_DISTANCE_TOP_MULTIPLIER="$(node -p "require('courtchamps-shared').LONG_DISTANCE_XP_MULTIPLIERS[0].multiplier")"
 export MAESTRO_BOUNTY_TOP_XP="$(node -p "require('courtchamps-shared').BOUNTY_XP[0].xp")"
+export MAESTRO_BOUNTY_SMALLEST_XP="$(node -p "const b=require('courtchamps-shared').BOUNTY_XP;b[b.length-1].xp")"
 pattern="${1:-}"
 device=(); [ -n "${MAESTRO_DEVICE:-}" ] && device=(--device "$MAESTRO_DEVICE")
 forward() {
