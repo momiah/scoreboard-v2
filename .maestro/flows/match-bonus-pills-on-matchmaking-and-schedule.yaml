@@ -1,0 +1,58 @@
+appId: com.courtchamp
+onFlowStart:
+  - runFlow: ../login.yaml
+---
+- runFlow:
+    file: ../utilities/playoffs/harness.yaml
+    env:
+      BUTTON: "maestro-seed-match-bonus-flow"
+- tapOn:
+    id: "tab-competitions"
+- runFlow:
+    when:
+      notVisible:
+        id: "competitions-notifications-button"
+    commands:
+      - tapOn:
+          id: "tab-competitions"
+- tapOn:
+    id: "competitions-notifications-button"
+- extendedWaitUntil:
+    visible: ".*open Maestro Home Court Ladder on Matchmaking.*"
+    timeout: 15000
+- tapOn: ".*open Maestro Home Court Ladder on Matchmaking.*"
+- extendedWaitUntil:
+    visible:
+      id: "matchmaking-card-maestro-hc-match-bonus-distance"
+    timeout: 20000
+- assertVisible:
+    id: "matchmaking-card-maestro-hc-match-bonus-distance"
+    text: ".*×${MAESTRO_LONG_DISTANCE_TOP_MULTIPLIER} CP.*"
+- assertVisible:
+    id: "matchmaking-card-maestro-hc-match-bonus-bounty"
+    text: ".*\\+${MAESTRO_BOUNTY_TOP_XP} CP.*"
+- assertVisible: "No court fee"
+- takeScreenshot: match-bonus-matchmaking
+- tapOn:
+    id: "tab-competitions"
+- runFlow:
+    when:
+      notVisible:
+        id: "competitions-notifications-button"
+    commands:
+      - tapOn:
+          id: "tab-competitions"
+- tapOn:
+    id: "competitions-notifications-button"
+- extendedWaitUntil:
+    visible: ".*open Maestro Home Court Ladder on Schedule.*"
+    timeout: 15000
+- tapOn: ".*open Maestro Home Court Ladder on Schedule.*"
+- extendedWaitUntil:
+    visible:
+      id: "schedule-card-maestro-hc-bonus-match-bonus-distance"
+    timeout: 20000
+- assertVisible:
+    id: "schedule-card-maestro-hc-bonus-match-bonus-bounty"
+    text: ".*\\+${MAESTRO_BOUNTY_TOP_XP} CP.*"
+- takeScreenshot: match-bonus-schedule

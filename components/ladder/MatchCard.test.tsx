@@ -71,4 +71,49 @@ describe("MatchCard", () => {
       ),
     ).toBeNull();
   });
+
+  it("shows long-distance and bounty pills on the card", () => {
+    const { getByTestId, getByText } = render(
+      <MatchCard
+        match={match({ courtFee: 5 })}
+        testID="card"
+        bonuses={{ distanceMiles: 26.4, distanceMultiplier: 3, bountyXp: 80 }}
+      />,
+    );
+    expect(getByTestId("card-bonus-distance")).toHaveTextContent("×3 CP26 mi");
+    expect(getByTestId("card-bonus-bounty")).toHaveTextContent("+80 CP");
+    expect(getByText(/Court Fee/)).toBeTruthy();
+  });
+
+  it("shows only the bonus that applies, with half multipliers", () => {
+    const { getByTestId, queryByTestId } = render(
+      <MatchCard
+        match={match()}
+        testID="card"
+        bonuses={{ distanceMiles: 21, distanceMultiplier: 2.5, bountyXp: 0 }}
+      />,
+    );
+    expect(getByTestId("card-bonus-distance")).toHaveTextContent(
+      "×2.5 CP21 mi",
+    );
+    expect(queryByTestId("card-bonus-bounty")).toBeNull();
+  });
+
+  it("shows no bonus row without bonuses or on the match header", () => {
+    expect(
+      render(<MatchCard match={match()} testID="card" />).queryByTestId(
+        "card-bonus",
+      ),
+    ).toBeNull();
+    expect(
+      render(
+        <MatchCard
+          match={match()}
+          flat
+          testID="card"
+          bonuses={{ distanceMiles: 30, distanceMultiplier: 3, bountyXp: 50 }}
+        />,
+      ).queryByTestId("card-bonus"),
+    ).toBeNull();
+  });
 });

@@ -168,7 +168,9 @@ const PlayoffVariantButtons = ({
                 MAESTRO_PO_JOURNEY_SIZE,
               ),
               entryFee,
-              size: doubles ? MAESTRO_PO_DOUBLES_TEAMS : MAESTRO_PO_JOURNEY_SIZE,
+              size: doubles
+                ? MAESTRO_PO_DOUBLES_TEAMS
+                : MAESTRO_PO_JOURNEY_SIZE,
               players: doubles ? 2 : 1,
             }),
           }),
@@ -1401,6 +1403,17 @@ const LadderButtons = memo(({ currentUser }: { currentUser: UserProfile }) => (
           seedHomeCourtFlow({
             testUser: currentUser,
             homeCourt: HOME_COURT_VARIANT.CHANGE_USED,
+          }),
+      },
+      {
+        id: "maestro-seed-match-bonus-flow",
+        label: "Seed Match Bonus Flow (Far Opponent On A Run)",
+        title: "Seeded",
+        run: () =>
+          seedHomeCourtFlow({
+            testUser: currentUser,
+            homeCourt: HOME_COURT_VARIANT.SET,
+            bonusOpponent: true,
           }),
       },
       {

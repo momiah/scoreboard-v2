@@ -1,10 +1,4 @@
-import React, {
-  useContext,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
+import React, { useContext, useEffect, useMemo, useRef, useState } from "react";
 import {
   Animated,
   Easing,
@@ -18,6 +12,8 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { AntDesign } from "@expo/vector-icons";
 
 import {
+  BOUNTY_XP,
+  LONG_DISTANCE_XP_MULTIPLIERS,
   DECISIVE_WIN_MARGIN,
   DECISIVE_WIN_XP_MULTIPLIER,
   getWinStreakXpMultiplier,
@@ -1005,16 +1001,18 @@ const seasonPhases = (
   isPaid: boolean,
   startAtEntrants?: number,
 ): SeasonPhase[] =>
-  getLadderSeasonPhases({ noun, playoffSpots, isPaid, startAtEntrants }).map((phase) => {
-    const completed = phase.key === LADDER_SEASON_PHASE.COMPLETED;
-    return {
-      icon: PHASE_ICONS[phase.key],
-      label: phase.label,
-      length: phase.length,
-      text: phase.text,
-      ...(completed ? { image: ladders[0], gold: true } : {}),
-    };
-  });
+  getLadderSeasonPhases({ noun, playoffSpots, isPaid, startAtEntrants }).map(
+    (phase) => {
+      const completed = phase.key === LADDER_SEASON_PHASE.COMPLETED;
+      return {
+        icon: PHASE_ICONS[phase.key],
+        label: phase.label,
+        length: phase.length,
+        text: phase.text,
+        ...(completed ? { image: ladders[0], gold: true } : {}),
+      };
+    },
+  );
 
 const SeasonPage: React.FC<{
   noun: "player" | "team";
@@ -1159,7 +1157,9 @@ const PlayoffsPage: React.FC<PlayoffsPageProps> = ({
                   {row.playoffSpots}
                 </TableCell>
                 {isPaid ? (
-                  <TableCell highlighted={isCurrent}>{row.inTheMoney}</TableCell>
+                  <TableCell highlighted={isCurrent}>
+                    {row.inTheMoney}
+                  </TableCell>
                 ) : null}
               </TableRow>
             </Reveal>
@@ -1333,6 +1333,7 @@ interface MedalGuideEntry {
   name: string;
   how: string;
   boost: string;
+  unit?: string;
 }
 
 const winStreakMedal = (streak: number): MedalGuideEntry => ({
@@ -1344,6 +1345,12 @@ const winStreakMedal = (streak: number): MedalGuideEntry => ({
   boost: `${getWinStreakXpMultiplier(streak)}×`,
 });
 
+const [LONGEST_DISTANCE] = LONG_DISTANCE_XP_MULTIPLIERS;
+const SHORTEST_DISTANCE =
+  LONG_DISTANCE_XP_MULTIPLIERS[LONG_DISTANCE_XP_MULTIPLIERS.length - 1];
+const [BIGGEST_BOUNTY] = BOUNTY_XP;
+const SMALLEST_BOUNTY = BOUNTY_XP[BOUNTY_XP.length - 1];
+
 const MEDAL_GUIDE: MedalGuideEntry[] = [
   ...WIN_STREAK_MEDALS.map(({ streak }) => winStreakMedal(streak)),
   {
@@ -1351,6 +1358,20 @@ const MEDAL_GUIDE: MedalGuideEntry[] = [
     name: "Assassin",
     how: `Win a game with a ${DECISIVE_WIN_LEAD}`,
     boost: `${DECISIVE_WIN_XP_MULTIPLIER}×`,
+  },
+  {
+    medal: medalIcons.long_distance,
+    name: "Long Distance",
+    how: `Beat a player whose home court is ${SHORTEST_DISTANCE.miles}+ miles from yours`,
+    boost: `${LONGEST_DISTANCE.multiplier}×`,
+    unit: "MAX CP",
+  },
+  {
+    medal: medalIcons.bounty,
+    name: "Bounty",
+    how: `End a player's run of ${SMALLEST_BOUNTY.streak}+ match wins`,
+    boost: `+${BIGGEST_BOUNTY.xp}`,
+    unit: "MAX CP",
   },
 ];
 
@@ -1372,8 +1393,8 @@ const AchievementMedalsPage: React.FC = () => {
       </Reveal>
       <Reveal order={1}>
         <PageText>
-          Earn bonus CP with medals for win streaks, big wins and long-distance
-          wins.
+          Earn bonus CP with medals for win streaks, big wins, long-distance
+          wins and ending other players&apos; streaks.
         </PageText>
       </Reveal>
       <BeatList>
@@ -1387,7 +1408,7 @@ const AchievementMedalsPage: React.FC = () => {
               </MedalInfo>
               <Boost>
                 <BoostValue>{entry.boost}</BoostValue>
-                <BoostUnit>CP</BoostUnit>
+                <BoostUnit>{entry.unit ?? "CP"}</BoostUnit>
               </Boost>
             </MedalRow>
           </Reveal>

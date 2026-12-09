@@ -16,6 +16,8 @@ export MAESTRO_LADDER_HOST_ARRANGE_HOURS="$(node -p "require('courtchamps-shared
 export MAESTRO_LADDER_AUTO_ACCEPT_HOURS="$(node -p "require('courtchamps-shared').LADDER_PLAYOFF_MATCH_AUTO_ACCEPT_HOURS")"
 export MAESTRO_LADDER_MIN_ENTRANTS="$(node -p "require('courtchamps-shared').LADDER_MIN_ENTRANTS_TO_START")"
 export MAESTRO_LADDER_SEASON_EXTENSION_DAYS="$(node -p "require('courtchamps-shared').LADDER_SEASON_EXTENSION_DAYS")"
+export MAESTRO_LONG_DISTANCE_TOP_MULTIPLIER="$(node -p "require('courtchamps-shared').LONG_DISTANCE_XP_MULTIPLIERS[0].multiplier")"
+export MAESTRO_BOUNTY_TOP_XP="$(node -p "require('courtchamps-shared').BOUNTY_XP[0].xp")"
 pattern="${1:-}"
 device=(); [ -n "${MAESTRO_DEVICE:-}" ] && device=(--device "$MAESTRO_DEVICE")
 forward() {

@@ -18,6 +18,7 @@ import {
   notificationSchema,
   notificationTypes,
   PAYOUT_STRUCTURE,
+  LONG_DISTANCE_XP_MULTIPLIERS,
 } from "@shared";
 import { buildLadderCourtSubmission } from "@shared/helpers";
 import { toLadderHomeCourt } from "../../helpers/ladderHomeCourt";
@@ -28,6 +29,7 @@ export const MAESTRO_HC_DOUBLES_LADDER_ID = "maestro-hc-doubles-ladder";
 export const MAESTRO_HC_OTHER_LADDER_ID = "maestro-hc-other-ladder";
 export const MAESTRO_HC_MATCH_ID = "maestro-hc-match";
 export const MAESTRO_HC_DOUBLES_MATCH_ID = "maestro-hc-doubles-match";
+export const MAESTRO_HC_BONUS_MATCH_ID = "maestro-hc-bonus-match";
 
 export const MAESTRO_HC_LADDER_NAME = "Maestro Home Court Ladder";
 export const MAESTRO_HC_DOUBLES_LADDER_NAME =
@@ -45,6 +47,7 @@ export const MAESTRO_HC_COURT_D_ID = "maestro-hc-court-d";
 export const MAESTRO_HC_COURT_F_ID = "maestro-hc-court-f";
 export const MAESTRO_HC_COURT_G_ID = "maestro-hc-court-g";
 export const MAESTRO_HC_COURT_H_ID = "maestro-hc-court-h";
+export const MAESTRO_HC_COURT_FAR_ID = "maestro-hc-court-far";
 export const MAESTRO_HC_COURT_A_SINGLES_ID = "maestro-hc-court-a-singles";
 export const MAESTRO_HC_COURT_C_SINGLES_ID = "maestro-hc-court-c-singles";
 export const MAESTRO_HC_COURT_A_DOUBLES_ID = "maestro-hc-court-a-doubles";
@@ -60,6 +63,7 @@ export const MAESTRO_HC_COURT_NAMES = {
   F: "Maestro Court F Other Ladder Pending",
   G: "Maestro Court G Unverified",
   H: "Maestro Court H Verified Elsewhere",
+  FAR: "Maestro Court Far Verified",
 };
 
 export const MAESTRO_HC_COURT_NAME_PREFIX = "Maestro";
@@ -87,6 +91,7 @@ export const MAESTRO_HC_ALL_COURT_IDS = [
   MAESTRO_HC_COURT_F_ID,
   MAESTRO_HC_COURT_G_ID,
   MAESTRO_HC_COURT_H_ID,
+  MAESTRO_HC_COURT_FAR_ID,
 ];
 
 export const MAESTRO_HC_LADDER_IDS = [
@@ -119,6 +124,20 @@ const COURT_LOCATION = {
   longitude: -0.12,
 };
 
+const MILES_PER_DEGREE_OF_LATITUDE = 69.05;
+const FAR_COURT_MILES = LONG_DISTANCE_XP_MULTIPLIERS[0].miles + 1;
+
+const FAR_COURT_LOCATION = {
+  city: "Hertford",
+  country: "United Kingdom",
+  countryCode: "GB",
+  postCode: "SG14 1AA",
+  address: "1 Maestro Lane",
+  latitude:
+    COURT_LOCATION.latitude + FAR_COURT_MILES / MILES_PER_DEGREE_OF_LATITUDE,
+  longitude: COURT_LOCATION.longitude,
+};
+
 const UNVERIFIED_LOCATION = {
   ...COURT_LOCATION,
   latitude: null,
@@ -140,10 +159,11 @@ const courtDoc = ({
   verified,
   submittedBy,
   submission,
+  location = COURT_LOCATION,
 }) => ({
   courtId,
   courtName,
-  location: verified ? COURT_LOCATION : UNVERIFIED_LOCATION,
+  location: verified ? location : UNVERIFIED_LOCATION,
   verified,
   submittedBy,
   verifiedBy: verified ? "maestro-hc-admin" : null,
@@ -274,6 +294,7 @@ export const seedHomeCourtLadder = ({
   ladderType,
   maxPlayers,
   extraCourts = 0,
+  extraCourtIds = [],
   status = LADDER_STATUS.REGISTRATION_OPEN,
 }) =>
   setDoc(doc(db, "ladders", ladderId), {
@@ -290,6 +311,7 @@ export const seedHomeCourtLadder = ({
       MAESTRO_HC_COURT_B_ID,
       MAESTRO_HC_COURT_D_ID,
       ...EXTRA_COURT_NUMBERS.slice(0, extraCourts).map(maestroHcExtraCourtId),
+      ...extraCourtIds,
     ],
     status,
     registrationOpensAt: daysFromNow(-1),
@@ -335,6 +357,28 @@ export const homeCourtEntrantFields = (variant) => {
   return {};
 };
 
+/** A verified court far enough from Court B to earn the top distance multiplier. */
+export const seedFarHomeCourt = () =>
+  setDoc(
+    doc(db, "courts", MAESTRO_HC_COURT_FAR_ID),
+    courtDoc({
+      courtId: MAESTRO_HC_COURT_FAR_ID,
+      courtName: MAESTRO_HC_COURT_NAMES.FAR,
+      verified: true,
+      submittedBy: MAESTRO_HC_OPPONENT_ID,
+      location: FAR_COURT_LOCATION,
+    }),
+  );
+
+export const farHomeCourtEntrantFields = () => ({
+  homeCourt: toLadderHomeCourt({
+    courtId: MAESTRO_HC_COURT_FAR_ID,
+    courtName: MAESTRO_HC_COURT_NAMES.FAR,
+    location: FAR_COURT_LOCATION,
+  }),
+  homeCourtChanges: 0,
+});
+
 export const postedMatchDocument = ({
   matchId,
   createdBy,
@@ -367,6 +411,7 @@ export const resetHomeCourtNotifications = async ({
   testUser,
   ladderId,
   ladderName,
+  extraTabs = [],
 }) => {
   const notificationsRef = collection(
     db,
@@ -385,6 +430,10 @@ export const resetHomeCourtNotifications = async ({
       tab: "Matchmaking",
       message: `Maestro: open ${ladderName} on Matchmaking`,
     },
+    ...extraTabs.map((tab) => ({
+      tab,
+      message: `Maestro: open ${ladderName} on ${tab}`,
+    })),
   ];
   await Promise.all(
     tabs.map(({ tab, message }) =>
