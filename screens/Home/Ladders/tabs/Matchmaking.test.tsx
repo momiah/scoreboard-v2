@@ -116,6 +116,11 @@ jest.mock("../../../../components/Modals/SearchLocationModal", () => ({
       : null,
 }));
 
+jest.mock("../../../../components/Modals/JoinLadderModal", () => ({
+  __esModule: true,
+  default: () => null,
+}));
+
 import { LadderContext } from "../../../../context/LadderContext";
 import { PopupContext } from "../../../../context/PopupContext";
 import Matchmaking from "./Matchmaking";
@@ -144,6 +149,8 @@ const join = (overrides = {}) => ({
   isSignedIn: true,
   isParticipant: true,
   membershipChecking: false,
+  mode: "participant",
+  openJoin: jest.fn(),
   ...overrides,
 });
 
@@ -296,5 +303,42 @@ describe("Matchmaking before the season starts", () => {
     const utils = renderMatchmaking();
 
     expect(utils.getByText("Post a Match")).toBeTruthy();
+  });
+});
+
+describe("Matchmaking join button", () => {
+  it("starts joining when the user is signed in but not on the ladder", () => {
+    const openJoin = jest.fn();
+    mockUseLadderJoin.mockReturnValue(
+      join({ isParticipant: false, mode: "join", openJoin }),
+    );
+    const utils = renderMatchmaking();
+
+    expect(utils.getByText("Join the ladder to post")).toBeTruthy();
+    fireEvent.press(utils.getByTestId("matchmaking-post-match"));
+    expect(openJoin).toHaveBeenCalledTimes(1);
+    expect(utils.queryByTestId("mock-post-modal")).toBeNull();
+  });
+
+  it("starts joining for a signed-out user, which opens sign in", () => {
+    const openJoin = jest.fn();
+    mockUseLadderJoin.mockReturnValue(
+      join({ isSignedIn: false, isParticipant: false, mode: "join", openJoin }),
+    );
+    const utils = renderMatchmaking();
+
+    fireEvent.press(utils.getByText("Join the ladder to post"));
+    expect(openJoin).toHaveBeenCalledTimes(1);
+  });
+
+  it("stays disabled when registration has closed", () => {
+    const openJoin = jest.fn();
+    mockUseLadderJoin.mockReturnValue(
+      join({ isParticipant: false, mode: "closed", openJoin }),
+    );
+    const utils = renderMatchmaking();
+
+    fireEvent.press(utils.getByText("Join the ladder to post"));
+    expect(openJoin).not.toHaveBeenCalled();
   });
 });

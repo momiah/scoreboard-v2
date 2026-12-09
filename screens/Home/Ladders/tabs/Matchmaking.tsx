@@ -30,6 +30,7 @@ import {
 import { formatSeasonStart } from "../../../../helpers/ladderPhases";
 import AddLadderMatchModal from "../../../../components/Modals/AddLadderMatchModal";
 import AcceptLadderMatchModal from "../../../../components/Modals/AcceptLadderMatchModal";
+import JoinLadderModal from "../../../../components/Modals/JoinLadderModal";
 import MatchCard from "../../../../components/ladder/MatchCard";
 import SearchCourt from "../../../../components/Modals/SearchLocationModal";
 import { NO_COURTS_MESSAGE } from "../../../../components/Summary/LadderHomeCourtSection";
@@ -59,6 +60,7 @@ const Matchmaking: React.FC<MatchmakingProps> = ({ ladder }) => {
   const [matches, setMatches] = useState<LadderMatch[]>([]);
   const [matchesLoading, setMatchesLoading] = useState(true);
   const [selectedDay, setSelectedDay] = useState<string>(ALL_DAYS_KEY);
+  const [joinVisible, setJoinVisible] = useState(false);
 
   const dayTabs = useMemo(() => buildMatchmakingDayTabs(ladder), [ladder]);
   const todayKey = useMemo(() => todayDayKey(), []);
@@ -67,10 +69,8 @@ const Matchmaking: React.FC<MatchmakingProps> = ({ ladder }) => {
     [matches, selectedDay],
   );
 
-  const { isSignedIn, isParticipant, membershipChecking } = useLadderJoin(
-    ladder,
-    () => setPostModalVisible(true),
-  );
+  const { isSignedIn, isParticipant, membershipChecking, mode, openJoin } =
+    useLadderJoin(ladder, () => setJoinVisible(true));
 
   const {
     homeCourt,
@@ -129,17 +129,25 @@ const Matchmaking: React.FC<MatchmakingProps> = ({ ladder }) => {
     () => isLadderPostingClosed(ladder, new Date()),
     [ladder],
   );
+  const canJoin = !isParticipant && mode === "join";
   const nonParticipant = isSignedIn && !isParticipant;
-  const cannotPost = nonParticipant || !seasonStarted || postingClosed;
-  const buttonLabel = !seasonStarted
-    ? `Matches open ${formatSeasonStart(ladder)}`
-    : postingClosed
-      ? "Posting closed for playoffs"
-      : nonParticipant
-        ? "Join the ladder to post"
-        : "Post a Match";
+  const cannotPost =
+    !canJoin && (nonParticipant || !seasonStarted || postingClosed);
+  const buttonLabel = canJoin
+    ? "Join the ladder to post"
+    : !seasonStarted
+      ? `Matches open ${formatSeasonStart(ladder)}`
+      : postingClosed
+        ? "Posting closed for playoffs"
+        : nonParticipant
+          ? "Join the ladder to post"
+          : "Post a Match";
 
   const handlePostMatch = () => {
+    if (canJoin) {
+      openJoin();
+      return;
+    }
     if (!isSignedIn) {
       navigation.navigate("Login");
       return;
@@ -330,6 +338,13 @@ const Matchmaking: React.FC<MatchmakingProps> = ({ ladder }) => {
           addCourtSuccessMessage={COURT_SUBMITTED_MESSAGE}
           loading={ladderCourts.courtsLoading}
           emptyListMessage={NO_COURTS_MESSAGE}
+        />
+      )}
+      {joinVisible && (
+        <JoinLadderModal
+          modalVisible={joinVisible}
+          setModalVisible={setJoinVisible}
+          ladder={ladder}
         />
       )}
     </Container>
