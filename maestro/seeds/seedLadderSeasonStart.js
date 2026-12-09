@@ -20,17 +20,29 @@ import {
   buildLadderParticipant,
   deriveExtendedLadderDates,
   deriveLadderDates,
+  deriveLadderSeasonDates,
   getLadderSeasonCancelledNotification,
   getLadderSeasonExtendedNotification,
   getLadderSeasonStartedNotification,
   notificationSchema,
   notificationTypes,
   PAYOUT_STRUCTURE,
+  GENDER_TYPE,
+  getLadderName,
 } from "@shared";
 import { resetHomeCourtNotifications } from "./homeCourtFixtures";
 
 export const MAESTRO_SEASON_LADDER_ID = "maestro-season-start-ladder";
-export const MAESTRO_SEASON_LADDER_NAME = "Maestro Season Start";
+const MAESTRO_SEASON_LADDER_LOCATION = {
+  city: "Copenhagen",
+  region: "Copenhagen",
+  countryCode: "DK",
+  ladderType: LADDER_TYPE.SINGLES,
+  genderType: GENDER_TYPE.MENS,
+};
+export const MAESTRO_SEASON_LADDER_NAME = getLadderName(
+  MAESTRO_SEASON_LADDER_LOCATION,
+);
 export const MAESTRO_SEASON_LADDER_IDS = [MAESTRO_SEASON_LADDER_ID];
 
 export const SEASON_VARIANT = {
@@ -38,7 +50,13 @@ export const SEASON_VARIANT = {
   EXTENDED: "extended",
   STARTED: "started",
   CANCELLED: "cancelled",
+  FILL_UP: "fillUp",
+  FILL_UP_STARTED: "fillUpStarted",
 };
+
+/** The fill-up variant's start target and how many have joined so far. */
+export const MAESTRO_FILL_UP_TARGET = 512;
+export const MAESTRO_FILL_UP_JOINED = 100;
 
 /** Entrants seeded before the season start: short of the minimum by this many. */
 export const MAESTRO_SEASON_SHORTFALL = 28;
@@ -88,9 +106,31 @@ const daysAgo = (now, days) => new Date(now.getTime() - days * DAY_MS);
  * The ladder as processLadderPhases leaves it. Pre-season: registration opened
  * three days ago. Extended: the original start was five days ago and moved
  * back. Started: the start was due an hour ago with enough entrants. Cancelled:
- * the moved-back start passed with too few.
+ * the moved-back start passed with too few. Fill-up: a free ladder waiting for
+ * its target with no start date. Fill-up started: it filled just now, so its
+ * season dates count from now.
  */
 const ladderState = (variant, now) => {
+  if (variant === SEASON_VARIANT.FILL_UP) {
+    const registrationOpensAt = daysAgo(now, 9);
+    return {
+      registrationOpensAt,
+      ...deriveLadderDates(registrationOpensAt),
+      status: LADDER_STATUS.REGISTRATION_OPEN,
+      startAtEntrants: MAESTRO_FILL_UP_TARGET,
+      participantCount: MAESTRO_FILL_UP_JOINED,
+    };
+  }
+  if (variant === SEASON_VARIANT.FILL_UP_STARTED) {
+    return {
+      registrationOpensAt: daysAgo(now, 9),
+      ...deriveLadderSeasonDates(now),
+      status: LADDER_STATUS.REGISTRATION_OPEN,
+      startAtEntrants: LADDER_MIN_ENTRANTS_TO_START,
+      seasonStartedAt: now,
+      participantCount: LADDER_MIN_ENTRANTS_TO_START,
+    };
+  }
   if (variant === SEASON_VARIANT.PRE_SEASON) {
     const registrationOpensAt = daysAgo(now, 3);
     return {
@@ -127,7 +167,10 @@ const ladderState = (variant, now) => {
   // Two hours of margin: the dates add calendar days, so a clock change
   // inside the window would otherwise put the moved-back start in the future.
   const registrationOpensAt = new Date(
-    daysAgo(now, LADDER_SEASON_START_DAYS + LADDER_SEASON_EXTENSION_DAYS).getTime() -
+    daysAgo(
+      now,
+      LADDER_SEASON_START_DAYS + LADDER_SEASON_EXTENSION_DAYS,
+    ).getTime() -
       2 * 60 * 60 * 1000,
   );
   const { seasonStartsAt } = deriveLadderDates(registrationOpensAt);
@@ -149,7 +192,10 @@ const ladderCopy = {
 
 /** The notification processLadderPhases sends for the variant, if any. */
 const seasonNotification = (variant, participantCount) => {
-  if (variant === SEASON_VARIANT.STARTED) {
+  if (
+    variant === SEASON_VARIANT.STARTED ||
+    variant === SEASON_VARIANT.FILL_UP_STARTED
+  ) {
     return getLadderSeasonStartedNotification(ladderCopy);
   }
   if (variant === SEASON_VARIANT.EXTENDED) {
@@ -161,28 +207,45 @@ const seasonNotification = (variant, participantCount) => {
   return null;
 };
 
+/** The live verified courts in the ladder's country, as the admin form picks them. */
+const fetchSeasonLadderCourtIds = async () => {
+  const snapshot = await getDocs(
+    query(
+      collection(db, "courts"),
+      where(
+        "location.countryCode",
+        "==",
+        MAESTRO_SEASON_LADDER_LOCATION.countryCode,
+      ),
+    ),
+  );
+  return snapshot.docs
+    .filter((courtDoc) => courtDoc.data().verified === true)
+    .map((courtDoc) => courtDoc.id);
+};
+
 export const seedLadderSeasonStart = async ({
   testUser,
   variant = SEASON_VARIANT.PRE_SEASON,
 }) => {
   if (!testUser?.userId) {
-    throw new Error("seedLadderSeasonStart: testUser with a userId is required");
+    throw new Error(
+      "seedLadderSeasonStart: testUser with a userId is required",
+    );
   }
   const now = new Date();
   const state = ladderState(variant, now);
 
   await resetLadderTree(MAESTRO_SEASON_LADDER_ID);
+  const courtIds = await fetchSeasonLadderCourtIds();
   await setDoc(doc(db, "ladders", MAESTRO_SEASON_LADDER_ID), {
     ladderId: MAESTRO_SEASON_LADDER_ID,
     name: MAESTRO_SEASON_LADDER_NAME,
     description:
       "Seeded by maestro/seeds/seedLadderSeasonStart for Maestro E2E tests. Safe to ignore.",
     image: "",
-    region: "Test",
-    countryCode: "GB",
-    ladderType: LADDER_TYPE.SINGLES,
-    genderType: "Mixed",
-    courtIds: [],
+    ...MAESTRO_SEASON_LADDER_LOCATION,
+    courtIds,
     entryFee: 0,
     payoutStructure: PAYOUT_STRUCTURE.LINEAR,
     currencyType: "GBP",
@@ -211,17 +274,18 @@ export const seedLadderSeasonStart = async ({
     ...fixtureUsers.map(
       (user) => (batch) => batch.set(doc(db, "users", user.userId), user),
     ),
-    ...[testUser, ...fixtureUsers].map((user, index) => (batch) =>
-      batch.set(
-        doc(
-          db,
-          "ladders",
-          MAESTRO_SEASON_LADDER_ID,
-          "ladderParticipants",
-          user.userId,
+    ...[testUser, ...fixtureUsers].map(
+      (user, index) => (batch) =>
+        batch.set(
+          doc(
+            db,
+            "ladders",
+            MAESTRO_SEASON_LADDER_ID,
+            "ladderParticipants",
+            user.userId,
+          ),
+          { ...buildLadderParticipant(user), joinedAt: joinedAt(index) },
         ),
-        { ...buildLadderParticipant(user), joinedAt: joinedAt(index) },
-      ),
     ),
   ]);
 
@@ -233,7 +297,13 @@ export const seedLadderSeasonStart = async ({
   const notification = seasonNotification(variant, state.participantCount);
   if (notification) {
     await setDoc(
-      doc(db, "users", testUser.userId, "notifications", SEASON_NOTIFICATION_ID),
+      doc(
+        db,
+        "users",
+        testUser.userId,
+        "notifications",
+        SEASON_NOTIFICATION_ID,
+      ),
       {
         ...notificationSchema,
         createdAt: now,

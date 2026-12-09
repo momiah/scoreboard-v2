@@ -39,13 +39,14 @@ type LadderRouteParams = {
   ladderId: string;
   tab?: LadderTab;
   highlightMatchId?: string;
+  highlightColor?: string;
 };
 
 const Ladder: React.FC = () => {
   const route =
     useRoute<RouteProp<Record<string, LadderRouteParams>, string>>();
   const navigation = useNavigation<NavigationProp<ParamListBase>>();
-  const { ladderId, tab, highlightMatchId } = route.params;
+  const { ladderId, tab, highlightMatchId, highlightColor } = route.params;
   const { fetchLadderById, fetchLadderParticipants, fetchLadderTeams, ladderById } =
     useContext(LadderContext);
 
@@ -121,6 +122,7 @@ const Ladder: React.FC = () => {
           <Schedule
             ladder={ladderById}
             highlightMatchId={highlightMatchId}
+            highlightColor={highlightColor}
             onOpenPlayoffs={() => setSelectedTab("Playoffs")}
           />
         );

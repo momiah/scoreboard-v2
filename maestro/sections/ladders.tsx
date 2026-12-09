@@ -3,6 +3,7 @@ import { View } from "react-native";
 import type { UserProfile } from "@shared/types";
 import { LADDER_STATUS } from "@shared";
 import { SeedButton } from "../harness/HarnessButton";
+import { seedCompetitionsLadder } from "../seeds/seedCompetitionsLadder";
 import type { HarnessSection } from "./types";
 import {
   seedRejectGameFlow,
@@ -771,6 +772,23 @@ const LadderButtons = memo(({ currentUser }: { currentUser: UserProfile }) => (
     ))}
 
     <SeedButton
+      id="maestro-seed-competitions-ladder-awaiting"
+      label="Seed Competitions Ladder (Awaiting Approval)"
+      run={() => seedCompetitionsLadder({ testUser: currentUser })}
+    />
+
+    <SeedButton
+      id="maestro-seed-competitions-ladder-playable"
+      label="Seed Competitions Ladder (Next Match)"
+      run={() =>
+        seedCompetitionsLadder({
+          testUser: currentUser,
+          withAwaitingApproval: false,
+        })
+      }
+    />
+
+    <SeedButton
       id="maestro-seed-reject-game-flow"
       label="Seed Reject-Game Flow"
       run={() =>
@@ -958,6 +976,8 @@ const LadderButtons = memo(({ currentUser }: { currentUser: UserProfile }) => (
         ["extended", SEASON_VARIANT.EXTENDED],
         ["started", SEASON_VARIANT.STARTED],
         ["cancelled", SEASON_VARIANT.CANCELLED],
+        ["fill-up", SEASON_VARIANT.FILL_UP],
+        ["fill-up-started", SEASON_VARIANT.FILL_UP_STARTED],
       ].map(([key, variant]) => ({
         id: `maestro-seed-season-start-${key}`,
         label: `Seed Season Start (${key})`,
