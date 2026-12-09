@@ -1,0 +1,38 @@
+appId: com.courtchamp
+onFlowStart:
+  - runFlow: ../login.yaml
+---
+- runFlow:
+    file: ../utilities/harness.yaml
+    env:
+      BUTTON: "maestro-seed-competitions-ladder-awaiting"
+- tapOn:
+    id: "tab-competitions"
+- scrollUntilVisible:
+    element:
+      id: "competition-item-maestro-competitions-ladder"
+    timeout: 30000
+- assertVisible: "Maestro Competitions Ladder"
+- assertVisible: "1 Match Completed"
+- assertVisible:
+    id: "competition-item-maestro-competitions-ladder-activity"
+    text: "1 game awaiting approval"
+- tapOn:
+    id: "competition-item-maestro-competitions-ladder"
+- extendedWaitUntil:
+    visible:
+      id: "schedule-list"
+    timeout: 20000
+- extendedWaitUntil:
+    visible:
+      id: "schedule-card-maestro-competitions-ladder-awaiting"
+    timeout: 10000
+- assertVisible:
+    id: "schedule-card-maestro-competitions-ladder-awaiting-awaiting-approval"
+- tapOn:
+    id: "schedule-card-maestro-competitions-ladder-awaiting"
+- extendedWaitUntil:
+    visible:
+      id: "match-details"
+    timeout: 20000
+- assertVisible: "21-16"
