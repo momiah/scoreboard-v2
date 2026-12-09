@@ -1,4 +1,10 @@
-import React, { useContext, useEffect, useMemo, useRef } from "react";
+import React, {
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import {
   Animated,
   Easing,
@@ -27,10 +33,13 @@ import {
   PAYOUT_STRUCTURE,
   calculateLadderPrizePool,
   ccImageEndpoint,
+  socialMediaPlatforms,
+  ICON_MAP,
   LADDER_SEASON_PHASE,
   getLadderSeasonPhases,
 } from "@shared";
 import type { LadderSeasonPhaseKey } from "@shared";
+import { handleSocialPress } from "../../helpers/handleSocialPress";
 import { medalIcons } from "@/rankingMedals";
 import { ladders } from "@/mockImages";
 
@@ -133,6 +142,7 @@ const HowToPlayFlow: React.FC<HowToPlayFlowProps> = ({
           ladder?.payoutStructure ?? PAYOUT_STRUCTURE.LINEAR,
         )}
         isPaid={(ladder?.entryFee ?? 0) > 0}
+        follow={config.follow}
       />
     ),
   };
@@ -588,35 +598,52 @@ interface Card {
   red?: boolean;
 }
 
-const CardList: React.FC<{ cards: Card[]; firstOrder?: number }> = ({
-  cards,
-  firstOrder = 2,
-}) => (
-  <BeatList>
-    {cards.map((card, index) => (
-      <Reveal key={index} order={firstOrder + index} from="right">
-        <Beat>
-          <BeatIcon gold={card.gold} red={card.red}>
-            {card.image ? (
-              <TrophyImage source={card.image} resizeMode="contain" size={22} />
-            ) : (
-              <Ionicons
-                name={card.icon}
-                size={18}
-                color={accentColour({
-                  gold: card.gold,
-                  red: card.red,
-                  blue: true,
-                })}
-              />
-            )}
-          </BeatIcon>
-          <BeatText>{card.text}</BeatText>
-        </Beat>
-      </Reveal>
-    ))}
-  </BeatList>
-);
+/** Card text size: dense pages drop a step, and a step more on short screens. */
+const useBeatSize = (dense: boolean): BeatSize => {
+  const compact = useCompactScreen();
+  if (!dense) return "regular";
+  return compact ? "smallest" : "small";
+};
+
+const CardList: React.FC<{
+  cards: Card[];
+  firstOrder?: number;
+  dense?: boolean;
+  size?: BeatSize;
+}> = ({ cards, firstOrder = 2, dense = false, size: sizeOverride }) => {
+  const beatSize = useBeatSize(dense);
+  const size = sizeOverride ?? beatSize;
+  return (
+    <BeatList size={size}>
+      {cards.map((card, index) => (
+        <Reveal key={index} order={firstOrder + index} from="right">
+          <Beat size={size}>
+            <BeatIcon gold={card.gold} red={card.red}>
+              {card.image ? (
+                <TrophyImage
+                  source={card.image}
+                  resizeMode="contain"
+                  size={22}
+                />
+              ) : (
+                <Ionicons
+                  name={card.icon}
+                  size={18}
+                  color={accentColour({
+                    gold: card.gold,
+                    red: card.red,
+                    blue: true,
+                  })}
+                />
+              )}
+            </BeatIcon>
+            <BeatText size={size}>{card.text}</BeatText>
+          </Beat>
+        </Reveal>
+      ))}
+    </BeatList>
+  );
+};
 
 interface ObjectiveTile {
   icon: keyof typeof Ionicons.glyphMap;
@@ -1165,19 +1192,33 @@ const FinalsPage: React.FC<{
   onInvite?: () => void;
   prizePlaces: number;
   isPaid: boolean;
-}> = ({ onReadRules, onInvite, prizePlaces, isPaid }) => {
+  follow: { title: string; text: string };
+}> = ({ onReadRules, onInvite, prizePlaces, isPaid, follow }) => {
   const compact = useCompactScreen();
+  const [viewportHeight, setViewportHeight] = useState(0);
+  const [contentHeight, setContentHeight] = useState(0);
+  const [tight, setTight] = useState(false);
+  useEffect(() => {
+    if (!tight && viewportHeight > 0 && contentHeight > viewportHeight + 1) {
+      setTight(true);
+    }
+  }, [tight, viewportHeight, contentHeight]);
   const [champion, ...placed] = ladders;
-  const heroSize = compact ? 104 : 128;
+  const heroSize = tight ? 96 : compact ? 104 : 128;
+  const trophySize = tight ? 34 : 40;
+  const followIconSize = tight ? 26 : 30;
   return (
     <ScrollView
+      testID={tight ? "how-to-play-finals-tight" : "how-to-play-finals"}
+      onLayout={(event) => setViewportHeight(event.nativeEvent.layout.height)}
+      onContentSizeChange={(_, height) => setContentHeight(height)}
       contentContainerStyle={{
         flexGrow: 1,
         justifyContent: "center",
         alignItems: "center",
-        gap: compact ? 12 : 16,
+        gap: tight ? 14 : compact ? 12 : 16,
         paddingHorizontal: 24,
-        paddingVertical: 16,
+        paddingVertical: tight ? 12 : 16,
       }}
     >
       <Reveal from="pop">
@@ -1193,15 +1234,20 @@ const FinalsPage: React.FC<{
       <TrophyRow>
         {placed.map((trophy, index) => (
           <Reveal key={index} order={1 + index} from="pop">
-            <TrophyImage source={trophy} resizeMode="contain" size={40} />
+            <TrophyImage
+              source={trophy}
+              resizeMode="contain"
+              size={trophySize}
+            />
           </Reveal>
         ))}
       </TrophyRow>
       <Reveal order={4}>
-        <PageTitle compact={compact}>Winning the Final</PageTitle>
+        <PageTitle compact={compact || tight}>Winning the Final</PageTitle>
       </Reveal>
       <CardList
         firstOrder={5}
+        size={tight ? "small" : undefined}
         cards={[
           {
             icon: "trophy-outline",
@@ -1230,14 +1276,17 @@ const FinalsPage: React.FC<{
       />
       <Reveal order={7} style={{ alignSelf: "stretch" }}>
         <FinalsActions>
-          <ReadRulesButton onPress={onReadRules} style={{ flex: 1 }}>
+          <ReadRulesButton
+            onPress={onReadRules}
+            style={{ flex: 1, paddingVertical: tight ? 12 : 14 }}
+          >
             <AntDesign name="book" size={15} color="#00A2FF" />
             <ButtonText>Read the full rules</ButtonText>
           </ReadRulesButton>
           {onInvite ? (
             <ReadRulesButton
               onPress={onInvite}
-              style={{ flex: 1 }}
+              style={{ flex: 1, paddingVertical: tight ? 12 : 14 }}
               testID="how-to-play-invite-players"
             >
               <Ionicons name="share-social-outline" size={16} color="#00A2FF" />
@@ -1246,10 +1295,29 @@ const FinalsPage: React.FC<{
           ) : null}
         </FinalsActions>
       </Reveal>
-      <Reveal order={8}>
-        <FootNote>
-          You can also open the rules anytime from the ladder page&apos;s menu.
-        </FootNote>
+      <Reveal order={8} style={{ alignSelf: "stretch" }}>
+        <FollowCard testID="how-to-play-follow-us">
+          <FollowTitle>{follow.title}</FollowTitle>
+          <FootNote>{follow.text}</FootNote>
+          <FollowIcons>
+            {socialMediaPlatforms.map((platform) => (
+              <TouchableOpacity
+                key={platform}
+                onPress={() => handleSocialPress(platform)}
+                hitSlop={8}
+                testID={`how-to-play-follow-${platform.toLowerCase()}`}
+                accessibilityRole="link"
+                accessibilityLabel={`Follow Court Champs on ${platform}`}
+              >
+                <Ionicons
+                  name={ICON_MAP[platform as keyof typeof ICON_MAP]}
+                  size={followIconSize}
+                  color="#00A2FF"
+                />
+              </TouchableOpacity>
+            ))}
+          </FollowIcons>
+        </FollowCard>
       </Reveal>
     </ScrollView>
   );
@@ -1591,22 +1659,37 @@ const StepLine = styled.View({
   backgroundColor: "rgba(0, 162, 255, 0.35)",
 });
 
-const BeatList = styled.View({
-  alignSelf: "stretch",
-  gap: 10,
-});
+type BeatSize = "regular" | "small" | "smallest";
 
-const Beat = styled.View({
+interface BeatSizeProps {
+  size?: BeatSize;
+}
+
+const BEAT_SIZES: Record<
+  BeatSize,
+  { gap: number; padding: number; fontSize: number; lineHeight: number }
+> = {
+  regular: { gap: 10, padding: 12, fontSize: 15, lineHeight: 21 },
+  small: { gap: 8, padding: 10, fontSize: 14, lineHeight: 19 },
+  smallest: { gap: 6, padding: 8, fontSize: 13, lineHeight: 17 },
+};
+
+const BeatList = styled.View<BeatSizeProps>(({ size }: BeatSizeProps) => ({
+  alignSelf: "stretch",
+  gap: BEAT_SIZES[size ?? "regular"].gap,
+}));
+
+const Beat = styled.View<BeatSizeProps>(({ size }: BeatSizeProps) => ({
   flexDirection: "row",
   alignItems: "center",
   gap: 12,
-  paddingVertical: 12,
+  paddingVertical: BEAT_SIZES[size ?? "regular"].padding,
   paddingHorizontal: 14,
   borderRadius: 12,
   backgroundColor: "rgba(255, 255, 255, 0.04)",
   borderWidth: 1,
   borderColor: "rgba(255, 255, 255, 0.06)",
-});
+}));
 
 const beatIconTint = ({ gold, red }: AccentColour) => {
   if (red) return "rgba(255, 107, 107, 0.14)";
@@ -1623,12 +1706,12 @@ const BeatIcon = styled.View<AccentColour>((icon: AccentColour) => ({
   backgroundColor: beatIconTint(icon),
 }));
 
-const BeatText = styled.Text({
+const BeatText = styled.Text<BeatSizeProps>(({ size }: BeatSizeProps) => ({
   flex: 1,
   color: "#c9d6e3",
-  fontSize: 15,
-  lineHeight: "21px",
-});
+  fontSize: BEAT_SIZES[size ?? "regular"].fontSize,
+  lineHeight: `${BEAT_SIZES[size ?? "regular"].lineHeight}px`,
+}));
 
 interface AccentColour {
   blue?: boolean;
@@ -1787,6 +1870,25 @@ const ReadRulesButton = styled.TouchableOpacity({
   justifyContent: "center",
   flexDirection: "row",
   gap: 8,
+});
+
+const FollowCard = styled.View({
+  alignItems: "center",
+  gap: 6,
+});
+
+const FollowTitle = styled.Text({
+  color: "white",
+  fontSize: 15,
+  fontWeight: "bold",
+  textAlign: "center",
+});
+
+const FollowIcons = styled.View({
+  flexDirection: "row",
+  justifyContent: "center",
+  gap: 32,
+  marginTop: 4,
 });
 
 const FinalsActions = styled.View({
