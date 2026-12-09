@@ -3,6 +3,7 @@ import React, {
   useContext,
   useCallback,
   useEffect,
+  useMemo,
   useRef,
 } from "react";
 import {
@@ -26,6 +27,8 @@ import { PopupContext } from "../../../context/PopupContext";
 import moment from "moment";
 import { validateBadmintonScores } from "../../../helpers/validateBadmintonScores";
 import Popup from "../../../components/popup/Popup";
+import GamePlayerSearch from "../../../components/GamePlayerSearch";
+import { filterGamesByPlayers } from "../../../helpers/filterGamesByPlayers";
 import { calculateWin } from "../../../helpers/calculateWin";
 import {
   advanceBrackets,
@@ -354,6 +357,8 @@ const BulkFixturesPublisher = () => {
   const [publishing, setPublishing] = useState<boolean>(false);
   const [liveTournament, setLiveTournament] =
     useState<Tournament>(tournamentById);
+  const [playerSearch, setPlayerSearch] = useState("");
+  const [secondPlayerSearch, setSecondPlayerSearch] = useState("");
 
   const isKnockout = liveTournament.tournamentMode === "Knockout";
 
@@ -444,7 +449,16 @@ const BulkFixturesPublisher = () => {
     [],
   );
 
-  const gamesByRound: Record<number, GameWithScores[]> = gamesWithScores.reduce(
+  const filteredGames = useMemo(
+    () =>
+      filterGamesByPlayers(gamesWithScores, [
+        playerSearch,
+        secondPlayerSearch,
+      ]),
+    [gamesWithScores, playerSearch, secondPlayerSearch],
+  );
+
+  const gamesByRound: Record<number, GameWithScores[]> = filteredGames.reduce(
     (rounds, game) => {
       const roundNumber = game.round;
       if (!rounds[roundNumber]) rounds[roundNumber] = [];
@@ -735,11 +749,23 @@ const BulkFixturesPublisher = () => {
       </Header>
 
       <SubHeader>
-        <SubHeaderText>
-          Enter scores for games you want to publish{"\n"}({totalCompletedCount}
-          /{gamesWithScores.length} completed)
+        <SubHeaderText numberOfLines={1} adjustsFontSizeToFit>
+          {`Enter scores for games you want to publish (${totalCompletedCount}/${gamesWithScores.length} completed)`}
         </SubHeaderText>
       </SubHeader>
+
+      {!loading && gamesWithScores.length > 0 && (
+        <SearchContainer>
+          <GamePlayerSearch
+            player={playerSearch}
+            secondPlayer={secondPlayerSearch}
+            onChangePlayer={setPlayerSearch}
+            onChangeSecondPlayer={setSecondPlayerSearch}
+            shownCount={filteredGames.length}
+            totalCount={gamesWithScores.length}
+          />
+        </SearchContainer>
+      )}
 
       {loading ? (
         <LoadingContainer>
@@ -776,6 +802,8 @@ const BulkFixturesPublisher = () => {
                 ))}
               </FixtureRoundContainer>
             ))
+          ) : gamesWithScores.length > 0 ? (
+            <NoMatchText>No games match this search</NoMatchText>
           ) : (
             <NoFixturesText>
               No Fixtures have been generated yet - You can create new fixtures
@@ -825,12 +853,21 @@ const HeaderTitle = styled.Text({
   fontWeight: "bold",
 });
 
-const SubHeader = styled.View({ marginBottom: 20 });
+const SubHeader = styled.View({ marginBottom: 12, paddingHorizontal: 20 });
 
 const SubHeaderText = styled.Text({
   color: "#ccc",
+  fontSize: 12,
+  textAlign: "center",
+});
+
+const SearchContainer = styled.View({ paddingHorizontal: 20 });
+
+const NoMatchText = styled.Text({
+  color: "#888",
   fontSize: 14,
   textAlign: "center",
+  marginTop: 40,
 });
 
 const FixturesScrollContainer = styled.ScrollView({ flex: 1 });
