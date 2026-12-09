@@ -3,6 +3,7 @@ import { View } from "react-native";
 import type { UserProfile } from "@shared/types";
 import { LADDER_STATUS } from "@shared";
 import { SeedButton } from "../harness/HarnessButton";
+import { seedCompetitionsLadder } from "../seeds/seedCompetitionsLadder";
 import type { HarnessSection } from "./types";
 import {
   seedRejectGameFlow,
@@ -770,6 +771,23 @@ const LadderButtons = memo(({ currentUser }: { currentUser: UserProfile }) => (
     ].map(({ id, label, run }) => (
       <SeedButton key={id} id={id} label={label} run={run} />
     ))}
+
+    <SeedButton
+      id="maestro-seed-competitions-ladder-awaiting"
+      label="Seed Competitions Ladder (Awaiting Approval)"
+      run={() => seedCompetitionsLadder({ testUser: currentUser })}
+    />
+
+    <SeedButton
+      id="maestro-seed-competitions-ladder-playable"
+      label="Seed Competitions Ladder (Next Match)"
+      run={() =>
+        seedCompetitionsLadder({
+          testUser: currentUser,
+          withAwaitingApproval: false,
+        })
+      }
+    />
 
     <SeedButton
       id="maestro-seed-reject-game-flow"

@@ -49,6 +49,10 @@ import {
 } from "./seedLadderJoinFlow";
 import { cleanupChatsTabTestData } from "./seedChatsTab";
 import { cleanupPreRegistrationLaunch } from "./seedPreRegistrationLaunch";
+import {
+  MAESTRO_CL_LADDER_ID,
+  cleanupCompetitionsLadderTestData,
+} from "./seedCompetitionsLadder";
 import { cleanupLadderSeasonStartTestData } from "./seedLadderSeasonStart";
 import { deleteFixtureUserSubcollections } from "./fixtureUserCleanup";
 import { cleanupLadderEligibilityFixtures } from "./ladderEligibilityFixtures";
@@ -161,6 +165,7 @@ export const cleanupLadderTestData = async ({
   const teams = await cleanupTeamFlowTestData();
   const chats = await cleanupChatsTabTestData(testUser);
   const proLevel = await cleanupProLevel(testUser);
+  const competitionsLadder = await cleanupCompetitionsLadderTestData();
 
   const notificationLadderIds = [
     ...ladderIds,
@@ -170,6 +175,7 @@ export const cleanupLadderTestData = async ({
     MAESTRO_CANCEL_LADDER_ID,
     MAESTRO_DOUBLE_BOOKING_LADDER_ID,
     MAESTRO_TEAM_LADDER_ID,
+    MAESTRO_CL_LADDER_ID,
   ];
   await Promise.all(notificationLadderIds.map(deleteReportsForLadder));
   if (testUser?.userId && notificationLadderIds.length) {
@@ -210,5 +216,6 @@ export const cleanupLadderTestData = async ({
     teams,
     chats,
     proLevel,
+    competitionsLadder,
   };
 };
