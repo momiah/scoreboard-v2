@@ -109,16 +109,19 @@ const MatchMedals = ({
     />
   );
 
+  if (!showLadderBonusMedals) {
+    return <Container>{medalsData.map(renderMedal)}</Container>;
+  }
+
+  const [assassin, ...winStreaks] = medalsData;
   return (
     <>
-      <Container>{medalsData.map(renderMedal)}</Container>
-      {showLadderBonusMedals && (
-        <Container testID="ladder-bonus-medals" style={{ paddingTop: 0 }}>
-          <Slot />
-          {ladderBonusMedals.map(renderMedal)}
-          <Slot />
-        </Container>
-      )}
+      <Container testID="win-streak-medals">
+        {winStreaks.map(renderMedal)}
+      </Container>
+      <Container testID="ladder-bonus-medals" style={{ paddingTop: 0 }}>
+        {[assassin, ...ladderBonusMedals].map(renderMedal)}
+      </Container>
     </>
   );
 };
@@ -128,10 +131,6 @@ const Container = styled.View({
   justifyContent: "space-between",
   width: "100%",
   paddingVertical: 20,
-});
-
-const Slot = styled.View({
-  flex: 1,
 });
 
 const MedalImageContainer = styled.View({
