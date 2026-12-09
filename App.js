@@ -1,5 +1,4 @@
 import React, { useEffect, useContext } from "react";
-import * as Updates from "expo-updates";
 import * as ScreenOrientation from "expo-screen-orientation";
 import { Platform } from "react-native";
 import SafeAreaView from "./components/SafeAreaView";
@@ -144,22 +143,6 @@ export default function App() {
     };
 
     setupNotifications();
-
-    const checkForUpdates = async () => {
-      if (!__DEV__) {
-        try {
-          const update = await Updates.checkForUpdateAsync();
-          if (update.isAvailable) {
-            await Updates.fetchUpdateAsync();
-            await Updates.reloadAsync();
-          }
-        } catch (error) {
-          console.error("Error checking for updates:", error);
-        }
-      }
-    };
-
-    checkForUpdates();
 
     const subscription = Notifications.addNotificationResponseReceivedListener(
       handleNotificationResponse,
