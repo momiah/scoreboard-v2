@@ -29,6 +29,7 @@ if (admin.apps.length === 0) admin.initializeApp({ projectId: PROJECT_ID });
 
 import {
   openLadderEntryPayment,
+  PARTNER_REMINDER_MINUTES,
   recordLadderEntryPaymentIntent,
   readLadderTeamEntry,
   refundLadderEntryWithoutPlace,
@@ -438,9 +439,20 @@ describe("doubles split entry", () => {
     await seedDoubles();
     await payShare("u1");
     const remind = (at: Date) => remindLadderTeamPartner({ db, userId: "u1", ladderId: "L1", teamKey: TEAM_KEY, now: at });
-    expect(await remind(now)).toEqual({ reminded: true });
-    expect(await remind(new Date(now.getTime() + 30 * 60 * 1000))).toEqual({ reminded: false });
-    expect(await remind(new Date(now.getTime() + 61 * 60 * 1000))).toEqual({ reminded: true });
+    const hour = PARTNER_REMINDER_MINUTES * 60 * 1000;
+    expect(await remind(now)).toEqual({ reminded: true, remindAvailableAt: now.getTime() + hour });
+    expect(await remind(new Date(now.getTime() + 30 * 60 * 1000))).toEqual({
+      reminded: false,
+      remindAvailableAt: now.getTime() + hour,
+    });
+    expect(await readLadderTeamEntry({ db, userId: "u1", ladderId: "L1", now })).toMatchObject({
+      remindAvailableAt: now.getTime() + hour,
+    });
+    expect(
+      await readLadderTeamEntry({ db, userId: "u1", ladderId: "L1", now: new Date(now.getTime() + hour) }),
+    ).toMatchObject({ remindAvailableAt: null });
+    const later = new Date(now.getTime() + 61 * 60 * 1000);
+    expect(await remind(later)).toEqual({ reminded: true, remindAvailableAt: later.getTime() + hour });
     const titles = (await notificationsOf("u2")).map((notification) => notification.title);
     expect(titles.filter((title) => title === "Your team is waiting for you")).toHaveLength(2);
     await expect(remindLadderTeamPartner({ db, userId: "u2", ladderId: "L1", teamKey: TEAM_KEY, now })).rejects.toThrow(
@@ -514,6 +526,7 @@ describe("doubles split entry", () => {
       shares: { u1: SHARE.total, u2: SHARE.total },
       currencyType: "GBP",
       joined: false,
+      remindAvailableAt: null,
     };
     expect(await readLadderTeamEntry({ db, userId: "u2", ladderId: "L1" })).toMatchObject(expected);
     expect(await readLadderTeamEntry({ db, userId: "u1", ladderId: "L1" })).toMatchObject(expected);

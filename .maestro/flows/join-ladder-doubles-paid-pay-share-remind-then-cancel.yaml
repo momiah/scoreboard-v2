@@ -6,7 +6,8 @@ onFlowStart:
 ---
 # Needs Stripe test keys: the user pays their half through the payment sheet,
 # the team waits for the partner (no place yet), the ladder page shows the
-# waiting banner, the user reminds the partner, then cancels for a full refund.
+# waiting banner, the user reminds the partner (the button then stays dimmed
+# until the next reminder is allowed), then cancels for a full refund.
 - runFlow: ../utilities/ladders/near-eligibility-court.yaml
 - runFlow:
     file: ../utilities/playoffs/harness.yaml
@@ -48,6 +49,14 @@ onFlowStart:
 - extendedWaitUntil:
     visible: "Reminder sent to Maestro"
     timeout: 15000
+# The button stays dimmed until the next reminder is allowed, an hour later.
+- assertVisible:
+    id: "team-entry-remind"
+    text: ".*Reminder sent.*"
+    enabled: false
+- assertVisible:
+    id: "team-entry-remind-next"
+    text: "You can remind Maestro again at .*"
 - tapOn:
     id: "team-entry-back"
 - extendedWaitUntil:

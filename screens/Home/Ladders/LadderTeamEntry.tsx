@@ -1,4 +1,4 @@
-import React, { useCallback, useContext, useState } from "react";
+import React, { useCallback, useContext, useEffect, useState } from "react";
 import { ActivityIndicator, Alert } from "react-native";
 import styled from "styled-components/native";
 import { Ionicons } from "@expo/vector-icons";
@@ -28,6 +28,9 @@ import { TEAM_JOIN_FAILURE_MESSAGES } from "../../../helpers/teamJoinFailureMess
 
 type Params = { ladderId: string };
 
+const formatTime = (ms: number): string =>
+  new Date(ms).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+
 const playerName = (team: TeamStats | null, userId: string): string => {
   const player = (team?.players ?? []).find((entry) => entry.userId === userId);
   return player?.firstName || player?.username || "Your partner";
@@ -56,6 +59,8 @@ const LadderTeamEntry: React.FC = () => {
   const [team, setTeam] = useState<TeamStats | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
+  const [reminding, setReminding] = useState(false);
+  const [remindAvailableAt, setRemindAvailableAt] = useState<number | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -65,6 +70,7 @@ const LadderTeamEntry: React.FC = () => {
     ]);
     setLadder(loadedLadder);
     setEntry(loaded?.entry ?? null);
+    setRemindAvailableAt(loaded?.entry.remindAvailableAt ?? null);
     setTeam(loaded?.team ?? null);
     setLoading(false);
   }, [fetchLadderById, ladderId, loadTeamEntry]);
@@ -74,6 +80,12 @@ const LadderTeamEntry: React.FC = () => {
       load();
     }, [load]),
   );
+
+  useEffect(() => {
+    if (remindAvailableAt === null) return undefined;
+    const timer = setTimeout(() => setRemindAvailableAt(null), Math.max(0, remindAvailableAt - Date.now()));
+    return () => clearTimeout(timer);
+  }, [remindAvailableAt]);
 
   const userId = currentUser?.userId ?? "";
   const partnerId = entry?.playerIds.find((id) => id !== userId) ?? "";
@@ -138,13 +150,18 @@ const LadderTeamEntry: React.FC = () => {
   const handleRemind = () =>
     run(async () => {
       if (!entry) return;
-      const reminded = await remindLadderTeamPartner({ ladderId, teamKey: entry.teamKey });
-      showBottomToast(
-        reminded
-          ? `Reminder sent to ${partnerName}`
-          : `${partnerName} was reminded recently. Try again later.`,
-        reminded ? "success" : "error",
-      );
+      setReminding(true);
+      try {
+        const result = await remindLadderTeamPartner({ ladderId, teamKey: entry.teamKey });
+        if (result?.remindAvailableAt) setRemindAvailableAt(result.remindAvailableAt);
+        if (result?.reminded) {
+          showBottomToast(`Reminder sent to ${partnerName}`, "success");
+        } else if (!result) {
+          showBottomToast("Couldn't send the reminder. Please try again.", "error");
+        }
+      } finally {
+        setReminding(false);
+      }
     });
 
   const withdraw = (title: string, message: string, confirmLabel: string, done: string) =>
@@ -245,10 +262,30 @@ const LadderTeamEntry: React.FC = () => {
     if (!awaiting) return null;
     return userPaid ? (
       <>
-        <SecondaryButton onPress={handleRemind} disabled={busy} testID="team-entry-remind">
-          <Ionicons name="notifications-outline" size={16} color="#e2e8f0" />
-          <SecondaryText>Remind partner</SecondaryText>
+        <SecondaryButton
+          onPress={handleRemind}
+          disabled={busy || remindAvailableAt !== null}
+          dimmed={remindAvailableAt !== null}
+          testID="team-entry-remind"
+        >
+          {reminding ? (
+            <ActivityIndicator size="small" color="#e2e8f0" />
+          ) : (
+            <Ionicons
+              name={remindAvailableAt !== null ? "checkmark" : "notifications-outline"}
+              size={16}
+              color="#e2e8f0"
+            />
+          )}
+          <SecondaryText>
+            {reminding ? "Sending reminder…" : remindAvailableAt !== null ? "Reminder sent" : "Remind partner"}
+          </SecondaryText>
         </SecondaryButton>
+        {remindAvailableAt !== null && (
+          <RemindHint testID="team-entry-remind-next">
+            You can remind {partnerName} again at {formatTime(remindAvailableAt)}.
+          </RemindHint>
+        )}
         <SecondaryButton onPress={handleCancel} disabled={busy} testID="team-entry-cancel">
           <DangerText>Cancel and refund</DangerText>
         </SecondaryButton>
@@ -413,15 +450,25 @@ const PrimaryText = styled.Text({
   fontWeight: "bold",
 });
 
-const SecondaryButton = styled.TouchableOpacity({
-  flexDirection: "row",
-  justifyContent: "center",
-  alignItems: "center",
-  gap: 8,
-  paddingVertical: 14,
-  borderRadius: 12,
-  borderWidth: 1,
-  borderColor: "#1a2b3d",
+const SecondaryButton = styled.TouchableOpacity<{ dimmed?: boolean }>(
+  ({ dimmed }: { dimmed?: boolean }) => ({
+    flexDirection: "row",
+    justifyContent: "center",
+    alignItems: "center",
+    gap: 8,
+    paddingVertical: 14,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: "#1a2b3d",
+    opacity: dimmed ? 0.45 : 1,
+  }),
+);
+
+const RemindHint = styled.Text({
+  color: "#7f97a8",
+  fontSize: 12,
+  textAlign: "center",
+  marginTop: -4,
 });
 
 const SecondaryText = styled.Text({

@@ -586,19 +586,25 @@ export const remindLadderTeamPartner = async ({
   ladderId: string;
   teamKey: string;
   now: Date;
-}): Promise<{ reminded: boolean }> => {
+}): Promise<{ reminded: boolean; remindAvailableAt: number | null }> => {
   const { payments, team } = await readAwaitingTeamEntry({ db, ladderId, userId, teamKey });
   const own = payments.find((payment) => payment.payerId === userId);
   if (!own || !team.paidPlayerIds.includes(userId)) {
     throw new HttpsError("failed-precondition", "not_paid");
   }
-  const lastMs = toDateMs(own.partnerRemindedAt);
-  if (lastMs !== null && now.getTime() - lastMs < PARTNER_REMINDER_MINUTES * 60 * 1000) {
-    return { reminded: false };
-  }
+  const waitUntil = nextPartnerReminderAt(own.partnerRemindedAt, now);
+  if (waitUntil !== null) return { reminded: false, remindAvailableAt: waitUntil };
   await entryPaymentRef(db, ladderId, userId).update({ partnerRemindedAt: now, updatedAt: now });
   await notifyPartnersToPay({ db, payment: own, unpaidPlayerIds: team.unpaidPlayerIds, remindedAt: now });
-  return { reminded: true };
+  return { reminded: true, remindAvailableAt: now.getTime() + PARTNER_REMINDER_MINUTES * 60 * 1000 };
+};
+
+/** When the payer may remind their partner again (ms), or null if they may now. */
+export const nextPartnerReminderAt = (remindedAt: unknown, now: Date): number | null => {
+  const lastMs = toDateMs(remindedAt);
+  if (lastMs === null) return null;
+  const nextMs = lastMs + PARTNER_REMINDER_MINUTES * 60 * 1000;
+  return nextMs > now.getTime() ? nextMs : null;
 };
 
 export const toDateMs = (value: unknown): number | null => {
@@ -620,6 +626,8 @@ export interface LadderTeamEntryView {
   shares: Record<string, number>;
   currencyType: string;
   joined: boolean;
+  /** When the caller may next remind their partner to pay (ms), or null if they may now. */
+  remindAvailableAt: number | null;
 }
 
 /**
@@ -630,10 +638,12 @@ export const readLadderTeamEntry = async ({
   db,
   userId,
   ladderId,
+  now = new Date(),
 }: {
   db: Db;
   userId: string;
   ladderId: string;
+  now?: Date;
 }): Promise<LadderTeamEntryView | null> => {
   const ladder = (await ladderRef(db, ladderId).get()).data() as Ladder | undefined;
   if (!ladder || ladder.ladderType !== LADDER_TYPE.DOUBLES) return null;
@@ -660,5 +670,9 @@ export const readLadderTeamEntry = async ({
     ),
     currencyType: first.currencyType,
     joined: (await entrantRef(db, ladderId, first.entrantKey, true).get()).exists,
+    remindAvailableAt: nextPartnerReminderAt(
+      payments.find((payment) => payment.payerId === userId)?.partnerRemindedAt,
+      now,
+    ),
   };
 };

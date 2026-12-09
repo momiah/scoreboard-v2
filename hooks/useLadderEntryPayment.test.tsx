@@ -99,7 +99,9 @@ describe("useLadderEntryPayment", () => {
     const entry = { teamKey: "t1", status: "awaitingPartner" };
     callables.getLadderTeamEntry = jest.fn(() => Promise.resolve({ data: entry }));
     callables.withdrawLadderTeamEntryPayment = jest.fn(() => Promise.resolve({ data: { refunded: 11 } }));
-    callables.remindLadderTeamPartnerToPay = jest.fn(() => Promise.resolve({ data: { reminded: false } }));
+    callables.remindLadderTeamPartnerToPay = jest.fn(() =>
+      Promise.resolve({ data: { reminded: false, remindAvailableAt: 1_700_000_000_000 } }),
+    );
     const { result } = renderHook(() => useLadderEntryPayment());
     let loaded;
     let withdrawn;
@@ -113,7 +115,7 @@ describe("useLadderEntryPayment", () => {
     expect(callables.getLadderTeamEntry).toHaveBeenCalledWith({ ladderId: "L1" });
     expect(withdrawn).toBe(true);
     expect(callables.withdrawLadderTeamEntryPayment).toHaveBeenCalledWith({ ladderId: "L1", teamKey: "t1" });
-    expect(reminded).toBe(false);
+    expect(reminded).toEqual({ reminded: false, remindAvailableAt: 1_700_000_000_000 });
   });
 
   it("reports a refused withdrawal", async () => {

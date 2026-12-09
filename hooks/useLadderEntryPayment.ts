@@ -32,6 +32,13 @@ export interface LadderTeamEntry {
   shares: Record<string, number>;
   currencyType: string;
   joined: boolean;
+  /** When the user may next remind their partner to pay (ms), or null if they may now. */
+  remindAvailableAt: number | null;
+}
+
+export interface LadderTeamReminder {
+  reminded: boolean;
+  remindAvailableAt: number | null;
 }
 
 export type LadderEntryPaymentOutcome =
@@ -151,15 +158,13 @@ export const useLadderEntryPayment = () => {
 
   /** Doubles: reminds the partner to pay; false when they were reminded within the hour. */
   const remindLadderTeamPartner = useCallback(
-    async ({ ladderId, teamKey }: { ladderId: string; teamKey: string }): Promise<boolean> => {
+    async ({ ladderId, teamKey }: { ladderId: string; teamKey: string }): Promise<LadderTeamReminder | null> => {
       try {
-        const result = (
-          await httpsCallable(getFunctions(), "remindLadderTeamPartnerToPay")({ ladderId, teamKey })
-        ).data as { reminded: boolean };
-        return result.reminded;
+        return (await httpsCallable(getFunctions(), "remindLadderTeamPartnerToPay")({ ladderId, teamKey }))
+          .data as LadderTeamReminder;
       } catch (error) {
         console.error("Reminding partner failed:", error);
-        return false;
+        return null;
       }
     },
     [],
