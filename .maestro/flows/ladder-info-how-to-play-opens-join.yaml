@@ -35,6 +35,7 @@ onFlowStart:
     timeout: 10000
 - assertVisible: ".*What.s a ladder\\?.*"
 - assertVisible: ".*What.s Matchmaking\\?.*"
+- assertVisible: ".*Head over to the Match Making tab.*"
 - repeat:
     while:
       visible:
