@@ -28,6 +28,13 @@ onFlowStart:
     timeout: 15000
 - assertVisible:
     id: "how-to-play-next"
+- tapOn:
+    id: "how-to-play-next"
+- extendedWaitUntil:
+    visible: "Matchmaking, Made Simple"
+    timeout: 10000
+- assertVisible: ".*What.s a ladder\\?.*"
+- assertVisible: ".*What.s Matchmaking\\?.*"
 - repeat:
     while:
       visible:
@@ -40,6 +47,16 @@ onFlowStart:
           timeout: 1000
 - assertVisible:
     id: "how-to-play-join"
+- assertVisible: "Winning the Final"
+- assertVisible:
+    id: "how-to-play-invite-players"
+- assertVisible: "Keep up with the ladder"
+- assertVisible: ".*highlights, results and news of the next season.*"
+- assertNotVisible: "Don.t miss the launch"
+- assertVisible:
+    id: "how-to-play-follow-instagram"
+- assertVisible:
+    id: "how-to-play-follow-tiktok"
 - tapOn:
     id: "how-to-play-join"
 - extendedWaitUntil:

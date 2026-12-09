@@ -958,6 +958,8 @@ const LadderButtons = memo(({ currentUser }: { currentUser: UserProfile }) => (
         ["extended", SEASON_VARIANT.EXTENDED],
         ["started", SEASON_VARIANT.STARTED],
         ["cancelled", SEASON_VARIANT.CANCELLED],
+        ["fill-up", SEASON_VARIANT.FILL_UP],
+        ["fill-up-started", SEASON_VARIANT.FILL_UP_STARTED],
       ].map(([key, variant]) => ({
         id: `maestro-seed-season-start-${key}`,
         label: `Seed Season Start (${key})`,

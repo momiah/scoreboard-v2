@@ -1,9 +1,12 @@
 import React, { useMemo } from "react";
 import styled from "styled-components/native";
 
-import { getLadderPhaseState, type LadderPhaseState } from "@shared";
 import type { Ladder } from "@shared/types";
-import { getLadderPhases, formatPhaseRange } from "../../helpers/ladderPhases";
+import {
+  getLadderPhases,
+  formatPhaseRange,
+  type LadderPhaseState,
+} from "../../helpers/ladderPhases";
 
 interface PhaseTimelineProps {
   ladder: Ladder;
@@ -20,14 +23,11 @@ const PhaseTimeline: React.FC<PhaseTimelineProps> = ({
     <Timeline>
       <TimelineHeader>{header}</TimelineHeader>
       {phases.map((phase, index) => {
-        const state = getLadderPhaseState(ladder.status, phase.status);
+        const { state } = phase;
         const isFirst = index === 0;
         const isLast = index === phases.length - 1;
         return (
-          <TimelineRow
-            key={phase.status}
-            testID={`ladder-phase-${phase.status}`}
-          >
+          <TimelineRow key={phase.key} testID={`ladder-phase-${phase.key}`}>
             <Gutter>
               {!isFirst && (
                 <LineTop filled={state === "completed" || state === "active"} />
@@ -37,7 +37,9 @@ const PhaseTimeline: React.FC<PhaseTimelineProps> = ({
             </Gutter>
             <PhaseContent last={isLast}>
               <PhaseLabel state={state}>{phase.label}</PhaseLabel>
-              <PhaseRange>{formatPhaseRange(phase)}</PhaseRange>
+              <PhaseRange testID={`ladder-phase-${phase.key}-range`}>
+                {formatPhaseRange(phase)}
+              </PhaseRange>
               <PhaseDescription>{phase.description}</PhaseDescription>
             </PhaseContent>
           </TimelineRow>
