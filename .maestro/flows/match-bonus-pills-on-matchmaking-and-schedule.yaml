@@ -22,16 +22,11 @@ onFlowStart:
     timeout: 15000
 - tapOn: ".*open Maestro Home Court Ladder on Matchmaking.*"
 - extendedWaitUntil:
-    visible:
-      id: "matchmaking-card-maestro-hc-match-bonus-distance"
+    visible: ".*×${MAESTRO_LONG_DISTANCE_TOP_MULTIPLIER} CP.*"
     timeout: 20000
 - assertVisible:
-    id: "matchmaking-card-maestro-hc-match-bonus-distance"
-    text: ".*×${MAESTRO_LONG_DISTANCE_TOP_MULTIPLIER} CP.*"
-- assertVisible:
-    id: "matchmaking-card-maestro-hc-match-bonus-bounty"
-    text: ".*\\+${MAESTRO_BOUNTY_TOP_XP} CP.*"
-- assertVisible: "No court fee"
+    id: "matchmaking-card-maestro-hc-match"
+    text: ".*×${MAESTRO_LONG_DISTANCE_TOP_MULTIPLIER} CP.*\\+${MAESTRO_BOUNTY_TOP_XP} CP.*No court fee.*"
 - takeScreenshot: match-bonus-matchmaking
 - tapOn:
     id: "tab-competitions"
@@ -50,9 +45,9 @@ onFlowStart:
 - tapOn: ".*open Maestro Home Court Ladder on Schedule.*"
 - extendedWaitUntil:
     visible:
-      id: "schedule-card-maestro-hc-bonus-match-bonus-distance"
+      id: "schedule-card-maestro-hc-bonus-match"
     timeout: 20000
 - assertVisible:
-    id: "schedule-card-maestro-hc-bonus-match-bonus-bounty"
-    text: ".*\\+${MAESTRO_BOUNTY_TOP_XP} CP.*"
+    id: "schedule-card-maestro-hc-bonus-match"
+    text: ".*×${MAESTRO_LONG_DISTANCE_TOP_MULTIPLIER} CP.*\\+${MAESTRO_BOUNTY_TOP_XP} CP.*"
 - takeScreenshot: match-bonus-schedule
