@@ -15,7 +15,9 @@ import type { LadderPreRegistration } from "@shared/types";
 import PreRegistrationHeader from "../../../components/LadderPreRegistration/PreRegistrationHeader";
 import RegistrantAvatars from "../../../components/LadderPreRegistration/RegistrantAvatars";
 import {
+  getLaunchedLadderId,
   useLadderPreRegistrants,
+  useLadderPreRegistration,
   useLadderPreRegistrations,
 } from "../../../hooks/useLadderPreRegistrations";
 import {
@@ -48,13 +50,31 @@ const LadderPreRegistrationSignup: React.FC = () => {
     (preRegistration) =>
       preRegistration.preRegistrationId === params?.preRegistrationId,
   );
+  const { preRegistration: followed, loading: followedLoading } =
+    useLadderPreRegistration(params?.preRegistrationId);
+  const launchedLadderId = getLaunchedLadderId(followed);
 
   if (!option) {
     return (
       <SafeAreaView style={{ flex: 1, backgroundColor: COLORS.screen }}>
         <PreRegistrationHeader title="Ladders" />
-        {loading ? (
+        {loading || followedLoading ? (
           <ActivityIndicator color={COLORS.blue} style={{ marginTop: 40 }} />
+        ) : launchedLadderId ? (
+          <LaunchedNotice testID="ladder-pre-registration-launched">
+            <Muted style={{ textAlign: "center" }}>
+              {followed?.name ?? "This ladder"} is now live.
+            </Muted>
+            <HowToPlayButton
+              testID="ladder-pre-registration-open-ladder"
+              activeOpacity={0.85}
+              onPress={() =>
+                navigation.navigate("Ladder", { ladderId: launchedLadderId })
+              }
+            >
+              <HowToPlayText>Join Now</HowToPlayText>
+            </HowToPlayButton>
+          </LaunchedNotice>
         ) : (
           <Muted style={{ textAlign: "center", marginTop: 40 }}>
             This ladder isn&apos;t open for pre-registration.
@@ -413,3 +433,9 @@ const Footnote = styled.Text({
 });
 
 export default LadderPreRegistrationSignup;
+
+const LaunchedNotice = styled.View({
+  marginTop: 40,
+  paddingHorizontal: 16,
+  gap: 16,
+});
