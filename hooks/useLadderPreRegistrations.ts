@@ -143,6 +143,52 @@ export const useLadderPreRegistrations =
     };
   };
 
+/** One pre-registration in any status, so a screen can follow it once it launches or closes. */
+export const useLadderPreRegistration = (
+  preRegistrationId: string | undefined,
+): { preRegistration: LadderPreRegistration | null; loading: boolean } => {
+  const [preRegistration, setPreRegistration] =
+    useState<LadderPreRegistration | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    setPreRegistration(null);
+    if (!preRegistrationId) {
+      setLoading(false);
+      return;
+    }
+    setLoading(true);
+    return onSnapshot(
+      doc(db, LADDER_PRE_REGISTRATIONS_COLLECTION, preRegistrationId),
+      (snapshot) => {
+        setPreRegistration(
+          snapshot.exists()
+            ? ({
+                ...snapshot.data(),
+                preRegistrationId: snapshot.id,
+              } as LadderPreRegistration)
+            : null,
+        );
+        setLoading(false);
+      },
+      (error) => {
+        console.error("Failed to load ladder pre-registration:", error);
+        setLoading(false);
+      },
+    );
+  }, [preRegistrationId]);
+
+  return { preRegistration, loading };
+};
+
+/** The live ladder a pre-registration launched into, or null while it hasn't. */
+export const getLaunchedLadderId = (
+  preRegistration: Pick<LadderPreRegistration, "status" | "ladderId"> | null,
+): string | null =>
+  preRegistration?.status === LADDER_PRE_REGISTRATION_STATUS.LAUNCHED
+    ? (preRegistration.ladderId ?? null)
+    : null;
+
 /** The most recent registrants (for avatars) and how many there are in total. */
 export const useLadderPreRegistrants = (
   preRegistrationId: string | undefined,
