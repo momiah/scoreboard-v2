@@ -60,7 +60,8 @@ import {
 import { getTime } from "../../helpers/dateTimeUtils";
 import AddCompetitionModal from "@/components/Modals/AddCompetitionModal";
 import CompetitionListItemSkeleton from "../../components/Skeletons/CompetitionListItemSkeleton";
-import { trophies, medals, ccDefaultImage } from "../../mockImages";
+import { trophies, medals, ladders } from "../../mockImages";
+import { ladderOutline } from "../../components/signup/assets";
 
 const { width: screenWidth } = Dimensions.get("window");
 const isSmallScreen = screenWidth < 400;
@@ -741,12 +742,18 @@ type ActivityMessage =
   | { type: "text"; text: string; color: string }
   | null;
 
+const FALLBACK_ICONS = {
+  league: { source: trophies[4], width: 22, height: 22, tint: "#FFA500" },
+  tournament: { source: medals[4], width: 25, height: 25, tint: "#0099f0" },
+  ladder: { source: ladderOutline, width: 17, height: 28, tint: "#FFC800" },
+};
+
 interface CompetitionRowProps {
   testID: string;
   onPress: () => void;
   dimmed: boolean;
   image: ImageSourcePropType | null;
-  fallbackIcon: "league" | "tournament";
+  fallbackIcon: keyof typeof FALLBACK_ICONS;
   name: string;
   location: string;
   isDoubles: boolean;
@@ -771,7 +778,7 @@ const CompetitionRow = memo<CompetitionRowProps>(
     completedLabel,
     activityMessage,
   }) => {
-    const isLeagueIcon = fallbackIcon === "league";
+    const icon = FALLBACK_ICONS[fallbackIcon];
     return (
       <ListItemContainer
         testID={testID}
@@ -786,11 +793,11 @@ const CompetitionRow = memo<CompetitionRowProps>(
               ) : (
                 <AvatarFallback>
                   <Image
-                    source={isLeagueIcon ? trophies[4] : medals[4]}
+                    source={icon.source}
                     style={{
-                      width: isLeagueIcon ? 22 : 25,
-                      height: isLeagueIcon ? 22 : 25,
-                      tintColor: isLeagueIcon ? "#FFA500" : "#0099f0",
+                      width: icon.width,
+                      height: icon.height,
+                      tintColor: icon.tint,
                     }}
                     resizeMode="contain"
                   />
@@ -888,7 +895,7 @@ const LadderListItem = memo<LadderListItemProps>(({ ladder, onPress }) => {
         type: "prizesDistributed",
         placementImage:
           ladder.rank >= 1 && ladder.rank <= 4
-            ? trophies[ladder.rank - 1]
+            ? ladders[ladder.rank - 1]
             : null,
       };
     }
@@ -915,8 +922,8 @@ const LadderListItem = memo<LadderListItemProps>(({ ladder, onPress }) => {
       testID={`competition-item-${ladder.id}`}
       onPress={onPress}
       dimmed={ladder.isExpired}
-      image={ladder.image ? { uri: ladder.image } : ccDefaultImage}
-      fallbackIcon="league"
+      image={ladder.image ? { uri: ladder.image } : null}
+      fallbackIcon="ladder"
       name={ladder.name}
       location={ladder.location}
       isDoubles={ladder.isDoubles}

@@ -19,7 +19,9 @@ jest.mock("../../components/Modals/AddCompetitionModal", () => {
 
 const ladderContext = {
   fetchLadders: jest.fn(async () => [] as unknown[]),
-  fetchLadderParticipants: jest.fn(async () => [] as unknown[]),
+  fetchLadderParticipants: jest.fn(
+    async (_ladderId?: unknown) => [] as unknown[],
+  ),
   fetchLadderTeams: jest.fn(async () => [] as unknown[]),
   fetchLadderMatches: jest.fn(async () => [] as unknown[]),
 };
