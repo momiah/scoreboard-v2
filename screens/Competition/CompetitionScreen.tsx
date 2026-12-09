@@ -8,7 +8,12 @@ import React, {
   useEffect,
 } from "react";
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { FlatList, Dimensions, Image } from "react-native";
+import {
+  FlatList,
+  Dimensions,
+  Image,
+  type ImageSourcePropType,
+} from "react-native";
 import styled from "styled-components/native";
 import {
   useFocusEffect,
@@ -27,13 +32,25 @@ import {
 import { db } from "../../services/firebase.config";
 import { UserContext } from "../../context/UserContext";
 import { LeagueContext } from "../../context/LeagueContext";
+import { LadderContext } from "../../context/LadderContext";
 import {
   COMPETITION_TYPES,
+  LADDER_STATUS,
+  LADDER_TYPE,
   NormalizedCompetition,
   Game,
   UserProfile,
   Notification,
 } from "@shared";
+import type { Ladder as LadderDoc } from "@shared/types";
+import {
+  LADDER_PENDING_GLOW,
+  LADDER_PLAYABLE_GLOW,
+  findLadderStanding,
+  summariseLadderForUser,
+  type LadderCompetitionSummary,
+} from "@/helpers/ladderCompetitionEntry";
+import { formatMatchDateShort } from "@/helpers/ladderMatchTime";
 import { normalizeCompetitionData } from "@/helpers/normalizeCompetitionData";
 import RankSuffix from "@/components/RankSuffix";
 import {
@@ -43,7 +60,8 @@ import {
 import { getTime } from "../../helpers/dateTimeUtils";
 import AddCompetitionModal from "@/components/Modals/AddCompetitionModal";
 import CompetitionListItemSkeleton from "../../components/Skeletons/CompetitionListItemSkeleton";
-import { trophies, medals } from "../../mockImages";
+import { trophies, medals, ladders } from "../../mockImages";
+import { ladderOutline } from "../../components/signup/assets";
 
 const { width: screenWidth } = Dimensions.get("window");
 const isSmallScreen = screenWidth < 400;
@@ -52,14 +70,37 @@ const NEW_COMPETITION_WINDOW_DAYS = 3;
 const EXPIRY_WINDOW_MS = 1000 * 60 * 60 * 24 * 7;
 
 type CompetitionTypeValue =
-  | typeof COMPETITION_TYPES.LEAGUE
-  | typeof COMPETITION_TYPES.TOURNAMENT;
+  typeof COMPETITION_TYPES.LEAGUE | typeof COMPETITION_TYPES.TOURNAMENT;
 
 interface CompetitionWithMeta extends NormalizedCompetition {
   competitionType: CompetitionTypeValue;
   lastActivity: Date | string;
   isExpired: boolean;
 }
+
+interface LadderListEntry {
+  competitionType: typeof COMPETITION_TYPES.LADDER;
+  id: string;
+  name: string;
+  image: string;
+  location: string;
+  isDoubles: boolean;
+  wins: number;
+  rank: number;
+  status: LadderDoc["status"];
+  summary: LadderCompetitionSummary;
+  lastActivity: Date | string;
+  prizesDistributed: boolean;
+  isExpired: boolean;
+}
+
+type CompetitionListEntry = CompetitionWithMeta | LadderListEntry;
+
+const isLadderEntry = (entry: CompetitionListEntry): entry is LadderListEntry =>
+  entry.competitionType === COMPETITION_TYPES.LADDER;
+
+const LADDERS_SOURCE = "ladders";
+const SOURCE_COUNT = 3;
 
 const COLLECTIONS: {
   name: string;
@@ -75,11 +116,17 @@ const CompetitionsScreen = memo(() => {
     useContext(UserContext);
   const { leagueNavigationId, tournamentNavigationId } =
     useContext(LeagueContext);
-  const [competitions, setCompetitions] = useState<CompetitionWithMeta[]>([]);
+  const {
+    fetchLadders,
+    fetchLadderParticipants,
+    fetchLadderTeams,
+    fetchLadderMatches,
+  } = useContext(LadderContext);
+  const [competitions, setCompetitions] = useState<CompetitionListEntry[]>([]);
   const [loading, setLoading] = useState(true);
   const [addCompetitionVisible, setAddCompetitionVisible] = useState(false);
 
-  const competitionMap = useRef<Map<string, CompetitionWithMeta>>(new Map());
+  const competitionMap = useRef<Map<string, CompetitionListEntry>>(new Map());
 
   useEffect(() => {
     if (leagueNavigationId) {
@@ -114,7 +161,7 @@ const CompetitionsScreen = memo(() => {
         reportedCollections.add(collectionName);
         const next = Array.from(competitionMap.current.values()).sort(
           (first, second) => {
-            const getCompetitionStageOrder = (comp: CompetitionWithMeta) =>
+            const getCompetitionStageOrder = (comp: CompetitionListEntry) =>
               comp.isExpired ? 2 : comp.prizesDistributed ? 1 : 0;
 
             const firstStageOrder = getCompetitionStageOrder(first);
@@ -126,7 +173,7 @@ const CompetitionsScreen = memo(() => {
           },
         );
         setCompetitions(next);
-        if (reportedCollections.size === COLLECTIONS.length) {
+        if (reportedCollections.size === SOURCE_COUNT) {
           setLoading(false);
         }
       };
@@ -191,11 +238,84 @@ const CompetitionsScreen = memo(() => {
         });
       };
 
+      let active = true;
+      const loadLadders = async () => {
+        try {
+          const ladders = await fetchLadders({ numberToLoad: 0 });
+          const entries = await Promise.all(
+            ladders.map((ladder) =>
+              buildLadderEntry(ladder, userId).catch((error) => {
+                console.error(
+                  `Error loading ladder ${ladder.ladderId}:`,
+                  error,
+                );
+                return null;
+              }),
+            ),
+          );
+          if (!active) return;
+          for (const [id, comp] of competitionMap.current) {
+            if (isLadderEntry(comp)) competitionMap.current.delete(id);
+          }
+          entries.forEach((entry) => {
+            if (entry) competitionMap.current.set(entry.id, entry);
+          });
+        } catch (error) {
+          console.error("Error fetching ladders:", error);
+        }
+        if (active) flush(LADDERS_SOURCE);
+      };
+
+      const buildLadderEntry = async (
+        ladder: LadderDoc,
+        uid: string,
+      ): Promise<LadderListEntry | null> => {
+        const isDoubles = ladder.ladderType === LADDER_TYPE.DOUBLES;
+        const standing = isDoubles
+          ? findLadderStanding(
+              { teams: await fetchLadderTeams(ladder.ladderId) },
+              uid,
+            )
+          : findLadderStanding(
+              { participants: await fetchLadderParticipants(ladder.ladderId) },
+              uid,
+            );
+        if (!standing) return null;
+        const matches = await fetchLadderMatches(ladder.ladderId);
+        const summary = summariseLadderForUser(ladder, matches, uid);
+        const lastActivity = summary.lastActivity ?? new Date();
+        return {
+          competitionType: COMPETITION_TYPES.LADDER,
+          id: ladder.ladderId,
+          name: ladder.name,
+          image: ladder.image,
+          location: ladder.city || ladder.region || "N/A",
+          isDoubles,
+          wins: standing.wins,
+          rank: standing.rank,
+          status: ladder.status,
+          summary,
+          lastActivity,
+          prizesDistributed: summary.isFinished,
+          isExpired:
+            summary.isFinished &&
+            Date.now() > getTime(lastActivity) + EXPIRY_WINDOW_MS,
+        };
+      };
+
       const unsubscribers = COLLECTIONS.map(subscribe);
+      loadLadders();
       return () => {
+        active = false;
         unsubscribers.forEach((unsub) => unsub());
       };
-    }, [currentUser?.userId]),
+    }, [
+      currentUser?.userId,
+      fetchLadders,
+      fetchLadderParticipants,
+      fetchLadderTeams,
+      fetchLadderMatches,
+    ]),
   );
 
   const openAddCompetition = useCallback(
@@ -215,7 +335,19 @@ const CompetitionsScreen = memo(() => {
   ).length;
 
   const handleCompetitionPress = useCallback(
-    (competition: CompetitionWithMeta) => {
+    (competition: CompetitionListEntry) => {
+      if (isLadderEntry(competition)) {
+        const { target, isFinished } = competition.summary;
+        navigation.navigate("Ladder", {
+          ladderId: competition.id,
+          tab: isFinished ? "Summary" : "Schedule",
+          highlightMatchId: isFinished ? undefined : target?.id,
+          highlightColor: target?.awaitingApproval
+            ? LADDER_PENDING_GLOW
+            : LADDER_PLAYABLE_GLOW,
+        });
+        return;
+      }
       const isLeague = competition.competitionType === COMPETITION_TYPES.LEAGUE;
       const userId = currentUser?.userId;
 
@@ -265,13 +397,19 @@ const CompetitionsScreen = memo(() => {
   );
 
   const renderItem = useCallback(
-    ({ item }: { item: CompetitionWithMeta }) => (
-      <CompetitionListItem
-        currentUser={currentUser}
-        competition={item}
-        onPress={() => handleCompetitionPress(item)}
-      />
-    ),
+    ({ item }: { item: CompetitionListEntry }) =>
+      isLadderEntry(item) ? (
+        <LadderListItem
+          ladder={item}
+          onPress={() => handleCompetitionPress(item)}
+        />
+      ) : (
+        <CompetitionListItem
+          currentUser={currentUser}
+          competition={item}
+          onPress={() => handleCompetitionPress(item)}
+        />
+      ),
     [handleCompetitionPress, currentUser],
   );
 
@@ -576,26 +714,90 @@ const CompetitionListItem = memo<CompetitionListItemProps>(
     ]);
 
     return (
-      <ListItemContainer
+      <CompetitionRow
+        testID={`competition-item-${competition.id}`}
         onPress={onPress}
-        style={{ opacity: competition.isExpired ? 0.5 : 1 }}
+        dimmed={competition.isExpired}
+        image={competition.image ? { uri: competition.image } : null}
+        fallbackIcon={isLeague ? "league" : "tournament"}
+        name={competition.name}
+        location={location}
+        isDoubles={competition.type === "Doubles"}
+        wins={wins}
+        rank={userRank}
+        completedLabel={`${gamesCompleted} Games Completed`}
+        activityMessage={activityMessage}
+      />
+    );
+  },
+);
+
+CompetitionListItem.displayName = "CompetitionListItem";
+
+type ActivityMessage =
+  | {
+      type: "prizesDistributed";
+      placementImage: ImageSourcePropType | null;
+    }
+  | { type: "text"; text: string; color: string }
+  | null;
+
+const FALLBACK_ICONS = {
+  league: { source: trophies[4], width: 22, height: 22, tint: "#FFA500" },
+  tournament: { source: medals[4], width: 25, height: 25, tint: "#0099f0" },
+  ladder: { source: ladderOutline, width: 17, height: 28, tint: "#FFC800" },
+};
+
+interface CompetitionRowProps {
+  testID: string;
+  onPress: () => void;
+  dimmed: boolean;
+  image: ImageSourcePropType | null;
+  fallbackIcon: keyof typeof FALLBACK_ICONS;
+  name: string;
+  location: string;
+  isDoubles: boolean;
+  wins: number;
+  rank: number;
+  completedLabel: string;
+  activityMessage: ActivityMessage;
+}
+
+const CompetitionRow = memo<CompetitionRowProps>(
+  ({
+    testID,
+    onPress,
+    dimmed,
+    image,
+    fallbackIcon,
+    name,
+    location,
+    isDoubles,
+    wins,
+    rank,
+    completedLabel,
+    activityMessage,
+  }) => {
+    const icon = FALLBACK_ICONS[fallbackIcon];
+    return (
+      <ListItemContainer
+        testID={testID}
+        onPress={onPress}
+        style={{ opacity: dimmed ? 0.5 : 1 }}
       >
         <RowContainer>
           <LeftColumn>
             <CompetitionAvatar>
-              {competition.image ? (
-                <AvatarImage
-                  source={{ uri: competition.image }}
-                  resizeMode="cover"
-                />
+              {image ? (
+                <AvatarImage source={image} resizeMode="cover" />
               ) : (
                 <AvatarFallback>
                   <Image
-                    source={isLeague ? trophies[4] : medals[4]}
+                    source={icon.source}
                     style={{
-                      width: isLeague ? 22 : 25,
-                      height: isLeague ? 22 : 25,
-                      tintColor: isLeague ? "#FFA500" : "#0099f0",
+                      width: icon.width,
+                      height: icon.height,
+                      tintColor: icon.tint,
                     }}
                     resizeMode="contain"
                   />
@@ -605,13 +807,10 @@ const CompetitionListItem = memo<CompetitionListItemProps>(
           </LeftColumn>
 
           <ContentColumn>
-            {/* Row 1: info (left) + stats (right) */}
             <TopRow>
               <CompetitionInfo>
                 <NameRow>
-                  <CompetitionName numberOfLines={1}>
-                    {competition.name}
-                  </CompetitionName>
+                  <CompetitionName numberOfLines={1}>{name}</CompetitionName>
                 </NameRow>
                 <CompetitionLocation>{location}</CompetitionLocation>
               </CompetitionInfo>
@@ -625,7 +824,7 @@ const CompetitionListItem = memo<CompetitionListItemProps>(
                   <StatLabel>Rank</StatLabel>
                   <StatValue>
                     <RankSuffix
-                      number={userRank}
+                      number={rank}
                       numberStyle={{
                         fontSize: isSmallScreen ? 22 : 27,
                         color: "white",
@@ -642,19 +841,14 @@ const CompetitionListItem = memo<CompetitionListItemProps>(
               </StatsRow>
             </TopRow>
 
-            {/* Row 2: completed (left) + activity (right) */}
             <MetaRow>
               <MetaLeft>
                 <Ionicons
-                  name={
-                    competition.type === "Doubles"
-                      ? "people-outline"
-                      : "person-outline"
-                  }
+                  name={isDoubles ? "people-outline" : "person-outline"}
                   size={14}
                   color="#8899aa"
                 />
-                <GamesCompletedText>{`${gamesCompleted} Games Completed`}</GamesCompletedText>
+                <GamesCompletedText>{completedLabel}</GamesCompletedText>
               </MetaLeft>
               {activityMessage?.type === "prizesDistributed" ? (
                 <PrizesRow>
@@ -668,7 +862,10 @@ const CompetitionListItem = memo<CompetitionListItemProps>(
                   <Ionicons name="checkmark-circle" size={15} color="green" />
                 </PrizesRow>
               ) : activityMessage ? (
-                <ActivityMessageText style={{ color: activityMessage.color }}>
+                <ActivityMessageText
+                  testID={`${testID}-activity`}
+                  style={{ color: activityMessage.color }}
+                >
                   {activityMessage.text}
                 </ActivityMessageText>
               ) : null}
@@ -680,7 +877,68 @@ const CompetitionListItem = memo<CompetitionListItemProps>(
   },
 );
 
-CompetitionListItem.displayName = "CompetitionListItem";
+CompetitionRow.displayName = "CompetitionRow";
+
+interface LadderListItemProps {
+  ladder: LadderListEntry;
+  onPress: () => void;
+}
+
+const LadderListItem = memo<LadderListItemProps>(({ ladder, onPress }) => {
+  const { summary } = ladder;
+  const activityMessage = useMemo((): ActivityMessage => {
+    if (ladder.status === LADDER_STATUS.CANCELLED) {
+      return { type: "text", text: "Cancelled", color: "#8899aa" };
+    }
+    if (summary.isFinished) {
+      return {
+        type: "prizesDistributed",
+        placementImage:
+          ladder.rank >= 1 && ladder.rank <= 4
+            ? ladders[ladder.rank - 1]
+            : null,
+      };
+    }
+    if (summary.pendingApprovalCount > 0) {
+      const count = summary.pendingApprovalCount;
+      return {
+        type: "text",
+        text: `${count} ${count === 1 ? "game" : "games"} awaiting approval`,
+        color: LADDER_PENDING_GLOW,
+      };
+    }
+    if (summary.target?.matchDate) {
+      return {
+        type: "text",
+        text: `Next match ${formatMatchDateShort(summary.target.matchDate)}`,
+        color: LADDER_PLAYABLE_GLOW,
+      };
+    }
+    return null;
+  }, [ladder.status, ladder.rank, summary]);
+
+  return (
+    <CompetitionRow
+      testID={`competition-item-${ladder.id}`}
+      onPress={onPress}
+      dimmed={ladder.isExpired}
+      image={ladder.image ? { uri: ladder.image } : null}
+      fallbackIcon="ladder"
+      name={ladder.name}
+      location={ladder.location}
+      isDoubles={ladder.isDoubles}
+      wins={ladder.wins}
+      rank={ladder.rank}
+      completedLabel={`${summary.completedMatches} ${
+        summary.completedMatches === 1 ? "Match" : "Matches"
+      } Completed`}
+      activityMessage={activityMessage}
+    />
+  );
+});
+
+LadderListItem.displayName = "LadderListItem";
+
 const CompetitionName = styled.Text({
   fontSize: isSmallScreen ? 14 : 17,
   fontWeight: "600",
