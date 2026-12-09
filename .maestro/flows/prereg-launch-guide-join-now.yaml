@@ -1,0 +1,42 @@
+appId: com.courtchamp
+onFlowStart:
+  - runFlow: ../login.yaml
+---
+# A player reading How to Play when the pre-registration launches gets Join Now
+# on the last page (never "Got it"), and it opens the live ladder.
+- runFlow: ../utilities/prereg-launch/open-signup.yaml
+- tapOn:
+    id: "ladder-pre-registration-how-to-play"
+- extendedWaitUntil:
+    visible:
+      id: "how-to-play-next"
+    timeout: 10000
+- repeat:
+    while:
+      visible:
+        id: "how-to-play-next"
+    times: 12
+    commands:
+      - tapOn:
+          id: "how-to-play-next"
+      - waitForAnimationToEnd:
+          timeout: 1000
+- assertVisible: "Winning the Final"
+- extendedWaitUntil:
+    visible:
+      id: "pre-registration-how-to-play-join"
+    timeout: 120000
+- assertVisible:
+    id: "pre-registration-how-to-play-join"
+    text: "Join Now"
+- assertNotVisible:
+    id: "pre-registration-how-to-play-done"
+- tapOn:
+    id: "pre-registration-how-to-play-join"
+- extendedWaitUntil:
+    visible:
+      id: "ladder-burger"
+    timeout: 20000
+- assertVisible:
+    id: "ladder-tab-summary"
+- assertNotVisible: "Winning the Final"

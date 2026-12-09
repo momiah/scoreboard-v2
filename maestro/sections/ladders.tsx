@@ -61,6 +61,7 @@ import {
   seedLadderJoinFlowDoubles,
   seedLadderJoinFlowSingles,
 } from "../seeds/seedLadderJoinFlow";
+import { seedPreRegistrationLaunch } from "../seeds/seedPreRegistrationLaunch";
 import { seedHomeCourtFlowDoubles } from "../seeds/seedHomeCourtFlowDoubles";
 import {
   SEASON_VARIANT,
@@ -995,6 +996,11 @@ const LadderButtons = memo(({ currentUser }: { currentUser: UserProfile }) => (
         run: () =>
           seedLadderJoinFlowSingles({ testUser: currentUser, variant }),
       })),
+      {
+        id: "maestro-seed-prereg-launch",
+        label: "Seed Pre-registration Launch",
+        run: () => seedPreRegistrationLaunch({ testUser: currentUser }),
+      },
       ...[
         ["open", JOIN_VARIANT.OPEN],
         ["full", JOIN_VARIANT.FULL],
