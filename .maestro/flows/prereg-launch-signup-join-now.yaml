@@ -1,0 +1,23 @@
+appId: com.courtchamp
+onFlowStart:
+  - runFlow: ../login.yaml
+---
+# A player on the sign-up page when the pre-registration launches sees that the
+# ladder is now live with Join Now, never "isn't open for pre-registration".
+- runFlow: ../utilities/prereg-launch/open-signup.yaml
+- extendedWaitUntil:
+    visible:
+      id: "ladder-pre-registration-launched"
+    timeout: 120000
+- assertVisible: "Maestro Join Singles is now live."
+- assertNotVisible: ".*isn.t open for pre-registration.*"
+- tapOn:
+    id: "ladder-pre-registration-open-ladder"
+- extendedWaitUntil:
+    visible:
+      id: "ladder-burger"
+    timeout: 20000
+- assertVisible:
+    id: "ladder-tab-summary"
+- assertNotVisible:
+    id: "ladder-pre-registration-launched"
