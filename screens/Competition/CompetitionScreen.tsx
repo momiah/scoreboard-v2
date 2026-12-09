@@ -242,7 +242,15 @@ const CompetitionsScreen = memo(() => {
         try {
           const ladders = await fetchLadders({ numberToLoad: 0 });
           const entries = await Promise.all(
-            ladders.map((ladder) => buildLadderEntry(ladder, userId)),
+            ladders.map((ladder) =>
+              buildLadderEntry(ladder, userId).catch((error) => {
+                console.error(
+                  `Error loading ladder ${ladder.ladderId}:`,
+                  error,
+                );
+                return null;
+              }),
+            ),
           );
           if (!active) return;
           for (const [id, comp] of competitionMap.current) {

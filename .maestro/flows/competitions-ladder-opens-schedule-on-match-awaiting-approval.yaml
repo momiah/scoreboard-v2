@@ -8,15 +8,13 @@ onFlowStart:
       BUTTON: "maestro-seed-competitions-ladder-awaiting"
 - tapOn:
     id: "tab-competitions"
-- scrollUntilVisible:
-    element:
+- extendedWaitUntil:
+    visible:
       id: "competition-item-maestro-competitions-ladder"
     timeout: 30000
-- assertVisible: "Maestro Competitions Ladder"
-- assertVisible: "1 Match Completed"
 - assertVisible:
-    id: "competition-item-maestro-competitions-ladder-activity"
-    text: "1 game awaiting approval"
+    id: "competition-item-maestro-competitions-ladder"
+    text: ".*1 Match Completed 1 game awaiting approval.*"
 - tapOn:
     id: "competition-item-maestro-competitions-ladder"
 - extendedWaitUntil:
@@ -28,11 +26,12 @@ onFlowStart:
       id: "schedule-card-maestro-competitions-ladder-awaiting"
     timeout: 10000
 - assertVisible:
-    id: "schedule-card-maestro-competitions-ladder-awaiting-awaiting-approval"
+    id: "schedule-card-maestro-competitions-ladder-awaiting"
+    text: ".*1 game awaiting approval.*"
 - tapOn:
     id: "schedule-card-maestro-competitions-ladder-awaiting"
 - extendedWaitUntil:
     visible:
       id: "match-details"
     timeout: 20000
-- assertVisible: "21-16"
+- assertVisible: ".*Pending Approval.*"

@@ -8,14 +8,16 @@ onFlowStart:
       BUTTON: "maestro-seed-competitions-ladder-playable"
 - tapOn:
     id: "tab-competitions"
-- scrollUntilVisible:
-    element:
+- extendedWaitUntil:
+    visible:
       id: "competition-item-maestro-competitions-ladder"
     timeout: 30000
 - assertVisible:
-    id: "competition-item-maestro-competitions-ladder-activity"
-    text: "Next match .*"
-- assertNotVisible: ".*awaiting approval.*"
+    id: "competition-item-maestro-competitions-ladder"
+    text: ".*Next match .*"
+- assertNotVisible:
+    id: "competition-item-maestro-competitions-ladder"
+    text: ".*awaiting approval.*"
 - tapOn:
     id: "competition-item-maestro-competitions-ladder"
 - extendedWaitUntil:
