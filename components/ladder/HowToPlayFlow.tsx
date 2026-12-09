@@ -274,8 +274,9 @@ const HowToPlayFlow: React.FC<HowToPlayFlowProps> = ({
               hero={<MatchmakingHero />}
               title="Matchmaking, Made Simple"
               paragraphs={[]}
+              dense
             >
-              <CardList cards={toCards(config.cards.matchmaking, noun)} />
+              <CardList cards={toCards(config.cards.matchmaking, noun)} dense />
             </PageBody>
           ),
         },
@@ -504,6 +505,8 @@ interface PageBodyProps {
   cardIcons?: (keyof typeof Ionicons.glyphMap)[];
   children?: React.ReactNode;
   image?: ImageSourcePropType;
+  /** Keeps the title on one line and tightens the gaps, for pages with a hero and many cards. */
+  dense?: boolean;
 }
 
 const PageBody: React.FC<PageBodyProps> = ({
@@ -514,6 +517,7 @@ const PageBody: React.FC<PageBodyProps> = ({
   cardIcons,
   children,
   image,
+  dense = false,
 }) => {
   const compact = useCompactScreen();
   return (
@@ -522,7 +526,7 @@ const PageBody: React.FC<PageBodyProps> = ({
         flexGrow: 1,
         justifyContent: "center",
         alignItems: "center",
-        gap: compact ? 14 : 20,
+        gap: dense && compact ? 10 : dense || compact ? 14 : 20,
         paddingHorizontal: 30,
         paddingVertical: 16,
       }}
@@ -536,7 +540,14 @@ const PageBody: React.FC<PageBodyProps> = ({
         </Reveal>
       )}
       <Reveal order={1}>
-        <PageTitle compact={compact}>{title}</PageTitle>
+        <PageTitle
+          compact={compact}
+          numberOfLines={dense ? 1 : undefined}
+          adjustsFontSizeToFit={dense}
+          minimumFontScale={0.7}
+        >
+          {title}
+        </PageTitle>
       </Reveal>
       {cardIcons ? (
         <CardList
