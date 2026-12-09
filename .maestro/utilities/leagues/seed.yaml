@@ -1,6 +1,7 @@
 # Seeds a league scenario (SCENARIO, a key of LEAGUE_SCENARIOS) and keeps its
-# name in output.leagueName, its player ids in output.ids and the games the
-# admin will enter in output.games.
+# name in output.leagueName, its player ids in output.ids, the fixture users'
+# full names in output.fullNames and the games the admin will enter in
+# output.games.
 appId: com.courtchamp
 ---
 - runFlow:
@@ -22,3 +23,6 @@ appId: com.courtchamp
 - copyTextFrom:
     id: "maestro-expected-games"
 - evalScript: ${output.games = JSON.parse(maestro.copiedText)}
+- copyTextFrom:
+    id: "maestro-expected-fullNames"
+- evalScript: ${output.fullNames = JSON.parse(maestro.copiedText)}

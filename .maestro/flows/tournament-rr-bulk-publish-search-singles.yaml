@@ -1,0 +1,94 @@
+# Round robin, singles: in Bulk Publish Fixtures the admin searches a player and
+# sees only that player's games, adds a second player to narrow it to the games
+# they play against each other, and enters that game's score. Clearing the
+# searches keeps the score, so Submit sends that one game and it is stored.
+appId: com.courtchamp
+onFlowStart:
+  - runFlow: ../login.yaml
+onFlowComplete:
+  - runFlow: ../utilities/cleanup-test-data.yaml
+---
+- runFlow:
+    file: ../utilities/tournaments/seed.yaml
+    env:
+      SCENARIO: "bulkSingles"
+- runFlow: ../utilities/tournaments/expect.yaml
+- assertTrue: ${output.exp.approved === 0}
+- evalScript: ${output.numbers = Object.keys(output.exp.gamePlayers)}
+- evalScript: ${output.total = output.numbers.length}
+- evalScript: ${output.f1Games = output.numbers.filter((n) => output.exp.gamePlayers[n].includes(output.ids.f1))}
+- evalScript: ${output.otherGames = output.numbers.filter((n) => !output.exp.gamePlayers[n].includes(output.ids.f1))}
+- evalScript: ${output.pairGames = output.f1Games.filter((n) => output.exp.gamePlayers[n].includes(output.ids.f2))}
+- assertTrue: ${output.pairGames.length === 1 && output.f1Games.length > 1 && output.otherGames.length > 0}
+- evalScript: ${output.gn = output.pairGames[0]}
+- runFlow:
+    file: ../utilities/tournaments/open-tournament.yaml
+    env:
+      TAB: ${output.fixturesTab}
+- tapOn:
+    id: "tournament-menu"
+- tapOn: ".*Bulk Publish Fixtures.*"
+- extendedWaitUntil:
+    notVisible: "Loading fixtures..."
+    timeout: 30000
+- runFlow:
+    file: ../utilities/bulk-player-search.yaml
+    env:
+      FIELD: "bulk-player-search"
+      TEXT: ${output.fullNames.f1}
+- assertVisible: "Showing ${output.f1Games.length} of ${output.total} games"
+- evalScript: ${output.oi = 0}
+- repeat:
+    while:
+      true: ${output.oi < output.otherGames.length}
+    commands:
+      - assertNotVisible:
+          id: "bulk-score-${output.otherGames[output.oi]}"
+      - evalScript: ${output.oi = output.oi + 1}
+- runFlow:
+    file: ../utilities/bulk-player-search.yaml
+    env:
+      FIELD: "bulk-player-search-second"
+      TEXT: ${output.fullNames.f2}
+- assertVisible: "Showing 1 of ${output.total} games"
+- tapOn:
+    id: "bulk-score-${output.gn}"
+- inputText: ${output.exp.scores[output.gn].replace('-', '')}
+- copyTextFrom:
+    id: "bulk-score-${output.gn}"
+- assertTrue: ${maestro.copiedText == output.exp.scores[output.gn]}
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - pressKey: Back
+      - waitForAnimationToEnd
+- tapOn:
+    id: "bulk-player-search-clear"
+- tapOn:
+    id: "bulk-player-search-clear"
+- assertNotVisible:
+    id: "bulk-player-search-count"
+- swipe:
+    from:
+      id: "bulk-scroll"
+    direction: DOWN
+    duration: 400
+- extendedWaitUntil:
+    visible: "Submit 1 Game"
+    timeout: 10000
+- tapOn:
+    id: "bulk-submit"
+- extendedWaitUntil:
+    visible: "Submit 1 game result?"
+    timeout: 10000
+- tapOn: "Submit"
+- extendedWaitUntil:
+    visible: "Successfully submitted 1 game result!"
+    timeout: 60000
+- tapOn: "Close"
+- tapOn:
+    id: "tab-home"
+- runFlow: ../utilities/tournaments/expect.yaml
+- assertTrue: ${output.exp.approved === 1}
+- assertTrue: ${output.exp.openGames.length === output.total - 1}
