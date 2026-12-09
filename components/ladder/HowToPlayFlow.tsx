@@ -1362,14 +1362,14 @@ const MEDAL_GUIDE: MedalGuideEntry[] = [
   {
     medal: medalIcons.long_distance,
     name: "Long Distance",
-    how: `Beat a player whose home court is ${SHORTEST_DISTANCE.miles}+ miles from yours`,
+    how: `Beat a player ${SHORTEST_DISTANCE.miles}+ miles away`,
     boost: `${LONGEST_DISTANCE.multiplier}×`,
     unit: "MAX CP",
   },
   {
     medal: medalIcons.bounty,
     name: "Bounty",
-    how: `End a player's run of ${SMALLEST_BOUNTY.streak}+ match wins`,
+    how: `End a ${SMALLEST_BOUNTY.streak}+ match win streak`,
     boost: `+${BIGGEST_BOUNTY.xp}`,
     unit: "MAX CP",
   },
@@ -1393,11 +1393,11 @@ const AchievementMedalsPage: React.FC = () => {
       </Reveal>
       <Reveal order={1}>
         <PageText>
-          Earn bonus CP with medals for win streaks, big wins, long-distance
-          wins and ending other players&apos; streaks.
+          Earn bonus CP for win streaks, big wins, long-distance wins and
+          bounties.
         </PageText>
       </Reveal>
-      <BeatList>
+      <BeatList size="small">
         {MEDAL_GUIDE.map((entry, index) => (
           <Reveal key={entry.name} order={2 + index} from="right">
             <MedalRow>
@@ -1427,7 +1427,7 @@ const MedalRow = styled.View({
   flexDirection: "row",
   alignItems: "center",
   gap: 12,
-  paddingVertical: 7,
+  paddingVertical: 5,
   paddingHorizontal: 12,
   borderRadius: 12,
   backgroundColor: "rgba(255, 255, 255, 0.04)",
@@ -1436,8 +1436,8 @@ const MedalRow = styled.View({
 });
 
 const MedalImage = styled.Image({
-  width: 42,
-  height: 42,
+  width: 36,
+  height: 36,
 });
 
 const MedalInfo = styled.View({
@@ -1460,14 +1460,14 @@ const Boost = styled.View({
   width: 70,
   marginRight: -12,
   alignItems: "center",
-  paddingVertical: 6,
+  paddingVertical: 2,
   borderLeftWidth: 1,
   borderLeftColor: "rgba(255, 255, 255, 0.08)",
 });
 
 const BoostValue = styled.Text({
   color: "#FFC800",
-  fontSize: 22,
+  fontSize: 19,
   fontWeight: "bold",
 });
 
