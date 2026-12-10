@@ -255,6 +255,7 @@ export const updateGameVideoUrl = functions.https.onCall(
       ...(videoLength !== undefined ? { videoLength } : {}),
       videoType,
       ...(isDispute ? { videoId: docId } : {}),
+      ...(isLadder && matchId ? { matchId } : {}),
       playerIds: [
         teams.team1?.player1?.userId,
         teams.team1?.player2?.userId,
@@ -349,6 +350,7 @@ export const updateGameVideoUrl = functions.https.onCall(
       date,
       team1: teams.team1,
       team2: teams.team2,
+      ...(isLadder && matchId ? { ladderId: competitionId, matchId } : {}),
     };
 
     await Promise.all(

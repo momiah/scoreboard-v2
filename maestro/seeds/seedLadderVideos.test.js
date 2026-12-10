@@ -46,7 +46,6 @@ beforeEach(() => mockDocs.clear());
 
 it("posts each video on a reported game, by one of its players, after it was reported", async () => {
   await seedLadderVideos({ testUser });
-  const games = matches().flatMap((match) => match.games);
   const seeded = videos();
   expect(seeded).toHaveLength(3);
 
@@ -54,7 +53,11 @@ it("posts each video on a reported game, by one of its players, after it was rep
     expect(path).toBe(
       `${COLLECTION_NAMES.gameVideos}/${video.gameId}_${video.postedBy.userId}`,
     );
-    const game = games.find((g) => g.gameId === video.gameId);
+    const match = matches().find((m) =>
+      m.games.some((g) => g.gameId === video.gameId),
+    );
+    expect(video.matchId).toBe(match.ladderMatchId);
+    const game = match.games.find((g) => g.gameId === video.gameId);
     expect(game.result).toBeTruthy();
     expect(game.videoCount).toBe(1);
     expect(video.playerIds).toContain(video.postedBy.userId);
@@ -96,4 +99,10 @@ it("leaves every game without a video when seeded with none", async () => {
   matches()
     .flatMap((match) => match.games)
     .forEach((game) => expect(game.videoCount).toBeUndefined());
+});
+
+it("leaves the match id off videos written before they carried it", async () => {
+  await seedLadderVideos({ testUser, withoutMatchIds: true });
+  expect(videos()).toHaveLength(3);
+  videos().forEach(([, video]) => expect(video.matchId).toBeUndefined());
 });

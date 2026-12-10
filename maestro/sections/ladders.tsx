@@ -23,7 +23,10 @@ import { cleanupLadderTestData } from "../seeds/cleanupLadderTestData";
 import { PRO_LEVEL_SEED_LEVELS, seedProLevel } from "../seeds/seedProLevel";
 import { seedAddApproveGameFlow } from "../seeds/seedAddApproveGameFlow";
 import { seedAddApproveGameFlowDoubles } from "../seeds/seedAddApproveGameFlowDoubles";
-import { seedLadderVideos } from "../seeds/seedLadderVideos";
+import {
+  seedLadderPlayoffVideos,
+  seedLadderVideos,
+} from "../seeds/seedLadderVideos";
 import { seedHomeCourtFlow } from "../seeds/seedHomeCourtFlow";
 import {
   CANCEL_VARIANT,
@@ -912,6 +915,20 @@ const LadderButtons = memo(({ currentUser }: { currentUser: UserProfile }) => (
       id="maestro-seed-ladder-videos-none"
       label="Seed Ladder Videos (None)"
       run={() => seedLadderVideos({ testUser: currentUser, withVideos: false })}
+    />
+
+    <SeedButton
+      id="maestro-seed-ladder-videos-before-match-ids"
+      label="Seed Ladder Videos (Before Match Ids)"
+      run={() =>
+        seedLadderVideos({ testUser: currentUser, withoutMatchIds: true })
+      }
+    />
+
+    <SeedButton
+      id="maestro-seed-ladder-playoff-videos"
+      label="Seed Ladder Playoff Videos"
+      run={() => seedLadderPlayoffVideos({ testUser: currentUser })}
     />
 
     <SeedButton

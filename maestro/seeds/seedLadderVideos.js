@@ -3,6 +3,7 @@ import {
   collection,
   deleteDoc,
   doc,
+  getDoc,
   getDocs,
   query,
   setDoc,
@@ -26,6 +27,13 @@ import {
 } from "@shared";
 import { GAME_VIDEO_TYPE } from "@shared/types";
 import { baselineProfileDetail, toPlayer } from "./seedRejectGameFlow";
+import { MAESTRO_PO_LADDER_ID } from "./seedLadderPlayoffs";
+import {
+  PLAYOFF_MATCH_STAGE,
+  legId,
+  matchRef as playoffMatchRef,
+  seedLadderPlayoffMatches,
+} from "./seedLadderPlayoffMatches";
 
 export const MAESTRO_VIDEOS_LADDER_ID = "maestro-videos-ladder";
 export const MAESTRO_VIDEOS_LADDER_NAME = "Maestro Videos Ladder";
@@ -88,11 +96,18 @@ const reportedGame = ({
   ...(hasVideo ? { videoCount: 1 } : {}),
 });
 
-const gameVideoRecord = (game, poster, createdAt) => ({
+const gameVideoRecord = ({
+  game,
+  poster,
+  createdAt,
+  ladderId,
+  ladderName,
+  matchId,
+}) => ({
   gameId: game.gameId,
   videoUrl: "",
-  competitionId: MAESTRO_VIDEOS_LADDER_ID,
-  competitionName: MAESTRO_VIDEOS_LADDER_NAME,
+  competitionId: ladderId,
+  competitionName: ladderName,
   competitionType: COMPETITION_TYPES.LADDER,
   postedBy: {
     userId: poster.userId,
@@ -115,23 +130,36 @@ const gameVideoRecord = (game, poster, createdAt) => ({
   videoApproved: true,
   transcoded: false,
   videoType: GAME_VIDEO_TYPE.GAME,
+  ...(matchId ? { matchId } : {}),
   playerIds: [game.team1.player1.userId, game.team2.player1.userId],
 });
 
-const writeVideo = (game, poster, createdAt) =>
+const writeVideo = (video) =>
   setDoc(
-    doc(db, COLLECTION_NAMES.gameVideos, `${game.gameId}_${poster.userId}`),
-    gameVideoRecord(game, poster, createdAt),
+    doc(
+      db,
+      COLLECTION_NAMES.gameVideos,
+      `${video.game.gameId}_${video.poster.userId}`,
+    ),
+    gameVideoRecord(video),
   );
+
+const ladderVideos = (ladderId) =>
+  getDocs(
+    query(
+      collection(db, COLLECTION_NAMES.gameVideos),
+      where("competitionId", "==", ladderId),
+    ),
+  );
+
+const deleteVideosOfLadder = async (ladderId) => {
+  const videos = await ladderVideos(ladderId);
+  await Promise.all(videos.docs.map((d) => deleteDoc(d.ref)));
+};
 
 const deleteLadderVideosData = async (testUser) => {
   const [videos, matches, participants] = await Promise.all([
-    getDocs(
-      query(
-        collection(db, COLLECTION_NAMES.gameVideos),
-        where("competitionId", "==", MAESTRO_VIDEOS_LADDER_ID),
-      ),
-    ),
+    ladderVideos(MAESTRO_VIDEOS_LADDER_ID),
     getDocs(
       collection(db, "ladders", MAESTRO_VIDEOS_LADDER_ID, "ladderMatches"),
     ),
@@ -163,8 +191,14 @@ const deleteLadderVideosData = async (testUser) => {
  * match has game 1 (the opponent's video) and game 2 (the test user's video)
  * reported; a match between two other players has game 1 reported with a
  * video. `withVideos: false` leaves every game without a video.
+ * `withoutMatchIds` writes the videos and the "uploaded a video" notification
+ * as production did before they carried the ladder match id.
  */
-export const seedLadderVideos = async ({ testUser, withVideos = true }) => {
+export const seedLadderVideos = async ({
+  testUser,
+  withVideos = true,
+  withoutMatchIds = false,
+}) => {
   if (!testUser?.userId) {
     throw new Error("seedLadderVideos: testUser with a userId is required");
   }
@@ -311,12 +345,27 @@ export const seedLadderVideos = async ({ testUser, withVideos = true }) => {
     ),
   ]);
 
+  const userMatchId = withoutMatchIds ? undefined : MAESTRO_VIDEOS_MATCH_ID;
+  const otherMatchId = withoutMatchIds
+    ? undefined
+    : MAESTRO_VIDEOS_OTHER_MATCH_ID;
   if (withVideos) {
-    await Promise.all([
-      writeVideo(userGames[0], opponent, at(35)),
-      writeVideo(userGames[1], testUser, at(60)),
-      writeVideo(otherGames[0], rivalTwo, at(70)),
-    ]);
+    await Promise.all(
+      [
+        [userGames[0], opponent, at(35), userMatchId],
+        [userGames[1], testUser, at(60), userMatchId],
+        [otherGames[0], rivalTwo, at(70), otherMatchId],
+      ].map(([game, poster, createdAt, matchId]) =>
+        writeVideo({
+          game,
+          poster,
+          createdAt,
+          ladderId: MAESTRO_VIDEOS_LADDER_ID,
+          ladderName: MAESTRO_VIDEOS_LADDER_NAME,
+          matchId,
+        }),
+      ),
+    );
   }
 
   const notify = (createdAt, notification) =>
@@ -366,6 +415,9 @@ export const seedLadderVideos = async ({ testUser, withVideos = true }) => {
         date: game.date,
         team1: { player1: game.team1.player1 },
         team2: { player1: game.team2.player1 },
+        ...(userMatchId
+          ? { ladderId: MAESTRO_VIDEOS_LADDER_ID, matchId: userMatchId }
+          : {}),
       },
     });
   }
@@ -378,8 +430,61 @@ export const seedLadderVideos = async ({ testUser, withVideos = true }) => {
   };
 };
 
+const toDate = (value) => value?.toDate?.() ?? new Date(value);
+
+/**
+ * The playoff match seed at `leg1Complete` (the test user 4-2 up after match
+ * 1 of their tie, played three days ago), with a video on match 1's first two
+ * games: game 1 posted by the test user, game 2 by the opponent.
+ */
+export const seedLadderPlayoffVideos = async ({ testUser }) => {
+  await deleteVideosOfLadder(MAESTRO_PO_LADDER_ID);
+  const { ladderId, myTie } = await seedLadderPlayoffMatches({
+    testUser,
+    stage: PLAYOFF_MATCH_STAGE.LEG1_COMPLETE,
+  });
+  const matchId = legId({ tieId: myTie }, 1);
+  const [matchSnap, ladderSnap] = await Promise.all([
+    getDoc(playoffMatchRef(ladderId, matchId)),
+    getDoc(doc(db, "ladders", ladderId)),
+  ]);
+  const match = matchSnap.data();
+  const filmed = match.games.slice(0, 2).map((game, index) => {
+    const testUserIsTeam1 = game.team1.player1.userId === testUser.userId;
+    const opponentPlayer = testUserIsTeam1
+      ? game.team2.player1
+      : game.team1.player1;
+    return {
+      game,
+      poster: index === 0 ? testUser : opponentPlayer,
+      createdAt: new Date(toDate(game.reportedAt).getTime() + 15 * 60 * 1000),
+    };
+  });
+  await Promise.all(
+    filmed.map((video) =>
+      writeVideo({
+        ...video,
+        ladderId,
+        ladderName: ladderSnap.data().name,
+        matchId,
+      }),
+    ),
+  );
+  await setDoc(
+    playoffMatchRef(ladderId, matchId),
+    {
+      games: match.games.map((game, index) =>
+        index < filmed.length ? { ...game, videoCount: 1 } : game,
+      ),
+    },
+    { merge: true },
+  );
+  return { ladderId, tieId: myTie, matchId, videos: filmed.length };
+};
+
 export const cleanupLadderVideosTestData = async (testUser) => {
   await deleteLadderVideosData(testUser);
+  await deleteVideosOfLadder(MAESTRO_PO_LADDER_ID);
   await deleteDoc(doc(db, "ladders", MAESTRO_VIDEOS_LADDER_ID));
   await deleteFixtureUsers(MAESTRO_VIDEOS_FIXTURE_USER_IDS);
   return { ladders: [MAESTRO_VIDEOS_LADDER_ID] };

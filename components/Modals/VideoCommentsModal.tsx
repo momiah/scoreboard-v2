@@ -163,6 +163,9 @@ const VideoCommentsModal: React.FC<VideoCommentsModalProps> = ({
             team2: video.teams.team2,
             commentId: docRef.id,
             commenterId: currentUser.userId,
+            ...(video.matchId
+              ? { ladderId: video.competitionId, matchId: video.matchId }
+              : {}),
           },
         });
       }
