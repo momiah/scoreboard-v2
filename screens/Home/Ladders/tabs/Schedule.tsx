@@ -14,7 +14,10 @@ import type { Ladder, LadderMatch, LadderPlayoffTie } from "@shared/types";
 
 import { UserContext } from "../../../../context/UserContext";
 import { LadderContext } from "../../../../context/LadderContext";
-import { getMyScheduleMatches } from "../../../../helpers/ladderScheduleMatches";
+import {
+  getMyScheduleMatches,
+  sortScheduleMatches,
+} from "../../../../helpers/ladderScheduleMatches";
 import {
   ALL_DAYS_KEY,
   buildScheduleDayTabs,
@@ -62,7 +65,7 @@ const Schedule: React.FC<ScheduleProps> = ({
   const dayTabs = useMemo(() => buildScheduleDayTabs(matches), [matches]);
   const todayKey = useMemo(() => todayDayKey(), []);
   const visibleMatches = useMemo(
-    () => filterMatchesByDay(matches, selectedDay),
+    () => sortScheduleMatches(filterMatchesByDay(matches, selectedDay)),
     [matches, selectedDay],
   );
 
