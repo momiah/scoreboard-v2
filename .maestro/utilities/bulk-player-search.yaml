@@ -17,7 +17,7 @@ appId: com.courtchamp
     commands:
       # A debug Android build reloads on two R key presses in a row
       # ("Rrsingles"), so Android types the name in parts split between the Rs.
-      - evalScript: ${output.searchParts = TEXT.replace(/([Rr])(?=[Rr])/g, '$1|').split('|'); output.sp = 0}
+      - evalScript: ${output.searchParts = TEXT.replace(/R(?=[Rr])/g, 'R|').replace(/r(?=[Rr])/g, 'r|').split('|'); output.sp = 0}
       - repeat:
           while:
             true: ${output.sp < output.searchParts.length}
