@@ -29,7 +29,12 @@ import { Ionicons } from "@expo/vector-icons";
 
 interface CompetitionVideosProps {
   competitionId: string;
+  gameIds?: string[];
+  emptyText?: string;
 }
+
+const videoDocId = (video: GameVideo) =>
+  `${video.gameId}_${video.postedBy.userId}`;
 
 const VIEWABILITY_CONFIG: ViewabilityConfig = {
   itemVisiblePercentThreshold: 80,
@@ -37,6 +42,8 @@ const VIEWABILITY_CONFIG: ViewabilityConfig = {
 
 const CompetitionVideos: React.FC<CompetitionVideosProps> = ({
   competitionId,
+  gameIds,
+  emptyText = "No videos have been uploaded for this competition yet.",
 }) => {
   const { currentUser } = useContext(UserContext);
   const { likedVideoIds, handleLike, initLikedVideos } = useLikeVideo();
@@ -45,11 +52,12 @@ const CompetitionVideos: React.FC<CompetitionVideosProps> = ({
   const [isLoading, setIsLoading] = useState(true);
   const [activeVideoId, setActiveVideoId] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
+  const gameIdsKey = gameIds?.join(",");
 
   const onViewableItemsChanged = useCallback(
     ({ viewableItems }: { viewableItems: ViewToken[] }) => {
       if (viewableItems.length > 0) {
-        setActiveVideoId(viewableItems[0].item.gameId);
+        setActiveVideoId(videoDocId(viewableItems[0].item));
       }
     },
     [],
@@ -66,22 +74,43 @@ const CompetitionVideos: React.FC<CompetitionVideosProps> = ({
         setVideos([]);
       }
       try {
+        const matchGameIds = gameIdsKey?.split(",").filter(Boolean);
+        if (matchGameIds && matchGameIds.length === 0) {
+          setVideos([]);
+          return;
+        }
         const db = getFirestore();
+        const videosRef = collection(db, COLLECTION_NAMES.gameVideos);
+        const gameVideoFilters = [
+          where("competitionId", "==", competitionId),
+          where("videoApproved", "==", true),
+          where("videoType", "==", GAME_VIDEO_TYPE.GAME),
+        ];
         const snap = await getDocs(
-          query(
-            collection(db, COLLECTION_NAMES.gameVideos),
-            where("competitionId", "==", competitionId),
-            where("videoApproved", "==", true),
-            where("videoType", "==", GAME_VIDEO_TYPE.GAME),
-            orderBy("createdAt", "desc"),
-          ),
+          matchGameIds
+            ? query(
+                videosRef,
+                ...gameVideoFilters,
+                where("gameId", "in", matchGameIds),
+              )
+            : query(
+                videosRef,
+                ...gameVideoFilters,
+                orderBy("createdAt", "desc"),
+              ),
         );
         const fetched = snap.docs.map((doc) => doc.data() as GameVideo);
+        if (matchGameIds) {
+          fetched.sort(
+            (a, b) =>
+              matchGameIds.indexOf(a.gameId) - matchGameIds.indexOf(b.gameId),
+          );
+        }
         setVideos(fetched);
 
         if (currentUser && fetched.length > 0) {
           const likedByMap = Object.fromEntries(
-            fetched.map((v) => [v.gameId, v.likedBy ?? []]),
+            fetched.map((v) => [videoDocId(v), v.likedBy ?? []]),
           );
           initLikedVideos(likedByMap, currentUser.userId);
         }
@@ -91,7 +120,7 @@ const CompetitionVideos: React.FC<CompetitionVideosProps> = ({
         setIsLoading(false);
       }
     },
-    [competitionId, currentUser],
+    [competitionId, gameIdsKey, currentUser],
   );
 
   useEffect(() => {
@@ -128,7 +157,7 @@ const CompetitionVideos: React.FC<CompetitionVideosProps> = ({
   return (
     <FlatList
       data={videos}
-      keyExtractor={(item) => item.gameId + item.postedBy.userId}
+      keyExtractor={videoDocId}
       viewabilityConfigCallbackPairs={viewabilityConfigCallbackPairs.current}
       showsVerticalScrollIndicator={false}
       refreshControl={
@@ -143,9 +172,9 @@ const CompetitionVideos: React.FC<CompetitionVideosProps> = ({
       renderItem={({ item }) => (
         <GameVideoCard
           video={item}
-          isActive={item.gameId === activeVideoId}
+          isActive={videoDocId(item) === activeVideoId}
           onLike={(id) => handleLike(id, currentUser?.userId ?? "")}
-          isLiked={likedVideoIds.has(item.gameId)}
+          isLiked={likedVideoIds.has(videoDocId(item))}
           initiallyLiked={
             item.likedBy?.includes(currentUser?.userId ?? "") ?? false
           }
@@ -155,15 +184,13 @@ const CompetitionVideos: React.FC<CompetitionVideosProps> = ({
         />
       )}
       ListEmptyComponent={
-        <EmptyContainer>
+        <EmptyContainer testID="competition-videos-empty">
           <Ionicons
             name="videocam-off-outline"
             size={100}
             color="rgba(255,255,255,0.2)"
           />
-          <EmptyText>
-            No videos have been uploaded for this competition yet.
-          </EmptyText>
+          <EmptyText>{emptyText}</EmptyText>
         </EmptyContainer>
       }
     />

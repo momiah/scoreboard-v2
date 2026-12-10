@@ -23,6 +23,7 @@ import { cleanupLadderTestData } from "../seeds/cleanupLadderTestData";
 import { PRO_LEVEL_SEED_LEVELS, seedProLevel } from "../seeds/seedProLevel";
 import { seedAddApproveGameFlow } from "../seeds/seedAddApproveGameFlow";
 import { seedAddApproveGameFlowDoubles } from "../seeds/seedAddApproveGameFlowDoubles";
+import { seedLadderVideos } from "../seeds/seedLadderVideos";
 import { seedHomeCourtFlow } from "../seeds/seedHomeCourtFlow";
 import {
   CANCEL_VARIANT,
@@ -168,7 +169,9 @@ const PlayoffVariantButtons = ({
                 MAESTRO_PO_JOURNEY_SIZE,
               ),
               entryFee,
-              size: doubles ? MAESTRO_PO_DOUBLES_TEAMS : MAESTRO_PO_JOURNEY_SIZE,
+              size: doubles
+                ? MAESTRO_PO_DOUBLES_TEAMS
+                : MAESTRO_PO_JOURNEY_SIZE,
               players: doubles ? 2 : 1,
             }),
           }),
@@ -897,6 +900,18 @@ const LadderButtons = memo(({ currentUser }: { currentUser: UserProfile }) => (
       }
       success="Requested"
       failure="Request failed"
+    />
+
+    <SeedButton
+      id="maestro-seed-ladder-videos"
+      label="Seed Ladder Videos"
+      run={() => seedLadderVideos({ testUser: currentUser })}
+    />
+
+    <SeedButton
+      id="maestro-seed-ladder-videos-none"
+      label="Seed Ladder Videos (None)"
+      run={() => seedLadderVideos({ testUser: currentUser, withVideos: false })}
     />
 
     <SeedButton
