@@ -1361,7 +1361,7 @@ const MEDAL_GUIDE: MedalGuideEntry[] = [
   {
     medal: medalIcons.long_distance,
     name: "Long Distance",
-    how: "Beat a far-away player or team",
+    how: "Travel further to play opponents",
     boost: `${SHORTEST_DISTANCE.multiplier}–${LONGEST_DISTANCE.multiplier}×`,
   },
   {
@@ -1415,7 +1415,8 @@ const AchievementMedalsPage: React.FC = () => {
       </BeatList>
       <Reveal order={2 + MEDAL_GUIDE.length}>
         <FootNote>
-          {`Each × adds that many wins' CP on top. Losing streaks and ${DECISIVE_WIN_MARGIN}\u2011point defeats cost extra CP.`}
+          Each bonus is applied as a multiplier top-up. Losing also applies
+          multipliers, except for long-distance losses.
         </FootNote>
       </Reveal>
     </ScrollView>
