@@ -200,6 +200,7 @@ const MatchDetails: React.FC = () => {
           showProgress={!isParticipant}
           onLocationPress={openMap}
           forfeitLabel={forfeitLabel}
+          showCourtFee={false}
           testID="match-details-card"
         />
       </Header>
