@@ -23,6 +23,7 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import {
   COMPETITION_TYPES,
   LADDER_MATCH_STATUS,
+  LADDER_TYPE,
   hasUserCheckedIn,
   isLadderMatchCheckedIn,
 } from "@shared";
@@ -44,6 +45,7 @@ import { LocationVerifierModal } from "../../../components/Modals/MatchCheckinMo
 import { buildCourtMapsUrl } from "../../../helpers/courtMapsUrl";
 import { useForfeitLabel } from "../../../helpers/useForfeitLabel";
 import { isLadderMatchCalledOff } from "../../../helpers/ladderMatchCancellation";
+import { useLadderMatchBonuses } from "../../../hooks/useLadderMatchBonuses";
 
 type LobbyTab = "Chat Room" | "Game Lobby";
 
@@ -138,6 +140,13 @@ const MatchDetails: React.FC = () => {
 
   const forfeitLabel = useForfeitLabel(match, ladderId);
   const seasonClose = useLadderSeasonClose(ladderId);
+  const bonusesFor = useLadderMatchBonuses(
+    {
+      ladderId,
+      ladderType: ladderType ?? match?.ladderType ?? LADDER_TYPE.SINGLES,
+    },
+    userId,
+  );
 
   if (notFound || !match) {
     return (
@@ -200,6 +209,8 @@ const MatchDetails: React.FC = () => {
           showProgress={!isParticipant}
           onLocationPress={openMap}
           forfeitLabel={forfeitLabel}
+          currentUserId={userId}
+          bonuses={bonusesFor(match)}
           testID="match-details-card"
         />
       </Header>

@@ -1,0 +1,91 @@
+appId: com.courtchamp
+onFlowStart:
+  - runFlow: ../login.yaml
+---
+- runFlow:
+    file: ../utilities/playoffs/harness.yaml
+    env:
+      BUTTON: "maestro-seed-match-bonus-flow"
+- tapOn:
+    id: "tab-competitions"
+- runFlow:
+    when:
+      notVisible:
+        id: "competitions-notifications-button"
+    commands:
+      - tapOn:
+          id: "tab-competitions"
+- tapOn:
+    id: "competitions-notifications-button"
+- extendedWaitUntil:
+    visible: ".*open Maestro Home Court Ladder on Schedule.*"
+    timeout: 15000
+- tapOn: ".*open Maestro Home Court Ladder on Schedule.*"
+- extendedWaitUntil:
+    visible:
+      id: "schedule-card-maestro-hc-bonus-match"
+    timeout: 20000
+- assertNotVisible:
+    id: "schedule-card-maestro-hc-bonus-match"
+    text: ".*Completed.*"
+- scrollUntilVisible:
+    element:
+      id: "schedule-card-maestro-hc-bonus-done"
+    direction: DOWN
+- assertVisible:
+    id: "schedule-card-maestro-hc-bonus-done"
+    text: ".*Completed.*\\+[0-9.]+ CP.*W.*"
+- takeScreenshot: cp-breakdown-schedule
+- tapOn:
+    id: "schedule-card-maestro-hc-bonus-done"
+- extendedWaitUntil:
+    visible:
+      id: "match-details-card"
+      text: ".*\\+${MAESTRO_BOUNTY_SMALLEST_XP} CP.*\\+[0-9.]+ CP.*W.*"
+    timeout: 20000
+- takeScreenshot: cp-breakdown-match-details
+- scrollUntilVisible:
+    element:
+      id: "ladder-game-.*"
+      text: ".*CP earned.*"
+      index: 1
+    direction: DOWN
+- assertVisible:
+    id: "ladder-game-.*"
+    text: ".*CP earned.*\\+[0-9.]+ CP.*"
+    index: 0
+- assertVisible:
+    id: "ladder-game-.*"
+    text: ".*CP earned.*\\+[0-9.]+ CP.*"
+    index: 1
+- takeScreenshot: cp-breakdown-game-lobby
+- tapOn:
+    id: "ladder-game-.*"
+    index: 1
+- extendedWaitUntil:
+    visible:
+      id: "game-screen-tab-CP Breakdown"
+    timeout: 20000
+- tapOn:
+    id: "game-screen-tab-CP Breakdown"
+- extendedWaitUntil:
+    visible:
+      id: "game-cp-breakdown"
+    timeout: 10000
+- assertVisible:
+    id: "game-cp-line-win"
+- assertVisible:
+    id: "game-cp-line-streak"
+- assertVisible: ".*in a row · ×.*"
+- assertVisible:
+    id: "game-cp-line-longDistance"
+- assertVisible: "×${MAESTRO_LONG_DISTANCE_TOP_MULTIPLIER}"
+- assertVisible:
+    id: "game-cp-breakdown-total"
+    text: "\\+[0-9.]+ CP"
+- takeScreenshot: cp-breakdown-game-screen
+- tapOn:
+    id: "game-screen-tab-Videos"
+- assertNotVisible:
+    id: "game-cp-breakdown"
+- runFlow: ../utilities/cleanup-ladder-test-data.yaml

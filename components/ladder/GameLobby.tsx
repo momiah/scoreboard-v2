@@ -34,6 +34,8 @@ import { GameContext } from "../../context/GameContext";
 import { PopupContext } from "../../context/PopupContext";
 import MedalDisplay from "../performance/MedalDisplay";
 import { FixtureGameItem } from "../Tournaments/Fixtures/FixturesAtoms";
+import { GameCpStrip } from "./CpBreakdown";
+import { getUserGameCp } from "../../helpers/ladderMatchCp";
 import { useFixturesScrollToGame } from "../Tournaments/Fixtures/useFixturesScrollToGame";
 import AddTournamentGameModal from "../Modals/AddTournamentGameModal";
 import InfoModal from "../Modals/InfoModal";
@@ -532,6 +534,12 @@ const GameLobby: React.FC<GameLobbyProps> = ({
                 glowAnim={glowAnim}
                 isHighlighted={game.gameId === highlightedGameId}
                 glowColor={highlightColor}
+                footer={
+                  <GameCpStrip
+                    cp={getUserGameCp(game, currentUserId)}
+                    testID={`ladder-game-cp-${game.gameNumber}`}
+                  />
+                }
                 locked={
                   !gamesLocked &&
                   !isReported &&

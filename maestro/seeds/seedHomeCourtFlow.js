@@ -34,6 +34,7 @@ import {
   seedHomeCourtLadder,
 } from "./homeCourtFixtures";
 import { baselineProfileDetail, toPlayer } from "./seedRejectGameFlow";
+import { checkedIn } from "./seedCompetitionsLadder";
 
 export {
   HOME_COURT_VARIANT,
@@ -80,24 +81,47 @@ const matchWinRunFields = (matches = BOUNTY_XP[0].streak) => {
   };
 };
 
-const reportedGame = (game, { winner, loser, at }) => ({
-  ...game,
-  team1: { player1: { userId: winner.userId, username: winner.username } },
-  team2: { player1: { userId: loser.userId, username: loser.username } },
-  gamescore: `${WINNING_SCORE}-${LOSING_SCORE}`,
-  date: moment(at).format("DD-MM-YYYY"),
-  reportedAt: at,
-  reportedTime: moment(at).format("HH:mm"),
-  result: {
-    winner: { team: "Team 1", players: [winner.userId], score: WINNING_SCORE },
-    loser: { team: "Team 2", players: [loser.userId], score: LOSING_SCORE },
-  },
-  approvalStatus: "Pending",
-  reporter: winner.userId,
-  numberOfApprovals: 0,
-  numberOfDeclines: 0,
-  approvers: [],
-});
+const reportedGame = (game, { winner, loser, at, posterId }) => {
+  const winnerIsPoster = winner.userId === posterId;
+  const winnerSide = {
+    player1: toPlayer(winner),
+    player2: null,
+    score: WINNING_SCORE,
+  };
+  const loserSide = {
+    player1: toPlayer(loser),
+    player2: null,
+    score: LOSING_SCORE,
+  };
+  return {
+    ...game,
+    team1: winnerIsPoster ? winnerSide : loserSide,
+    team2: winnerIsPoster ? loserSide : winnerSide,
+    gamescore: winnerIsPoster
+      ? `${WINNING_SCORE}-${LOSING_SCORE}`
+      : `${LOSING_SCORE}-${WINNING_SCORE}`,
+    date: moment(at).format("DD-MM-YYYY"),
+    reportedAt: at,
+    reportedTime: moment(at).format("HH:mm"),
+    result: {
+      winner: {
+        team: winnerIsPoster ? "Team 1" : "Team 2",
+        players: [winner.userId],
+        score: WINNING_SCORE,
+      },
+      loser: {
+        team: winnerIsPoster ? "Team 2" : "Team 1",
+        players: [loser.userId],
+        score: LOSING_SCORE,
+      },
+    },
+    approvalStatus: "Pending",
+    reporter: winner.userId,
+    numberOfApprovals: 0,
+    numberOfDeclines: 0,
+    approvers: [],
+  };
+};
 
 /**
  * Plays a best-of-3 match the winner takes 2-0 through the shared
@@ -111,7 +135,7 @@ const playMatchWonTwoNil = async ({
   participants,
   playedAt,
 }) => {
-  let current = { ...match, gameReportedAt: {} };
+  let current = { ...checkedIn(match, playedAt), gameReportedAt: {} };
   let currentParticipants = participants;
   let users = [winner, loser].map((player) => ({
     ...player,
@@ -120,7 +144,12 @@ const playMatchWonTwoNil = async ({
   for (let index = 0; index < GAMES_WON_PER_MATCH; index += 1) {
     const at = new Date(playedAt.getTime() + (index + 1) * 15 * 60 * 1000);
     const games = [...current.games];
-    games[index] = reportedGame(games[index], { winner, loser, at });
+    games[index] = reportedGame(games[index], {
+      winner,
+      loser,
+      at,
+      posterId: match.createdBy,
+    });
     current = {
       ...current,
       games,

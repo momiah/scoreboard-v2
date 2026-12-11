@@ -18,6 +18,8 @@ import {
 import { formatCurrency } from "../../helpers/formatCurrency";
 import { formatCourtLocation } from "../../helpers/locationCheckIn";
 import MatchBonusPills, { PILL } from "./MatchBonusPills";
+import { MatchCpTotal } from "./CpBreakdown";
+import { getUserLadderMatchCp } from "../../helpers/ladderMatchCp";
 import type { LadderMatchBonuses } from "@shared/helpers";
 
 const { width: screenWidth } = Dimensions.get("window");
@@ -160,12 +162,16 @@ const MatchCard: React.FC<MatchCardProps> = ({
       ) : null}
     </TagGroup>
   );
+  const showResultRow = isCompleted && outcome !== "undecided";
+  const matchCp = showResultRow
+    ? getUserLadderMatchCp(match, currentUserId, outcome === "win")
+    : null;
   let sideBlock: React.ReactNode = null;
   if (tagStatus) {
     sideBlock = (
       <TagStatus>
         {tagStatus}
-        {outcome !== "undecided" && (
+        {outcome !== "undecided" && !showResultRow && (
           <ResultBadgeText
             isWin={outcome === "win"}
             testID={testID ? `${testID}-result` : undefined}
@@ -189,6 +195,37 @@ const MatchCard: React.FC<MatchCardProps> = ({
         testID={testID ? `${testID}-bonus` : undefined}
       />
     ) : null;
+  const bountyOnly =
+    flat && outcome === "win" && bonuses && bonuses.bountyXp > 0
+      ? { ...bonuses, distanceMultiplier: 1 }
+      : null;
+  const resultRow = showResultRow ? (
+    <ResultRow flat={flat}>
+      {flat ? (
+        bountyOnly ? (
+          <MatchBonusPills
+            bonuses={bountyOnly}
+            testID={testID ? `${testID}-bonus` : undefined}
+          />
+        ) : (
+          <ResultLabel>{matchCp !== null ? "Match CP" : "Result"}</ResultLabel>
+        )
+      ) : (
+        tagStatus
+      )}
+      <ResultRight>
+        {matchCp !== null && (
+          <MatchCpTotal
+            cp={matchCp}
+            testID={testID ? `${testID}-cp` : undefined}
+          />
+        )}
+        <ResultBadgeText isWin={outcome === "win"}>
+          {outcome === "win" ? "W" : "L"}
+        </ResultBadgeText>
+      </ResultRight>
+    </ResultRow>
+  ) : null;
 
   return (
     <Card
@@ -212,6 +249,7 @@ const MatchCard: React.FC<MatchCardProps> = ({
             {tagGroup}
             {sideBlock}
           </TagRow>
+          {resultRow}
         </>
       ) : (
         <>
@@ -225,8 +263,9 @@ const MatchCard: React.FC<MatchCardProps> = ({
           </HeaderRow>
           <TagRow>
             <BottomPills>{bonusPills ?? tagGroup}</BottomPills>
-            {sideBlock && <SideBottom>{sideBlock}</SideBottom>}
+            {sideBlock && !resultRow && <SideBottom>{sideBlock}</SideBottom>}
           </TagRow>
+          {resultRow}
         </>
       )}
     </Card>
@@ -313,6 +352,29 @@ const BottomPills = styled.View({
 const SideBottom = styled.View({
   minWidth: SIDE_COLUMN_WIDTH,
   alignItems: "center",
+});
+
+const ResultRow = styled.View<{ flat?: boolean }>(
+  ({ flat }: { flat?: boolean }) => ({
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginTop: flat ? 14 : 10,
+    paddingTop: flat ? 12 : 10,
+    borderTopWidth: 1,
+    borderTopColor: "#15263a",
+  }),
+);
+
+const ResultLabel = styled.Text({
+  color: "#9fb8c8",
+  fontSize: 12,
+});
+
+const ResultRight = styled.View({
+  flexDirection: "row",
+  alignItems: "center",
+  gap: 8,
 });
 
 const TagGroup = styled.View({
