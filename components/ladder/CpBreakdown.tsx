@@ -46,7 +46,7 @@ const describeLine = (line: LadderGameCpLine, won: boolean): LineView => {
       };
     case "longDistance":
       return {
-        label: "Long Distance",
+        label: "Ranger",
         detail: `×${line.multiplier}`,
         icon: medalIcons.long_distance,
       };

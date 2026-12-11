@@ -53,7 +53,7 @@ const MatchMedals = ({
     () => [
       {
         medal: gameMedals.long_distance,
-        title: "Long Distance",
+        title: "Ranger",
         stat: longDistanceWin,
         key: "long_distance",
       },

@@ -38,7 +38,7 @@ onFlowStart:
 - assertVisible: "Achievement Medals"
 - assertVisible: ".*long-distance wins and.*bounties.*"
 - assertVisible: "Assassin"
-- assertVisible: "Long Distance"
+- assertVisible: "Ranger"
 - assertVisible: "Bounty"
 - assertVisible: ".*Each bonus is applied as a multiplier top-up.*except for long-distance losses.*"
 - assertVisible: "Travel further to play opponents"

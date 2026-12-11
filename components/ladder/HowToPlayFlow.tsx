@@ -1360,7 +1360,7 @@ const MEDAL_GUIDE: MedalGuideEntry[] = [
   },
   {
     medal: medalIcons.long_distance,
-    name: "Long Distance",
+    name: "Ranger",
     how: "Travel further to play opponents",
     boost: `${SHORTEST_DISTANCE.multiplier}–${LONGEST_DISTANCE.multiplier}×`,
   },

@@ -67,6 +67,6 @@ onFlowStart:
 - assertVisible:
     id: "win-streak-medals"
 - assertVisible: "Assassin"
-- assertVisible: "Long Distance"
+- assertVisible: "Ranger"
 - assertVisible: "Bounty"
 - takeScreenshot: match-bonus-profile-medals

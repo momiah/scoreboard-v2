@@ -4,7 +4,7 @@ import { render } from "@testing-library/react-native";
 import MatchMedals from "./MatchMedals";
 
 describe("MatchMedals", () => {
-  it("lays the profile medals out as win streaks over Assassin, Long Distance and Bounty", () => {
+  it("lays the profile medals out as win streaks over Assassin, Ranger and Bounty", () => {
     const { getByTestId } = render(
       <MatchMedals
         demonWin={1}
@@ -20,7 +20,7 @@ describe("MatchMedals", () => {
       /3 Win Streak\s*2\s*5 Win Streak\s*4\s*7 Win Streak\s*6/,
     );
     expect(getByTestId("ladder-bonus-medals")).toHaveTextContent(
-      /Assassin\s*1\s*Long Distance\s*7\s*Bounty\s*3/,
+      /Assassin\s*1\s*Ranger\s*7\s*Bounty\s*3/,
     );
   });
 
