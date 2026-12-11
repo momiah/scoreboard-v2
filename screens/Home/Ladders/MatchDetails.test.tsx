@@ -1,5 +1,5 @@
 import React from "react";
-import { render } from "@testing-library/react-native";
+import { fireEvent, render } from "@testing-library/react-native";
 
 const mockDispatch = jest.fn();
 let mockParams: Record<string, unknown> = {};
@@ -24,6 +24,13 @@ jest.mock("../../../context/UserContext", () => ({
 }));
 jest.mock("../../../components/ChatRoom/ChatRoom", () => () => null);
 jest.mock("../../../components/ladder/GameLobby", () => () => null);
+const mockCompetitionVideos = jest.fn<null, [Record<string, unknown>]>(
+  () => null,
+);
+jest.mock(
+  "../../../components/Feed/CompetitionVideos",
+  () => (props: Record<string, unknown>) => mockCompetitionVideos(props),
+);
 jest.mock("../../../hooks/useLadderSeasonClose", () => ({
   useLadderSeasonClose: () => ({
     postingDeadline: null,
@@ -70,11 +77,16 @@ const match = (overrides: Record<string, unknown> = {}) => ({
   ...overrides,
 });
 
-const renderWith = (current: Record<string, unknown>, userId = "u1") => {
+const renderWith = (
+  current: Record<string, unknown>,
+  userId = "u1",
+  params: Record<string, unknown> = {},
+) => {
   mockParams = {
     ladderId: "L1",
     matchId: current.ladderMatchId,
     match: current,
+    ...params,
   };
   return render(
     <UserContext.Provider value={{ currentUser: { userId } }}>
@@ -159,5 +171,44 @@ describe("MatchDetails for a playoff match", () => {
       }),
     );
     expect(regular.getByTestId("match-details-tab-Chat Room")).toBeTruthy();
+  });
+});
+
+describe("MatchDetails Videos tab", () => {
+  const playedGames = [
+    { gameId: "m1-g1" },
+    { gameId: "m1-g2" },
+    { gameId: "" },
+  ];
+
+  it("shows the videos of this match's games, on regular and playoff matches", () => {
+    mockCompetitionVideos.mockClear();
+    const regular = renderWith(
+      match({
+        matchStatus: "accepted",
+        playoffTieId: null,
+        ladderMatchId: "m1",
+        games: playedGames,
+      }),
+    );
+    expect(mockCompetitionVideos).not.toHaveBeenCalled();
+    fireEvent.press(regular.getByTestId("match-details-tab-Videos"));
+    expect(mockCompetitionVideos.mock.calls.at(-1)?.[0]).toMatchObject({
+      competitionId: "L1",
+      gameIds: ["m1-g1", "m1-g2"],
+    });
+
+    const playoff = renderWith(match({ matchStatus: "accepted" }));
+    expect(playoff.getByTestId("match-details-tab-Game Lobby")).toBeTruthy();
+    expect(playoff.getByTestId("match-details-tab-Videos")).toBeTruthy();
+  });
+
+  it("falls back to the Game Lobby when a playoff match is opened on its chat", () => {
+    mockCompetitionVideos.mockClear();
+    const view = renderWith(match({ matchStatus: "accepted" }), "u1", {
+      tab: "Chat Room",
+    });
+    expect(view.queryByTestId("match-details-tab-Chat Room")).toBeNull();
+    expect(mockCompetitionVideos).not.toHaveBeenCalled();
   });
 });

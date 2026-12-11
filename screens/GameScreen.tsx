@@ -90,17 +90,34 @@ const GameScreen: React.FC = () => {
     date,
     team1,
     team2,
-    ladderId,
-    matchId,
+    ladderId: ladderIdParam,
+    matchId: matchIdParam,
   } = route.params;
 
   const { currentUser, sendNotification } = useContext(UserContext);
-  const { approveLadderGame } = useContext(LadderContext);
+  const { approveLadderGame, fetchLadderMatches } = useContext(LadderContext);
   const { likedVideoIds, handleLike, initLikedVideos } = useLikeVideo();
   const { approve, decline, loadingDecision, findGameInCompetition } =
     useGameApproval();
 
   const isLadder = competitionType === COMPETITION_TYPES.LADDER;
+  const ladderId = isLadder ? (ladderIdParam ?? competitionId) : undefined;
+  const [foundMatchId, setFoundMatchId] = useState<string>();
+  const matchId = matchIdParam ?? foundMatchId;
+
+  useEffect(() => {
+    if (!ladderId || matchIdParam) return;
+    let active = true;
+    fetchLadderMatches(ladderId).then((matches) => {
+      const match = matches.find((m) =>
+        m.games?.some((game) => game.gameId === gameId),
+      );
+      if (active) setFoundMatchId(match?.ladderMatchId);
+    });
+    return () => {
+      active = false;
+    };
+  }, [ladderId, matchIdParam, gameId, fetchLadderMatches]);
   const [ladderSubmitting, setLadderSubmitting] = useState(false);
 
   const [videos, setVideos] = useState<GameVideo[]>([]);
@@ -387,7 +404,9 @@ const GameScreen: React.FC = () => {
               isUploadingThisGame ? "cloud-upload-outline" : "videocam-outline"
             }
             onPress={() => {
-              if (!isUploadingThisGame) setUploadModalVisible(true);
+              if (!isUploadingThisGame && (!isLadder || matchId)) {
+                setUploadModalVisible(true);
+              }
             }}
             disabled={isUploadingThisGame}
           />
