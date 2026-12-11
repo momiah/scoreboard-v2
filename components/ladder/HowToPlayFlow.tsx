@@ -1333,7 +1333,6 @@ interface MedalGuideEntry {
   name: string;
   how: string;
   boost: string;
-  unit?: string;
 }
 
 const winStreakMedal = (streak: number): MedalGuideEntry => ({
@@ -1362,16 +1361,14 @@ const MEDAL_GUIDE: MedalGuideEntry[] = [
   {
     medal: medalIcons.long_distance,
     name: "Long Distance",
-    how: `Beat a player ${SHORTEST_DISTANCE.miles}+ miles away`,
-    boost: `${LONGEST_DISTANCE.multiplier}×`,
-    unit: "MAX CP",
+    how: "Beat a far-away player or team",
+    boost: `${SHORTEST_DISTANCE.multiplier}–${LONGEST_DISTANCE.multiplier}×`,
   },
   {
     medal: medalIcons.bounty,
     name: "Bounty",
-    how: `End a ${SMALLEST_BOUNTY.streak}+ match win streak`,
-    boost: `+${BIGGEST_BOUNTY.xp}`,
-    unit: "MAX CP",
+    how: "End a match win streak",
+    boost: `${SMALLEST_BOUNTY.xp}–${BIGGEST_BOUNTY.xp}`,
   },
 ];
 
@@ -1407,8 +1404,10 @@ const AchievementMedalsPage: React.FC = () => {
                 <MedalHow>{entry.how}</MedalHow>
               </MedalInfo>
               <Boost>
-                <BoostValue>{entry.boost}</BoostValue>
-                <BoostUnit>{entry.unit ?? "CP"}</BoostUnit>
+                <BoostValue numberOfLines={1} adjustsFontSizeToFit>
+                  {entry.boost}
+                </BoostValue>
+                <BoostUnit>CP</BoostUnit>
               </Boost>
             </MedalRow>
           </Reveal>
@@ -1466,6 +1465,9 @@ const Boost = styled.View({
 });
 
 const BoostValue = styled.Text({
+  alignSelf: "stretch",
+  paddingHorizontal: 4,
+  textAlign: "center",
   color: "#FFC800",
   fontSize: 19,
   fontWeight: "bold",

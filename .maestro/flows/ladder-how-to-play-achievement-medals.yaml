@@ -41,6 +41,9 @@ onFlowStart:
 - assertVisible: "Long Distance"
 - assertVisible: "Bounty"
 - assertVisible: ".*Each × adds that many wins' CP on top.*cost extra CP.*"
-- assertVisible: "${MAESTRO_LONG_DISTANCE_TOP_MULTIPLIER}×"
-- assertVisible: "\\+${MAESTRO_BOUNTY_TOP_XP}"
+- assertVisible: "Beat a far-away player or team"
+- assertVisible: "End a match win streak"
+- assertVisible: ".*–${MAESTRO_LONG_DISTANCE_TOP_MULTIPLIER}×"
+- assertVisible: "${MAESTRO_BOUNTY_SMALLEST_XP}–${MAESTRO_BOUNTY_TOP_XP}"
+- assertNotVisible: ".*MAX CP.*"
 - takeScreenshot: how-to-play-achievement-medals
