@@ -61,6 +61,14 @@ describe("MatchCard", () => {
     ).toBeNull();
   });
 
+  it("can hide the court fee", () => {
+    expect(
+      render(<MatchCard match={match()} showCourtFee={false} />).queryByText(
+        "No court fee",
+      ),
+    ).toBeNull();
+  });
+
   it("can hide the best-of tag", () => {
     expect(
       render(<MatchCard match={match()} />).getByText("Best of 7"),

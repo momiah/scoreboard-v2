@@ -39,6 +39,7 @@ interface MatchCardProps {
   forfeitLabel?: string;
   currentUserId?: string;
   showBestOf?: boolean;
+  showCourtFee?: boolean;
   testID?: string;
 }
 
@@ -57,6 +58,7 @@ const MatchCard: React.FC<MatchCardProps> = ({
   forfeitLabel,
   currentUserId,
   showBestOf = true,
+  showCourtFee = true,
   testID,
 }) => {
   const place = flat
@@ -180,8 +182,11 @@ const MatchCard: React.FC<MatchCardProps> = ({
             )}
           </TagStatus>
         )}
-        {!showStatus && !match.playoffTieId && (
-          <FeeTag hasCourtFee={hasCourtFee}>
+        {showCourtFee && !showStatus && !match.playoffTieId && (
+          <FeeTag
+            hasCourtFee={hasCourtFee}
+            testID={testID ? `${testID}-fee` : undefined}
+          >
             <FeeText hasCourtFee={hasCourtFee}>{feeLabel(match)}</FeeText>
           </FeeTag>
         )}
