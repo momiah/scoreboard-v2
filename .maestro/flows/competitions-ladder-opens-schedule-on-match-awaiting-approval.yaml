@@ -41,3 +41,6 @@ onFlowStart:
       id: "match-details"
     timeout: 20000
 - assertVisible: ".*Pending Approval.*"
+- assertVisible:
+    id: "match-details-card"
+- assertNotVisible: ".*[Cc]ourt [Ff]ee.*"
