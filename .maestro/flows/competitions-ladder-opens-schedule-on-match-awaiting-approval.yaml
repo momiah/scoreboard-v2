@@ -6,6 +6,12 @@ onFlowStart:
     file: ../utilities/harness.yaml
     env:
       BUTTON: "maestro-seed-competitions-ladder-awaiting"
+- runFlow:
+    when:
+      notVisible:
+        id: "tab-competitions"
+    commands:
+      - hideKeyboard
 - tapOn:
     id: "tab-competitions"
 - extendedWaitUntil:
@@ -14,7 +20,7 @@ onFlowStart:
     timeout: 30000
 - assertVisible:
     id: "competition-item-maestro-competitions-ladder"
-    text: ".*1 Match Completed 1 game awaiting approval.*"
+    text: ".*1 Match Completed.*1 game awaiting approval.*"
 - tapOn:
     id: "competition-item-maestro-competitions-ladder"
 - extendedWaitUntil:
