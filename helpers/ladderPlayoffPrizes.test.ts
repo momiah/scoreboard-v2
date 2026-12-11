@@ -59,7 +59,7 @@ describe("getLadderTiePrizes", () => {
 });
 
 describe("getLadderPrizeTable", () => {
-  it("labels places 1st to 4th, then Joint Nth for each playoff round", () => {
+  it("labels places 1st to 4th, then Joint Nth for each playoff round, and a cash ladder's table ends at its last cash place", () => {
     expect(getLadderPrizeTable(paid256).map((row) => row.label)).toEqual([
       "1st",
       "2nd",
@@ -84,7 +84,6 @@ describe("getLadderPrizeTable", () => {
       "Joint 9th",
       "Joint 17th",
       "Joint 33rd",
-      "Joint 65th",
     ]);
   });
 
@@ -92,14 +91,19 @@ describe("getLadderPrizeTable", () => {
     for (const ladder of [paid256, free256, paid2048]) {
       const { pool, size } = getLadderPrizeSetup(ladder);
       expect(getLadderPrizeTable(ladder)).toEqual(
-        getLadderPrizeBands(pool, size, ladder.payoutStructure).map(
-          (band) => expect.objectContaining(band),
+        getLadderPrizeBands(pool, size, ladder.payoutStructure).map((band) =>
+          expect.objectContaining(band),
         ),
       );
     }
     expect(getLadderPrizeTable(free256).every((row) => row.cash === 0)).toBe(
       true,
     );
+    for (const ladder of [paid256, paid2048]) {
+      expect(getLadderPrizeTable(ladder).every((row) => row.cash > 0)).toBe(
+        true,
+      );
+    }
   });
 });
 
