@@ -40,7 +40,7 @@ onFlowStart:
 - assertVisible: "Assassin"
 - assertVisible: "Long Distance"
 - assertVisible: "Bounty"
-- assertVisible: ".*Losses work a similar way.*"
+- assertVisible: ".*Each × adds that many wins' CP on top.*cost extra CP.*"
 - assertVisible: "${MAESTRO_LONG_DISTANCE_TOP_MULTIPLIER}×"
 - assertVisible: "\\+${MAESTRO_BOUNTY_TOP_XP}"
 - takeScreenshot: how-to-play-achievement-medals

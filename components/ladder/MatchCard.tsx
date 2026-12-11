@@ -197,7 +197,7 @@ const MatchCard: React.FC<MatchCardProps> = ({
     ) : null;
   const bountyOnly =
     flat && outcome === "win" && bonuses && bonuses.bountyXp > 0
-      ? { ...bonuses, distanceMultiplier: 1 }
+      ? { ...bonuses, distanceMultiplier: 0 }
       : null;
   const resultRow = showResultRow ? (
     <ResultRow flat={flat}>

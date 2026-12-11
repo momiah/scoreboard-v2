@@ -1,7 +1,7 @@
 import React from "react";
 import type { ImageSourcePropType } from "react-native";
 import styled from "styled-components/native";
-import { getLadderGameCpLines } from "@shared/helpers";
+import { DECISIVE_WIN_MARGIN, getLadderGameCpLines } from "@shared/helpers";
 import type { LadderGameCpLine } from "@shared/helpers";
 import type { LadderGameCp } from "@shared/types";
 
@@ -36,12 +36,12 @@ const describeLine = (line: LadderGameCpLine, won: boolean): LineView => {
     case "upset":
       return {
         label: won ? "Upset" : "Rank gap",
-        detail: won ? "beat a higher-ranked side" : "lost to a lower-ranked side",
+        detail: `×${line.multiplier}`,
       };
     case "assassin":
       return {
         label: "Assassin",
-        detail: won ? "won by 10+" : "lost by 10+",
+        detail: `${won ? "won" : "lost"} by ${DECISIVE_WIN_MARGIN}+ · ×${line.multiplier}`,
         icon: medalIcons.demon_win,
       };
     case "longDistance":
@@ -78,7 +78,7 @@ export const GameCpStrip: React.FC<{
 };
 
 export const GameCpBreakdown: React.FC<{ cp: LadderGameCp }> = ({ cp }) => {
-  const won = cp.streakCount > 0;
+  const won = cp.baseXp > 0;
   const lines = getLadderGameCpLines(cp);
   return (
     <BreakdownCard testID="game-cp-breakdown">

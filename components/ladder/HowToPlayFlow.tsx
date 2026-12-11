@@ -18,7 +18,7 @@ import {
   DECISIVE_WIN_XP_MULTIPLIER,
   getWinStreakXpMultiplier,
   WIN_STREAK_MEDALS,
-  RANK_GAP_XP,
+  RANK_GAP_XP_MULTIPLIERS,
   LADDER_MATCH_BEST_OF_OPTIONS,
   LADDER_PLAYOFF_SIZES,
   LADDER_PLAYOFF_TIE_DAYS,
@@ -358,7 +358,7 @@ const HowToPlayFlow: React.FC<HowToPlayFlowProps> = ({
                         {" and win "}
                         <Accent
                           gold
-                        >{`up to ${UPSET_MAX_MULTIPLIER} your CP`}</Accent>
+                        >{`up to ${UPSET_MAX_MULTIPLIER} bonus CP`}</Accent>
                         {"."}
                       </>
                     ),
@@ -373,7 +373,7 @@ const HowToPlayFlow: React.FC<HowToPlayFlowProps> = ({
                         {" and "}
                         <Accent
                           red
-                        >{`lose up to ${UPSET_MAX_MULTIPLIER} your CP`}</Accent>
+                        >{`lose up to ${UPSET_MAX_MULTIPLIER} extra CP`}</Accent>
                         {"."}
                       </>
                     ),
@@ -1323,7 +1323,7 @@ const FinalsPage: React.FC<{
   );
 };
 
-const UPSET_MAX_MULTIPLIER = `${RANK_GAP_XP.MAX_MULTIPLIER}×`;
+const UPSET_MAX_MULTIPLIER = `${RANK_GAP_XP_MULTIPLIERS[0].multiplier}×`;
 
 /** An Assassin's winning margin, worded for the sport. */
 const DECISIVE_WIN_LEAD = `${DECISIVE_WIN_MARGIN}\u2011point lead`;
@@ -1416,7 +1416,7 @@ const AchievementMedalsPage: React.FC = () => {
       </BeatList>
       <Reveal order={2 + MEDAL_GUIDE.length}>
         <FootNote>
-          {`Losses work a similar way: a losing streak, or an opponent's ${DECISIVE_WIN_LEAD}, multiplies the CP you lose.`}
+          {`Each × adds that many wins' CP on top. Losing streaks and ${DECISIVE_WIN_MARGIN}\u2011point defeats cost extra CP.`}
         </FootNote>
       </Reveal>
     </ScrollView>

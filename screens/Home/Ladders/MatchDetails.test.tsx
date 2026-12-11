@@ -87,6 +87,8 @@ const renderWith = (current: Record<string, unknown>, userId = "u1") => {
             onUpdate([current]);
             return () => {};
           },
+          fetchLadderParticipants: async () => [],
+          fetchLadderTeams: async () => [],
         }}
       >
         <MatchDetails />

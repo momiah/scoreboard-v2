@@ -6,9 +6,8 @@ import {
   LADDER_MATCH_STATUS,
   LADDER_STATUS,
   BOUNTY_XP,
-  GAME_XP_BASE,
   buildLadderParticipant,
-  getWinStreakXpMultiplier,
+  computeGameXp,
   planLadderGameApproval,
 } from "@shared";
 import {
@@ -58,7 +57,14 @@ const matchWinRunFields = (matches = BOUNTY_XP[0].streak) => {
   const margin = WINNING_SCORE - LOSING_SCORE;
   let competitionXP = 0;
   for (let streak = 1; streak <= games; streak += 1) {
-    competitionXP += GAME_XP_BASE.WIN * getWinStreakXpMultiplier(streak);
+    competitionXP += computeGameXp({
+      streakType: "W",
+      streakCount: streak,
+      combinedWinnerXp: competitionXP,
+      combinedLoserXp: competitionXP,
+      winnerScore: WINNING_SCORE,
+      loserScore: LOSING_SCORE,
+    }).finalXp;
   }
   return {
     competitionXP,

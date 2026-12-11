@@ -26,7 +26,7 @@ const MatchBonusPills: React.FC<MatchBonusPillsProps> = ({
   testID,
 }) => (
   <Row testID={testID}>
-    {bonuses.distanceMultiplier > 1 && (
+    {bonuses.distanceMultiplier > 0 && (
       <DistancePill testID={testID ? `${testID}-distance` : undefined}>
         <Icon source={medalIcons.long_distance} />
         <DistanceValue>

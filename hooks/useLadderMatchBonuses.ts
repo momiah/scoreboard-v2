@@ -31,7 +31,7 @@ const OPEN_STATUSES: string[] = [
 export const hasLadderMatchBonus = (
   bonuses: LadderMatchBonuses | null | undefined,
 ): bonuses is LadderMatchBonuses =>
-  !!bonuses && (bonuses.distanceMultiplier > 1 || bonuses.bountyXp > 0);
+  !!bonuses && (bonuses.distanceMultiplier > 0 || bonuses.bountyXp > 0);
 
 export const buildEntrants = (
   isDoubles: boolean,

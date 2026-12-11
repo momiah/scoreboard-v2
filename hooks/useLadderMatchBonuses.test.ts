@@ -36,7 +36,7 @@ const singles = buildEntrants(false, "me", [
 describe("getMatchBonusesForUser", () => {
   it("prices a posted singles match against the poster", () => {
     const bonuses = getMatchBonusesForUser(match(), false, "me", singles);
-    expect(bonuses?.distanceMultiplier).toBe(2);
+    expect(bonuses?.distanceMultiplier).toBe(1);
     expect(bonuses?.bountyXp).toBe(80);
   });
 
@@ -121,7 +121,7 @@ describe("getMatchBonusesForUser", () => {
       "me",
       doubles,
     );
-    expect(bonuses?.distanceMultiplier).toBe(3);
+    expect(bonuses?.distanceMultiplier).toBe(2);
     expect(bonuses?.bountyXp).toBe(50);
   });
 });

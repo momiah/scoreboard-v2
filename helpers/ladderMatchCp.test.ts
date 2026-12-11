@@ -9,11 +9,14 @@ import {
 
 const cp = (finalXp: number, streakCount: number): LadderGameCp => ({
   streakCount,
-  streakXp: finalXp,
+  baseXp: finalXp,
+  streakMultiplier: 0,
+  streakBonus: 0,
+  rankMultiplier: 0,
   rankXp: 0,
   demonBonus: 0,
+  distanceMultiplier: 0,
   distanceBonus: 0,
-  distanceMultiplier: 1,
   finalXp,
 });
 
@@ -28,7 +31,11 @@ const singlesGame = (breakdown?: Record<string, LadderGameCp>): Game =>
 const match = (games: Game[], bounty: Record<string, number> = {}) =>
   ({
     games,
-    matchBonuses: { distanceMiles: null, distanceMultiplier: 1, bountyXp: bounty },
+    matchBonuses: {
+      distanceMiles: null,
+      distanceMultiplier: 0,
+      bountyXp: bounty,
+    },
   }) as unknown as LadderMatch;
 
 describe("ladder match CP", () => {
@@ -65,7 +72,9 @@ describe("ladder match CP", () => {
   });
 
   it("has no total for a match scored before breakdowns were saved", () => {
-    expect(getUserLadderMatchCp(match([singlesGame()]), "user", true)).toBeNull();
+    expect(
+      getUserLadderMatchCp(match([singlesGame()]), "user", true),
+    ).toBeNull();
   });
 
   it("formats signed CP", () => {
