@@ -107,7 +107,7 @@ export const GameCpBreakdown: React.FC<{ cp: LadderGameCp }> = ({ cp }) => {
         </SummaryTotal>
       </Row>
       <Note>
-        Match bonuses, like a bounty, show on the match card in Match Details.
+        Bounty CP is a match bonus, so it shows on the match card, not here.
       </Note>
     </BreakdownCard>
   );
