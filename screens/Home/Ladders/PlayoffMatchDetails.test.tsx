@@ -51,6 +51,13 @@ jest.mock(
   "../../../components/ChatRoom/ChatRoom",
   () => (props: Record<string, unknown>) => mockChatRoom(props),
 );
+const mockCompetitionVideos = jest.fn<null, [Record<string, unknown>]>(
+  () => null,
+);
+jest.mock(
+  "../../../components/Feed/CompetitionVideos",
+  () => (props: Record<string, unknown>) => mockCompetitionVideos(props),
+);
 const mockHomeCourt = jest.fn();
 jest.mock("../../../hooks/useLadderHomeCourt", () => ({
   useLadderHomeCourt: () => mockHomeCourt(),
@@ -418,6 +425,29 @@ describe("PlayoffMatchDetails", () => {
     fireEvent.press(spectator.getByTestId("playoff-match-tab-Chat Room"));
     expect(mockChatRoom.mock.calls.at(-1)?.[0]).toMatchObject({
       userRole: "user",
+    });
+  });
+
+  it("shows both matches' game videos on the Videos tab, match 1 first", () => {
+    const { getByTestId } = renderScreen({
+      userId: "stranger",
+      tie: baseTie(),
+      matches: [
+        leg(2, { games: [{ gameId: "r1-s0-leg2-g1" }] }),
+        leg(1, {
+          ladderMatchId: "r1-s0-leg1-old",
+          matchStatus: "cancelled",
+          games: [{ gameId: "r1-s0-leg1-old-g1" }],
+        }),
+        leg(1, {
+          games: [{ gameId: "r1-s0-leg1-g1" }, { gameId: "r1-s0-leg1-g2" }],
+        }),
+      ],
+    });
+    fireEvent.press(getByTestId("playoff-match-tab-Videos"));
+    expect(mockCompetitionVideos.mock.calls.at(-1)?.[0]).toMatchObject({
+      competitionId: "L1",
+      gameIds: ["r1-s0-leg1-g1", "r1-s0-leg1-g2", "r1-s0-leg2-g1"],
     });
   });
 

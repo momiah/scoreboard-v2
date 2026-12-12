@@ -1,0 +1,22 @@
+appId: com.courtchamp
+onFlowStart:
+  - runFlow: ../login.yaml
+---
+- runFlow:
+    file: ../utilities/playoffs/harness.yaml
+    env:
+      BUTTON: "maestro-seed-ladder-videos-none"
+
+- runFlow: ../utilities/ladders/open-match-videos-tab.yaml
+- extendedWaitUntil:
+    visible:
+      id: "competition-videos-empty"
+    timeout: 15000
+- assertVisible: "No videos have been uploaded for this match yet."
+
+- runFlow: ../utilities/ladders/open-ladder-videos-tab.yaml
+- extendedWaitUntil:
+    visible:
+      id: "competition-videos-empty"
+    timeout: 15000
+- assertVisible: "No videos have been uploaded for this ladder yet."

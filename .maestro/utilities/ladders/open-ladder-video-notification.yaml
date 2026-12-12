@@ -1,0 +1,17 @@
+appId: com.courtchamp
+---
+- tapOn:
+    id: "tab-competitions"
+- tapOn:
+    id: "competitions-notifications-button"
+- extendedWaitUntil:
+    visible: ".*uploaded a video for your game in Maestro Videos Ladder.*"
+    timeout: 15000
+- tapOn: ".*uploaded a video for your game in Maestro Videos Ladder.*"
+- extendedWaitUntil:
+    visible:
+      id: "game-screen-approval"
+    timeout: 15000
+- assertVisible: ".*Approve this game.*"
+- assertVisible:
+    id: "game-video-maestro-videos-match-g1_maestro-videos-opponent"
