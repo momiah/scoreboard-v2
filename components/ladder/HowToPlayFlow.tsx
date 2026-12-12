@@ -1,10 +1,4 @@
-import React, {
-  useContext,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
+import React, { useContext, useEffect, useMemo, useRef, useState } from "react";
 import {
   Animated,
   Easing,
@@ -26,7 +20,7 @@ import {
   DECISIVE_WIN_XP_MULTIPLIER,
   getWinStreakXpMultiplier,
   WIN_STREAK_MEDALS,
-  RANK_GAP_XP,
+  RANK_GAP_XP_MULTIPLIERS,
   LADDER_MATCH_BEST_OF_OPTIONS,
   LADDER_PLAYOFF_SIZES,
   LADDER_PLAYOFF_TIE_DAYS,
@@ -363,7 +357,7 @@ const HowToPlayFlow: React.FC<HowToPlayFlowProps> = ({
                         {" and win "}
                         <Accent
                           gold
-                        >{`up to ${UPSET_MAX_MULTIPLIER} your CP`}</Accent>
+                        >{`up to ${UPSET_MAX_MULTIPLIER} bonus CP`}</Accent>
                         {"."}
                       </>
                     ),
@@ -378,7 +372,7 @@ const HowToPlayFlow: React.FC<HowToPlayFlowProps> = ({
                         {" and "}
                         <Accent
                           red
-                        >{`lose up to ${UPSET_MAX_MULTIPLIER} your CP`}</Accent>
+                        >{`lose up to ${UPSET_MAX_MULTIPLIER} extra CP`}</Accent>
                         {"."}
                       </>
                     ),
@@ -1210,7 +1204,9 @@ const PlayoffsPage: React.FC<PlayoffsPageProps> = ({
                   {row.playoffSpots}
                 </TableCell>
                 {isPaid ? (
-                  <TableCell highlighted={isCurrent}>{row.inTheMoney}</TableCell>
+                  <TableCell highlighted={isCurrent}>
+                    {row.inTheMoney}
+                  </TableCell>
                 ) : null}
               </TableRow>
             </Reveal>
@@ -1385,7 +1381,7 @@ const FinalsPage: React.FC<{
   );
 };
 
-const UPSET_MAX_MULTIPLIER = `${RANK_GAP_XP.MAX_MULTIPLIER}×`;
+const UPSET_MAX_MULTIPLIER = `${RANK_GAP_XP_MULTIPLIERS[0].multiplier}×`;
 
 /** An Assassin's winning margin, worded for the sport. */
 const DECISIVE_WIN_LEAD = `${DECISIVE_WIN_MARGIN}\u2011point lead`;
@@ -1457,7 +1453,8 @@ const AchievementMedalsPage: React.FC = () => {
       </BeatList>
       <Reveal order={2 + MEDAL_GUIDE.length}>
         <FootNote>
-          {`Losses work a similar way: a losing streak, or an opponent's ${DECISIVE_WIN_LEAD}, multiplies the CP you lose.`}
+          Each bonus is applied as a multiplier top-up. Losing also applies
+          multipliers, except for long-distance losses.
         </FootNote>
       </Reveal>
     </ScrollView>
