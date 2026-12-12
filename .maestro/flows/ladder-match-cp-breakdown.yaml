@@ -46,22 +46,75 @@ onFlowStart:
 - takeScreenshot: cp-breakdown-match-details
 - scrollUntilVisible:
     element:
-      id: "ladder-game-.*"
-      text: ".*CP earned.*"
-      index: 1
+      id: "ladder-game-maestro-hc-bonus-done-g1"
     direction: DOWN
 - assertVisible:
-    id: "ladder-game-.*"
-    text: ".*CP earned.*\\+[0-9.]+ CP.*"
-    index: 0
-- assertVisible:
-    id: "ladder-game-.*"
-    text: ".*CP earned.*\\+[0-9.]+ CP.*"
-    index: 1
+    id: "ladder-game-maestro-hc-bonus-done-g1"
+    text: ".*CP earned.*−[0-9.]+ CP.*"
 - takeScreenshot: cp-breakdown-game-lobby
+- swipe:
+    start: 50%, 45%
+    end: 50%, 70%
 - tapOn:
-    id: "ladder-game-.*"
-    index: 1
+    id: "ladder-game-maestro-hc-bonus-done-g1"
+- extendedWaitUntil:
+    visible:
+      id: "game-screen-tab-CP Breakdown"
+    timeout: 20000
+- tapOn:
+    id: "game-screen-tab-CP Breakdown"
+- extendedWaitUntil:
+    visible:
+      id: "game-cp-breakdown"
+    timeout: 10000
+- assertVisible:
+    id: "game-cp-line-loss"
+- assertVisible:
+    id: "game-cp-line-assassin"
+- assertVisible: ".*lost by.*"
+- assertVisible: "−${MAESTRO_GAME_LOSS_CP}"
+- assertNotVisible: "-${MAESTRO_GAME_LOSS_CP}"
+- assertVisible:
+    id: "game-cp-breakdown-total"
+    text: "−[0-9.]+ CP"
+- takeScreenshot: cp-breakdown-game-loss
+- tapOn:
+    id: "game-screen-back"
+- scrollUntilVisible:
+    element:
+      id: "ladder-game-maestro-hc-bonus-done-g2"
+    direction: DOWN
+    centerElement: true
+- assertVisible:
+    id: "ladder-game-maestro-hc-bonus-done-g2"
+    text: ".*CP earned.*\\+[0-9.]+ CP.*"
+- tapOn:
+    id: "ladder-game-maestro-hc-bonus-done-g2"
+- extendedWaitUntil:
+    visible:
+      id: "game-screen-tab-CP Breakdown"
+    timeout: 20000
+- tapOn:
+    id: "game-screen-tab-CP Breakdown"
+- extendedWaitUntil:
+    visible:
+      id: "game-cp-breakdown"
+    timeout: 10000
+- assertVisible:
+    id: "game-cp-line-upset"
+- takeScreenshot: cp-breakdown-game-upset-on-negative-cp
+- tapOn:
+    id: "game-screen-back"
+- scrollUntilVisible:
+    element:
+      id: "ladder-game-maestro-hc-bonus-done-g3"
+    direction: DOWN
+    centerElement: true
+- assertVisible:
+    id: "ladder-game-maestro-hc-bonus-done-g3"
+    text: ".*CP earned.*\\+[0-9.]+ CP.*"
+- tapOn:
+    id: "ladder-game-maestro-hc-bonus-done-g3"
 - extendedWaitUntil:
     visible:
       id: "game-screen-tab-CP Breakdown"

@@ -442,7 +442,10 @@ const GameScreen: React.FC = () => {
           <>
             {/* ── Header ── */}
             <Header>
-              <BackButton onPress={() => navigation.goBack()}>
+              <BackButton
+                testID="game-screen-back"
+                onPress={() => navigation.goBack()}
+              >
                 <Ionicons name="chevron-back" size={24} color="white" />
               </BackButton>
               <CompetitionName numberOfLines={1}>

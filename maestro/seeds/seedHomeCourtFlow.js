@@ -6,6 +6,7 @@ import {
   LADDER_MATCH_STATUS,
   LADDER_STATUS,
   BOUNTY_XP,
+  DECISIVE_WIN_MARGIN,
   buildLadderParticipant,
   computeGameXp,
   planLadderGameApproval,
@@ -87,25 +88,35 @@ const matchWinRunFields = (matches = BOUNTY_XP[0].streak) => {
   };
 };
 
-const reportedGame = (game, { winner, loser, at, posterId }) => {
+const reportedGame = (
+  game,
+  {
+    winner,
+    loser,
+    at,
+    posterId,
+    winningScore = WINNING_SCORE,
+    losingScore = LOSING_SCORE,
+  },
+) => {
   const winnerIsPoster = winner.userId === posterId;
   const winnerSide = {
     player1: toPlayer(winner),
     player2: null,
-    score: WINNING_SCORE,
+    score: winningScore,
   };
   const loserSide = {
     player1: toPlayer(loser),
     player2: null,
-    score: LOSING_SCORE,
+    score: losingScore,
   };
   return {
     ...game,
     team1: winnerIsPoster ? winnerSide : loserSide,
     team2: winnerIsPoster ? loserSide : winnerSide,
     gamescore: winnerIsPoster
-      ? `${WINNING_SCORE}-${LOSING_SCORE}`
-      : `${LOSING_SCORE}-${WINNING_SCORE}`,
+      ? `${winningScore}-${losingScore}`
+      : `${losingScore}-${winningScore}`,
     date: moment(at).format("DD-MM-YYYY"),
     reportedAt: at,
     reportedTime: moment(at).format("HH:mm"),
@@ -113,12 +124,12 @@ const reportedGame = (game, { winner, loser, at, posterId }) => {
       winner: {
         team: winnerIsPoster ? "Team 1" : "Team 2",
         players: [winner.userId],
-        score: WINNING_SCORE,
+        score: winningScore,
       },
       loser: {
         team: winnerIsPoster ? "Team 2" : "Team 1",
         players: [loser.userId],
-        score: LOSING_SCORE,
+        score: losingScore,
       },
     },
     approvalStatus: "Pending",
@@ -130,11 +141,12 @@ const reportedGame = (game, { winner, loser, at, posterId }) => {
 };
 
 /**
- * Plays a best-of-3 match the winner takes 2-0 through the shared
+ * Plays a best-of-3 match the winner takes 2-1 through the shared
  * planLadderGameApproval, so the match, its recorded bonuses and both
- * participants come out as production would have written them.
+ * participants come out as production would have written them. The winner
+ * loses game 1 by the Assassin margin, then wins games 2 and 3 on negative CP.
  */
-const playMatchWonTwoNil = async ({
+const playMatchWonTwoOne = async ({
   match,
   winner,
   loser,
@@ -147,14 +159,26 @@ const playMatchWonTwoNil = async ({
     ...player,
     profileDetail: baselineProfileDetail(500),
   }));
-  for (let index = 0; index < GAMES_WON_PER_MATCH; index += 1) {
+  const results = [
+    {
+      matchWinnerWins: false,
+      losingScore: WINNING_SCORE - DECISIVE_WIN_MARGIN,
+    },
+    { matchWinnerWins: true, losingScore: LOSING_SCORE },
+    { matchWinnerWins: true, losingScore: LOSING_SCORE },
+  ];
+  for (let index = 0; index < results.length; index += 1) {
+    const { matchWinnerWins, losingScore } = results[index];
+    const gameWinner = matchWinnerWins ? winner : loser;
+    const gameLoser = matchWinnerWins ? loser : winner;
     const at = new Date(playedAt.getTime() + (index + 1) * 15 * 60 * 1000);
     const games = [...current.games];
     games[index] = reportedGame(games[index], {
-      winner,
-      loser,
+      winner: gameWinner,
+      loser: gameLoser,
       at,
       posterId: match.createdBy,
+      losingScore,
     });
     current = {
       ...current,
@@ -164,7 +188,11 @@ const playMatchWonTwoNil = async ({
     const plan = await planLadderGameApproval({
       match: current,
       gameId: games[index].gameId,
-      actor: { kind: "user", userId: loser.userId, username: loser.username },
+      actor: {
+        kind: "user",
+        userId: gameLoser.userId,
+        username: gameLoser.username,
+      },
       ladderStatus: LADDER_STATUS.REGISTRATION_CLOSED,
       participants: currentParticipants,
       users,
@@ -305,7 +333,7 @@ export const seedHomeCourtFlow = async ({
     );
 
     const playedAt = moment().subtract(2, "days").hour(18).startOf("hour");
-    const { match, participants } = await playMatchWonTwoNil({
+    const { match, participants } = await playMatchWonTwoOne({
       match: {
         ...postedMatchDocument({
           matchId: MAESTRO_HC_BONUS_DONE_MATCH_ID,

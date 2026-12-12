@@ -92,7 +92,9 @@ export const GameCpBreakdown: React.FC<{ cp: LadderGameCp }> = ({ cp }) => {
               {view.detail ? <RowDetail>{view.detail}</RowDetail> : null}
             </RowLeft>
             <RowValue bonus={index > 0} negative={line.value < 0}>
-              {index > 0 ? formatSignedCp(line.value) : line.value}
+              {index > 0 || line.value < 0
+                ? formatSignedCp(line.value)
+                : line.value}
             </RowValue>
           </Row>
         );
