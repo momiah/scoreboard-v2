@@ -1,0 +1,20 @@
+appId: com.courtchamp
+---
+- tapOn:
+    id: "tab-home"
+- scrollUntilVisible:
+    element:
+      id: "top-player-1"
+    direction: DOWN
+- tapOn:
+    id: "top-player-1"
+- extendedWaitUntil:
+    visible:
+      id: "profile-cp"
+    timeout: 20000
+- extendedWaitUntil:
+    visible: ".*Error updating profile view count.*"
+    timeout: 5000
+    optional: true
+- assertNotVisible: ".*Error updating profile view count.*"
+- assertNotVisible: ".*Missing or insufficient permissions.*"

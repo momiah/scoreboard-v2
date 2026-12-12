@@ -19,6 +19,7 @@ import {
   query,
   limit as limitQuery,
   orderBy,
+  increment,
 } from "firebase/firestore";
 import { db, auth } from "../services/firebase.config";
 import { deleteUser } from "firebase/auth";
@@ -636,18 +637,11 @@ const UserProvider = ({ children }) => {
 
   const profileViewCount = async (profileUserId) => {
     try {
-      const viewerId = await AsyncStorage.getItem("userId");
+      const viewerId = auth.currentUser?.uid;
+      if (!viewerId || viewerId === profileUserId) return;
 
-      // Don't count if user is viewing their own profile
-      if (viewerId === profileUserId) return;
-
-      const userRef = doc(db, "users", profileUserId);
-
-      const userDoc = await getDoc(userRef);
-      const currentViews = userDoc.data().profileViews || 0;
-
-      await updateDoc(userRef, {
-        profileViews: currentViews + 1,
+      await updateDoc(doc(db, "users", profileUserId), {
+        profileViews: increment(1),
       });
     } catch (error) {
       console.error("Error updating profile view count:", error);
