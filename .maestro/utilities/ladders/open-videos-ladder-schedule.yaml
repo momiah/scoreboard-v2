@@ -1,0 +1,14 @@
+appId: com.courtchamp
+---
+- tapOn:
+    id: "tab-competitions"
+- tapOn:
+    id: "competitions-notifications-button"
+- extendedWaitUntil:
+    visible: ".*Filmer accepted your ladder match.*"
+    timeout: 15000
+- tapOn: ".*Filmer accepted your ladder match.*"
+- extendedWaitUntil:
+    visible:
+      id: "schedule-card-maestro-videos-match"
+    timeout: 15000
