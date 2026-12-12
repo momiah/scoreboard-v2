@@ -24,6 +24,7 @@ const TopPlayers = ({ topPlayers }) => {
       return (
         <PlayerRow
           key={player.userId}
+          testID={`top-player-${index}`}
           onPress={() => {
             navigation.navigate("UserProfile", {
               userId: player.userId,
