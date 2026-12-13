@@ -2,6 +2,7 @@ import { LADDER_MATCH_STATUS, LADDER_TYPE } from "courtchamps-shared/types";
 import {
   buildLadderParticipant,
   createTeam,
+  GAME_XP_BASE,
   normalizeTeamKey,
   notificationTypes,
 } from "courtchamps-shared";
@@ -320,7 +321,9 @@ describe("runAutoApproveLadderGames", () => {
       totalPointDifference: -12,
       competitionXP: 0,
     });
-    expect(updateByPath(batch, "users/me").profileDetail.XP).toBe(62.5);
+    expect(updateByPath(batch, "users/me").profileDetail.XP).toBe(
+      100 + 2 * GAME_XP_BASE.LOSS,
+    );
   });
 
   it("leaves a pending game alone before the 24h window", async () => {

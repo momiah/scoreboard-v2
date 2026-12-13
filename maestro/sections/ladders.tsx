@@ -1436,6 +1436,17 @@ const LadderButtons = memo(({ currentUser }: { currentUser: UserProfile }) => (
           }),
       },
       {
+        id: "maestro-seed-match-bonus-flow",
+        label: "Seed Match Bonus Flow (Far Opponent On A Run)",
+        title: "Seeded",
+        run: () =>
+          seedHomeCourtFlow({
+            testUser: currentUser,
+            homeCourt: HOME_COURT_VARIANT.SET,
+            bonusOpponent: true,
+          }),
+      },
+      {
         id: "maestro-seed-home-court-flow-playoffs-started",
         label: "Seed Home Court Flow (Playoffs Started)",
         title: "Seeded",

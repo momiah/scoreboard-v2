@@ -18,6 +18,8 @@ import type { Ladder, LadderMatch } from "@shared/types";
 
 import { useLadderJoin } from "../../../../hooks/useLadderJoin";
 import { useLadderHomeCourt } from "../../../../hooks/useLadderHomeCourt";
+import { useLadderMatchBonuses } from "../../../../hooks/useLadderMatchBonuses";
+import { UserContext } from "../../../../context/UserContext";
 import { LadderContext } from "../../../../context/LadderContext";
 import { PopupContext } from "../../../../context/PopupContext";
 import { getOpenMatchmakingMatches } from "../../../../helpers/ladderScheduleMatches";
@@ -52,6 +54,8 @@ const Matchmaking: React.FC<MatchmakingProps> = ({ ladder }) => {
   const navigation = useNavigation<NavigationProp<ParamListBase>>();
   const { subscribeToLadderMatches } = useContext(LadderContext);
   const { showBottomToast } = useContext(PopupContext);
+  const { currentUser } = useContext(UserContext);
+  const bonusesFor = useLadderMatchBonuses(ladder, currentUser?.userId);
 
   const [postModalVisible, setPostModalVisible] = useState(false);
   const [acceptModalVisible, setAcceptModalVisible] = useState(false);
@@ -210,6 +214,7 @@ const Matchmaking: React.FC<MatchmakingProps> = ({ ladder }) => {
             testID={`matchmaking-card-${match.ladderMatchId}`}
             match={match}
             onPress={handleAcceptPress}
+            bonuses={bonusesFor(match)}
           />
         ))}
       </List>

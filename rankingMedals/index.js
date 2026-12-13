@@ -15,6 +15,8 @@ const highQualityMedals = {
   win_streak_5: require("./winStreak5.png"),
   win_streak_7: require("./winStreak7.png"),
   demon_win: require("./assassin.png"),
+  long_distance: require("./longDistance.png"),
+  bounty: require("./bounty.png"),
 };
 
 const lowQualityMedals = {
@@ -22,6 +24,8 @@ const lowQualityMedals = {
   win_streak_5: require("./ranking/micro-rank-icons/micro-winStreak5.png"),
   win_streak_7: require("./ranking/micro-rank-icons/micro-winStreak7.png"),
   demon_win: require("./ranking/micro-rank-icons/micro-assassin.png"),
+  long_distance: require("./ranking/micro-rank-icons/micro-longDistance.png"),
+  bounty: require("./ranking/micro-rank-icons/micro-bounty.png"),
 };
 
 const gameMedals = canHandleHighQualityImages()
