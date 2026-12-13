@@ -54,6 +54,7 @@ export const buildNotification = async <K extends NotificationKey>({
   type,
   data,
   createdAt,
+  override,
 }: {
   key: K;
   vars: NotificationVars<K>;
@@ -62,11 +63,12 @@ export const buildNotification = async <K extends NotificationKey>({
   type?: string;
   data?: Notification["data"];
   createdAt?: Notification["createdAt"];
+  override?: NotificationTemplateOverride | null;
 }): Promise<Notification | null> => {
   const rendered = renderNotification(
     key,
     vars,
-    await getNotificationOverride(key),
+    override === undefined ? await getNotificationOverride(key) : override,
   );
   if (!rendered) return null;
   return {
