@@ -150,7 +150,9 @@ const GameVideoCard: React.FC<GameVideoCardProps> = ({
   if (isLoading || !video) return <GameVideoCardSkeleton />;
 
   return (
-    <CardContainer>
+    <CardContainer
+      testID={`game-video-${video.gameId}_${video.postedBy.userId}`}
+    >
       {/* ── Header ── */}
       {showHeader && (
         <HeaderRow>

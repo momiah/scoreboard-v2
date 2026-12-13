@@ -124,6 +124,19 @@ section's cleanup.
   tie-chat assertion. Notification ids start `maestro-po-` and the backend's
   start with the ladder id, so cleanup removes them.
 
+- `seeds/seedLadderVideos.js` — the ladder and match Videos tabs. A running
+  singles ladder with two accepted matches played today: the test user's match
+  has game 1 (the opponent's video) and game 2 (the test user's video)
+  reported, and a match between two fixture players has game 1 reported with a
+  video. Video docs are written as `updateGameVideoUrl` writes them
+  (`{gameId}_{userId}`, after the game was reported, the game's `videoCount`
+  bumped), with the "uploaded a video" notification. `withVideos: false`
+  leaves every game without one, and `withoutMatchIds` writes the videos and
+  the notification as production did before they carried the match id.
+  `seedLadderPlayoffVideos` runs the playoff match seed at `leg1Complete` and
+  posts a video on match 1's first two games of the test user's tie. Removed by
+  `cleanupLadderVideosTestData`, which `cleanupLadderTestData` runs.
+
 Ladder seeds also check that:
 
 - matches are played inside their tie's window (start to deadline), and a tie

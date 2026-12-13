@@ -50,3 +50,26 @@ export const getOpenMatchmakingMatches = (
     return dayStartMs == null || dayStartMs >= todayStartMs;
   });
 };
+
+const matchSortMs = (match: LadderMatch): number | null =>
+  getMatchStart(match)?.getTime() ?? matchDayStartMs(match.matchDate);
+
+export const sortScheduleMatches = (
+  matches: LadderMatch[],
+  now: Date = new Date(),
+): LadderMatch[] => {
+  const todayStartMs = new Date(
+    now.getFullYear(),
+    now.getMonth(),
+    now.getDate(),
+  ).getTime();
+  const keyed = matches.map((match) => ({ match, ms: matchSortMs(match) }));
+  const upcoming = keyed
+    .filter(({ ms }) => ms != null && ms >= todayStartMs)
+    .sort((a, b) => (a.ms as number) - (b.ms as number));
+  const past = keyed
+    .filter(({ ms }) => ms != null && ms < todayStartMs)
+    .sort((a, b) => (b.ms as number) - (a.ms as number));
+  const undated = keyed.filter(({ ms }) => ms == null);
+  return [...upcoming, ...past, ...undated].map(({ match }) => match);
+};

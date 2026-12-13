@@ -41,13 +41,14 @@ import { useLadderSeasonClose } from "../../../hooks/useLadderSeasonClose";
 import GameLobby from "../../../components/ladder/GameLobby";
 import LobbyTabs from "../../../components/ladder/LobbyTabs";
 import MatchCard from "../../../components/ladder/MatchCard";
+import CompetitionVideos from "../../../components/Feed/CompetitionVideos";
 import { LocationVerifierModal } from "../../../components/Modals/MatchCheckinModal";
 import { buildCourtMapsUrl } from "../../../helpers/courtMapsUrl";
 import { useForfeitLabel } from "../../../helpers/useForfeitLabel";
 import { isLadderMatchCalledOff } from "../../../helpers/ladderMatchCancellation";
 import { useLadderMatchBonuses } from "../../../hooks/useLadderMatchBonuses";
 
-type LobbyTab = "Chat Room" | "Game Lobby";
+type LobbyTab = "Chat Room" | "Game Lobby" | "Videos";
 
 interface MatchDetailsParams {
   ladderId: string;
@@ -61,8 +62,8 @@ interface MatchDetailsParams {
   tab?: LobbyTab;
 }
 
-const TABS: LobbyTab[] = ["Chat Room", "Game Lobby"];
-const PLAYOFF_TABS: LobbyTab[] = ["Game Lobby"];
+const TABS: LobbyTab[] = ["Chat Room", "Game Lobby", "Videos"];
+const PLAYOFF_TABS: LobbyTab[] = ["Game Lobby", "Videos"];
 
 const MatchDetails: React.FC = () => {
   const navigation = useNavigation<NavigationProp<ParamListBase>>();
@@ -138,6 +139,11 @@ const MatchDetails: React.FC = () => {
     [ladderId, matchId],
   );
 
+  const gameIds = useMemo(
+    () => (match?.games ?? []).map((game) => game.gameId).filter(Boolean),
+    [match?.games],
+  );
+
   const forfeitLabel = useForfeitLabel(match, ladderId);
   const seasonClose = useLadderSeasonClose(ladderId);
   const bonusesFor = useLadderMatchBonuses(
@@ -174,6 +180,9 @@ const MatchDetails: React.FC = () => {
     if (!selfCheckedIn) setCheckinModalVisible(true);
   };
   const handleCheckedIn = () => {};
+  const tabs = match.playoffTieId ? PLAYOFF_TABS : TABS;
+  const activeTab = tabs.includes(selectedTab) ? selectedTab : "Game Lobby";
+
   const checkinControl =
     isParticipant && (isAccepted || isCompleted)
       ? { checkedIn: selfCheckedIn, onPress: handleCheckin }
@@ -211,6 +220,7 @@ const MatchDetails: React.FC = () => {
           forfeitLabel={forfeitLabel}
           currentUserId={userId}
           bonuses={bonusesFor(match)}
+          showCourtFee={false}
           testID="match-details-card"
         />
       </Header>
@@ -241,13 +251,19 @@ const MatchDetails: React.FC = () => {
       />
 
       <LobbyTabs
-        tabs={match.playoffTieId ? PLAYOFF_TABS : TABS}
-        selected={selectedTab}
+        tabs={tabs}
+        selected={activeTab}
         onSelect={setSelectedTab}
         testIDPrefix="match-details-tab"
       />
 
-      {selectedTab === "Game Lobby" || match.playoffTieId ? (
+      {activeTab === "Videos" ? (
+        <CompetitionVideos
+          competitionId={ladderId}
+          gameIds={gameIds}
+          emptyText="No videos have been uploaded for this match yet."
+        />
+      ) : activeTab === "Game Lobby" ? (
         <GameLobby
           ladderId={ladderId}
           ladderName={ladderName}

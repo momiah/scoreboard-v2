@@ -101,6 +101,8 @@ const NotificationRow = ({
         date: item.data?.date,
         team1: item.data?.team1,
         team2: item.data?.team2,
+        ladderId: item.data?.ladderId,
+        matchId: item.data?.matchId,
       },
     };
 

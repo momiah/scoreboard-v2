@@ -6,6 +6,12 @@ onFlowStart:
     file: ../utilities/harness.yaml
     env:
       BUTTON: "maestro-seed-competitions-ladder-playable"
+- runFlow:
+    when:
+      notVisible:
+        id: "tab-competitions"
+    commands:
+      - hideKeyboard
 - tapOn:
     id: "tab-competitions"
 - extendedWaitUntil:
@@ -32,3 +38,6 @@ onFlowStart:
     visible:
       id: "match-details"
     timeout: 20000
+- assertVisible:
+    id: "match-details-card"
+- assertNotVisible: ".*[Cc]ourt [Ff]ee.*"

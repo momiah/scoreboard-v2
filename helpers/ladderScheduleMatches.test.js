@@ -1,6 +1,7 @@
 import {
   getMyScheduleMatches,
   getOpenMatchmakingMatches,
+  sortScheduleMatches,
 } from "./ladderScheduleMatches";
 
 const makeMatch = (overrides = {}) => ({
@@ -138,5 +139,87 @@ describe("getOpenMatchmakingMatches", () => {
     expect(
       getOpenMatchmakingMatches(matches, NOW).map((m) => m.ladderMatchId),
     ).toEqual(["bad"]);
+  });
+});
+
+describe("sortScheduleMatches", () => {
+  const now = new Date(2025, 4, 10, 15, 0);
+  const ids = (list) => list.map((m) => m.ladderMatchId);
+
+  it("puts today first, later days below, then past days most recent first", () => {
+    const matches = [
+      makeMatch({ ladderMatchId: "next-week", matchDate: "17-05-2025" }),
+      makeMatch({ ladderMatchId: "last-week", matchDate: "03-05-2025" }),
+      makeMatch({ ladderMatchId: "tomorrow", matchDate: "11-05-2025" }),
+      makeMatch({ ladderMatchId: "yesterday", matchDate: "09-05-2025" }),
+      makeMatch({ ladderMatchId: "today", matchDate: "10-05-2025" }),
+    ];
+    expect(ids(sortScheduleMatches(matches, now))).toEqual([
+      "today",
+      "tomorrow",
+      "next-week",
+      "yesterday",
+      "last-week",
+    ]);
+  });
+
+  it("keeps a today match at the top after its start time has passed", () => {
+    const matches = [
+      makeMatch({ ladderMatchId: "tomorrow", matchDate: "11-05-2025" }),
+      makeMatch({
+        ladderMatchId: "today-morning",
+        matchDate: "10-05-2025",
+        matchTime: { start: "09:00" },
+      }),
+    ];
+    expect(ids(sortScheduleMatches(matches, now))).toEqual([
+      "today-morning",
+      "tomorrow",
+    ]);
+  });
+
+  it("orders same-day matches by start time", () => {
+    const matches = [
+      makeMatch({
+        ladderMatchId: "evening",
+        matchDate: "12-05-2025",
+        matchTime: { start: "19:30" },
+      }),
+      makeMatch({
+        ladderMatchId: "morning",
+        matchDate: "12-05-2025",
+        matchTime: { start: "08:00" },
+      }),
+    ];
+    expect(ids(sortScheduleMatches(matches, now))).toEqual([
+      "morning",
+      "evening",
+    ]);
+  });
+
+  it("sorts by day when the time is missing and puts undated matches last", () => {
+    const matches = [
+      makeMatch({ ladderMatchId: "undated", matchDate: "not-a-date" }),
+      makeMatch({
+        ladderMatchId: "no-time",
+        matchDate: "11-05-2025",
+        matchTime: {},
+      }),
+      makeMatch({ ladderMatchId: "later", matchDate: "13-05-2025" }),
+    ];
+    expect(ids(sortScheduleMatches(matches, now))).toEqual([
+      "no-time",
+      "later",
+      "undated",
+    ]);
+  });
+
+  it("does not mutate the input", () => {
+    const matches = [
+      makeMatch({ ladderMatchId: "b", matchDate: "12-05-2025" }),
+      makeMatch({ ladderMatchId: "a", matchDate: "11-05-2025" }),
+    ];
+    sortScheduleMatches(matches, now);
+    expect(ids(matches)).toEqual(["b", "a"]);
   });
 });

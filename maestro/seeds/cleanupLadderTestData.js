@@ -54,6 +54,7 @@ import {
   cleanupCompetitionsLadderTestData,
 } from "./seedCompetitionsLadder";
 import { cleanupLadderSeasonStartTestData } from "./seedLadderSeasonStart";
+import { cleanupLadderVideosTestData } from "./seedLadderVideos";
 import { deleteFixtureUserSubcollections } from "./fixtureUserCleanup";
 import { cleanupLadderEligibilityFixtures } from "./ladderEligibilityFixtures";
 import { cleanupLadderInactivityTestData } from "./seedLadderInactivity";
@@ -166,6 +167,7 @@ export const cleanupLadderTestData = async ({
   const chats = await cleanupChatsTabTestData(testUser);
   const proLevel = await cleanupProLevel(testUser);
   const competitionsLadder = await cleanupCompetitionsLadderTestData();
+  const videos = await cleanupLadderVideosTestData(testUser);
 
   const notificationLadderIds = [
     ...ladderIds,
@@ -217,5 +219,6 @@ export const cleanupLadderTestData = async ({
     chats,
     proLevel,
     competitionsLadder,
+    videos,
   };
 };
