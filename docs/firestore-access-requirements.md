@@ -58,6 +58,7 @@ and `eas update:view <group> --json` (`gitCommitHash`). 3.0.x builds do not use
 | same | That player | delete | Account deletion, with their `notifications` and `chats`. |
 | `users/{userId}/notifications/{id}` | Any signed-in player | create | Invites, requests, results, welcome. |
 | same | That player | read, update, delete | `isRead`, `response`. Accepting or declining a request only updates the handler's own notification. |
+| `notificationTemplates/{key}` | Any signed-in player | read | The app reads an admin's edit to a notification's wording before sending it. Staff write them from the website admin panel. |
 | `users/{userId}/chats/{id}` | Any signed-in player | read, create, update | A sender reads and bumps each recipient's entry (`isRead`, `messageCount`, `lastMessage`). |
 | same | That player | delete | Account deletion. |
 

@@ -1,11 +1,8 @@
-import {
-  COLLECTION_NAMES,
-  notificationSchema,
-  notificationTypes,
-} from "@shared";
+import { COLLECTION_NAMES } from "@shared";
 import type { CollectionName, Notification } from "@shared";
 import type { Club } from "@shared/types";
 import { addPendingInvite } from "../addPendingInvite";
+import { buildNotification } from "../notifications/buildNotification";
 
 export const sendClubInvite = async ({
   club,
@@ -16,7 +13,7 @@ export const sendClubInvite = async ({
   club: Pick<Club, "clubId" | "clubName">;
   senderId: string;
   recipientId: string;
-  sendNotification: (notification: Notification) => Promise<void>;
+  sendNotification: (notification: Notification | null) => Promise<void>;
 }): Promise<boolean> => {
   const invited = await addPendingInvite({
     collectionName: COLLECTION_NAMES.clubs as CollectionName,
@@ -25,14 +22,14 @@ export const sendClubInvite = async ({
   });
   if (!invited) return false;
 
-  await sendNotification({
-    ...notificationSchema,
-    createdAt: new Date(),
-    recipientId,
-    senderId,
-    message: `You've been invited to join ${club.clubName}`,
-    type: notificationTypes.ACTION.INVITE.CLUB,
-    data: { clubId: club.clubId },
-  } as Notification);
+  await sendNotification(
+    await buildNotification({
+      key: "club.invite",
+      vars: { club: club.clubName },
+      recipientId,
+      senderId,
+      data: { clubId: club.clubId },
+    }),
+  );
   return true;
 };

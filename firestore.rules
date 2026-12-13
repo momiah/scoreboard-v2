@@ -442,6 +442,11 @@ service cloud.firestore {
       }
     }
 
+    // Admin edits to notification wording, read by the app before each send.
+    match /notificationTemplates/{key} {
+      allow read: if signedIn();
+    }
+
     // Everything else (mail, signupRateLimits, noShowClaims, maestroBackups,
     // any collection not listed) is Cloud Functions or staff only.
   }

@@ -2,45 +2,51 @@ import { collection, doc, getDoc, getDocs } from "firebase/firestore";
 import {
   COLLECTION_NAMES,
   COMPETITION_TYPES,
-  notificationSchema,
   notificationTypes,
+  renderDefaultNotification,
 } from "@shared";
-import type { Notification } from "@shared";
+import type { Notification, NotificationKey, NotificationVars } from "@shared";
 import type { Club } from "@shared/types";
 import { db } from "../../services/firebase.config";
+import { buildNotification } from "../notifications/buildNotification";
 
-type SendNotification = (notification: Notification) => Promise<void>;
+type SendNotification = (notification: Notification | null) => Promise<void>;
 
-export const clubNotification = ({
+export const clubNotification = <K extends NotificationKey>({
   clubId,
   recipientId,
   senderId,
-  message,
+  key,
+  vars,
 }: {
   clubId: string;
   recipientId: string;
   senderId: string;
-  message: string;
-}): Notification =>
-  ({
-    ...notificationSchema,
-    createdAt: new Date(),
+  key: K;
+  vars: NotificationVars<K>;
+}): Promise<Notification | null> =>
+  buildNotification({
+    key,
+    vars,
     recipientId,
     senderId,
-    message,
     type: notificationTypes.INFORMATION.CLUB.TYPE,
     data: { clubId },
-  }) as Notification;
+  });
 
 export const clubJoinResponseMessage = (clubName: string, accepted: boolean) =>
-  accepted
-    ? `Your request to join ${clubName} was accepted!`
-    : `Your request to join ${clubName} was declined`;
+  renderDefaultNotification(
+    accepted ? "club.joinAccepted" : "club.joinDeclined",
+    { club: clubName },
+  ).message;
 
 export const clubLeftMessage = (memberName: string, clubName: string) =>
-  `${memberName} has left ${clubName}`;
+  renderDefaultNotification("club.memberLeft", {
+    name: memberName,
+    club: clubName,
+  }).message;
 
-export const clubCompetitionCreatedMessage = ({
+const clubCompetitionCreatedVars = ({
   creatorName,
   competitionType,
   name,
@@ -50,7 +56,20 @@ export const clubCompetitionCreatedMessage = ({
   competitionType: "league" | "tournament";
   name: string;
   clubName: string;
-}) => `${creatorName} created the ${competitionType} "${name}" in ${clubName}`;
+}) => ({
+  name: creatorName,
+  competitionType,
+  competition: name,
+  club: clubName,
+});
+
+export const clubCompetitionCreatedMessage = (
+  args: Parameters<typeof clubCompetitionCreatedVars>[0],
+) =>
+  renderDefaultNotification(
+    "club.competitionCreated",
+    clubCompetitionCreatedVars(args),
+  ).message;
 
 export const getClubName = async (clubId: string): Promise<string | null> => {
   const snap = await getDoc(doc(db, COLLECTION_NAMES.clubs, clubId));
@@ -85,7 +104,7 @@ export const notifyClubMembersOfCompetition = async ({
     .map((participant) => participant.id)
     .filter((id) => id !== creatorId);
 
-  const message = clubCompetitionCreatedMessage({
+  const vars = clubCompetitionCreatedVars({
     creatorName,
     competitionType,
     name,
@@ -94,19 +113,18 @@ export const notifyClubMembersOfCompetition = async ({
 
   await Promise.allSettled(
     recipientIds.map((recipientId) =>
-      sendNotification({
-        ...notificationSchema,
-        createdAt: new Date(),
+      buildNotification({
+        key: "club.competitionCreated",
+        vars,
         recipientId,
         senderId: creatorId,
-        message,
         type: isLeague
           ? notificationTypes.INFORMATION.LEAGUE.TYPE
           : notificationTypes.INFORMATION.TOURNAMENT.TYPE,
         data: isLeague
           ? { leagueId: competitionId, clubId }
           : { tournamentId: competitionId, clubId },
-      } as Notification),
+      }).then(sendNotification),
     ),
   );
   return recipientIds;

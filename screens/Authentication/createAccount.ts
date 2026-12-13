@@ -10,8 +10,6 @@ import { GoogleSignin } from "@react-native-google-signin/google-signin";
 import { AppEventsLogger } from "react-native-fbsdk-next";
 import {
   ccImageEndpoint,
-  notificationSchema,
-  notificationTypes,
   profileDetailSchema,
   socialMediaPlatforms,
   userProfileSchema,
@@ -29,6 +27,7 @@ import {
 import { auth, db } from "../../services/firebase.config";
 import { registerForPushNotificationsAsync } from "../../services/pushNotifications";
 import { uploadProfileImage } from "../../utils/ProfileImageUploadToFirebase";
+import { buildNotification } from "../../helpers/notifications/buildNotification";
 
 export {
   EMAIL_MAX_LENGTH,
@@ -347,15 +346,16 @@ export async function createCourtChampsAccount(
     throw error;
   }
 
-  const welcomeNotification = {
-    ...notificationSchema,
-    createdAt: new Date(),
-    message: notificationTypes.WELCOME.MESSAGE,
-    type: notificationTypes.WELCOME.TYPE,
+  const welcome = await buildNotification({
+    key: "account.welcome",
+    vars: {},
     recipientId: profileToSave.userId,
+  });
+  const welcomeNotification = welcome && {
+    ...welcome,
     data: {
       image: ccImageEndpoint,
-      header: notificationTypes.WELCOME.MESSAGE,
+      header: welcome.message,
       body:
         "You've just joined the ultimate community for competitive players. " +
         "Track your games, climb the ranks, and prove you're the best on the court. " +
@@ -367,10 +367,12 @@ export async function createCourtChampsAccount(
   };
 
   try {
-    await addDoc(
-      collection(db, "users", uid, "notifications"),
-      welcomeNotification,
-    );
+    if (welcomeNotification) {
+      await addDoc(
+        collection(db, "users", uid, "notifications"),
+        welcomeNotification,
+      );
+    }
   } catch (error) {
     console.error("Could not add the welcome notification:", error);
   }

@@ -99,7 +99,7 @@ export type ClubServices = Pick<
   | "getCourts"
   | "updatePendingInvites"
 > & {
-  sendNotification: (notification: Notification) => Promise<void>;
+  sendNotification: (notification: Notification | null) => Promise<void>;
 };
 
 export const fixtureUser = (userId: ClubFixtureUserId) =>
