@@ -12,9 +12,9 @@ import {
   LADDER_PRE_REGISTRATION_STATUS,
   ccImageEndpoint,
   isLadderPreRegistrationDue,
-  notificationTypes,
 } from "courtchamps-shared";
 import { sendNotification } from "./helpers/sendNotification";
+import { buildNotification } from "./helpers/buildNotification";
 
 const MAIL_COLLECTION = "mail";
 const LADDERS_COLLECTION = "ladders";
@@ -63,17 +63,15 @@ const notifyRegistrant = async (
 
   const { userId } = registrant.data();
 
-  await sendNotification({
-    createdAt: new Date(),
-    type: notificationTypes.INFORMATION.LADDER.TYPE,
-    title: "Your ladder is open",
-    message: `${ladderName} is now open. You pre-registered, so join now to claim your place on the ladder.`,
-    isRead: false,
-    senderId: "system",
-    recipientId: userId,
-    data: { ladderId },
-    response: "",
-  });
+  await sendNotification(
+    await buildNotification({
+      key: "preRegistration.ladderOpen",
+      vars: { ladder: ladderName },
+      recipientId: userId,
+      senderId: "system",
+      data: { ladderId },
+    }),
+  );
 
   const userDoc = await db.collection("users").doc(userId).get();
   const email =

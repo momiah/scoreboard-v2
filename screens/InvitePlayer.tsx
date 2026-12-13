@@ -25,7 +25,6 @@ import {
 import { collection, query, getDocs } from "firebase/firestore";
 import { UserContext } from "../context/UserContext";
 import {
-  notificationSchema,
   notificationTypes,
   COMPETITION_TYPES,
   COLLECTION_NAMES,
@@ -54,6 +53,7 @@ import {
   ParamListBase,
 } from "@react-navigation/native";
 import { formatDisplayName } from "@/helpers/formatDisplayName";
+import { buildNotification } from "../helpers/notifications/buildNotification";
 
 // The screen supports two entry contexts:
 //   • Competition context → invite/add players to a league or tournament.
@@ -346,18 +346,16 @@ const InvitePlayer = () => {
               : "tournamentId";
 
           for (const uid of addedIds) {
-            const payload = {
-              ...notificationSchema,
-              createdAt: new Date(),
-              recipientId: uid,
-              senderId: currentUserId,
-              message: `You've been added to ${competition!.name}`,
-              type: infoType,
-              data: {
-                [metaDataId]: competition!.id,
-              },
-            };
-            await sendNotification(payload);
+            await sendNotification(
+              await buildNotification({
+                key: "competition.added",
+                vars: { competition: competition!.name },
+                recipientId: uid,
+                senderId: currentUserId,
+                type: infoType,
+                data: { [metaDataId]: competition!.id },
+              }),
+            );
           }
         } catch (notifyError) {
           console.error("Players added but notification failed:", notifyError);
@@ -381,24 +379,23 @@ const InvitePlayer = () => {
           : "tournamentId";
 
       for (const user of inviteUsers) {
-        const payload = {
-          ...notificationSchema,
-          createdAt: new Date(),
-          recipientId: user.userId,
-          senderId: currentUserId,
-          message: `You've been invited to join ${competition!.name}`,
-          type: notificationType,
-          data: {
-            [metaDataId]: competition!.id,
-          },
-        };
-
         const invited = await updatePendingInvites(
           competition!.id,
           user.userId,
           collectionName as CollectionName,
         );
-        if (invited) await sendNotification(payload);
+        if (invited) {
+          await sendNotification(
+            await buildNotification({
+              key: "competition.invite",
+              vars: { competition: competition!.name },
+              recipientId: user.userId,
+              senderId: currentUserId,
+              type: notificationType,
+              data: { [metaDataId]: competition!.id },
+            }),
+          );
+        }
       }
 
       handleShowPopup("Players invited successfully!");

@@ -10,7 +10,8 @@ import {
 import { notificationTypes } from "courtchamps-shared";
 import { writeClubCompetitionWon } from "./helpers/clubFeed";
 import { sendNotification } from "./helpers/sendNotification";
-import { League, Notification } from "courtchamps-shared/types";
+import { buildNotification } from "./helpers/buildNotification";
+import { League } from "courtchamps-shared/types";
 
 const TIMEZONE = "Europe/London";
 
@@ -32,16 +33,17 @@ export const isLeaguePrizeDue = (
   );
 };
 
-const placementMessage = (placementKey: string, name: string, xp: number) =>
-  `You have placed ${placementKey} in ${name} and won ${xp} CP!`;
-
 // Claims the league and pays every winner in one transaction, so a crash or
 // an overlapping run can never pay a league twice.
 export const distributePrizesForLeague = async (
   db: admin.firestore.Firestore,
   leagueRef: admin.firestore.DocumentReference,
 ) => {
-  const notifications: Notification[] = [];
+  const notifications: {
+    recipientId: string;
+    placementKey: string;
+    prizeXP: number;
+  }[] = [];
 
   const league = await db.runTransaction(async (transaction) => {
     const snap = await transaction.get(leagueRef);
@@ -56,16 +58,7 @@ export const distributePrizesForLeague = async (
           [`profileDetail.leagueStats.${placementKey}`]:
             admin.firestore.FieldValue.increment(1),
         });
-        notifications.push({
-          createdAt: new Date(),
-          type: notificationTypes.INFORMATION.LEAGUE.TYPE,
-          message: placementMessage(placementKey, data.leagueName, prizeXP),
-          isRead: false,
-          senderId: "system",
-          recipientId: userId,
-          data: { leagueId: leagueRef.id },
-          response: "",
-        } as Notification);
+        notifications.push({ recipientId: userId, placementKey, prizeXP });
       },
     );
 
@@ -78,8 +71,22 @@ export const distributePrizesForLeague = async (
 
   if (!league) return;
 
-  for (const notification of notifications) {
-    await sendNotification(notification);
+  for (const { recipientId, placementKey, prizeXP } of notifications) {
+    await sendNotification(
+      await buildNotification({
+        key: "competition.placement",
+        vars: {
+          subject: "You have",
+          place: placementKey,
+          competition: league.leagueName,
+          cp: prizeXP,
+        },
+        recipientId,
+        senderId: "system",
+        type: notificationTypes.INFORMATION.LEAGUE.TYPE,
+        data: { leagueId: leagueRef.id },
+      }),
+    );
   }
 
   const winner = notifications[0]

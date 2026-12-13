@@ -23,8 +23,8 @@ const report = ({
   updateTournamentGame?: jest.Mock;
 } = {}) => {
   const calls: string[] = [];
-  const sendNotification = jest.fn(async (payload: Record<string, unknown>) => {
-    calls.push(`notify:${payload.recipientId}`);
+  const sendNotification = jest.fn(async (payload: { recipientId?: string } | null) => {
+    calls.push(`notify:${payload?.recipientId}`);
   });
   const update = jest.fn(async (args: unknown) => {
     calls.push("save");
