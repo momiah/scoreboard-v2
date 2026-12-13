@@ -43,19 +43,25 @@ export const getDueLadderMatchReminder = (
   return null;
 };
 
-export const ladderMatchReminderMessage = (
+export const ladderMatchReminderNotification = (
   match: Pick<LadderMatch, "matchDate" | "matchTime" | "court">,
   reminder: LadderMatchReminder,
   nowMs: number,
-): string => {
+) => {
   const court = match.court?.courtName ?? "your court";
   const time = match.matchTime.start;
   if (reminder === "hour") {
-    return `Your ladder match at ${court} starts at ${time}. Remember to check in at the court.`;
+    return {
+      key: "ladderMatch.reminderHourBefore" as const,
+      vars: { court, time },
+    };
   }
   const start = matchStart(match);
   const today = moment.tz(nowMs, TIMEZONE).isSame(start, "day");
-  return `Reminder: your ladder match at ${court} is ${today ? "today" : "tomorrow"} at ${time}.`;
+  return {
+    key: "ladderMatch.reminderDayBefore" as const,
+    vars: { court, day: today ? "today" : "tomorrow", time },
+  };
 };
 
 export const runSendLadderMatchReminders = async ({
@@ -77,14 +83,22 @@ export const runSendLadderMatchReminders = async ({
         const match = matchDoc.data() as LadderMatch;
         const reminder = getDueLadderMatchReminder(match, nowMs);
         if (!reminder) continue;
-        await notifyLadderPlayers({
+        const recipients = {
           userIds: match.participants ?? [],
           ladder: { ladderId: ladderDoc.id },
           kind: `match-reminder-${reminder}-${match.ladderMatchId}-${match.matchDate}-${match.matchTime.start}`,
-          title: "Match reminder",
-          message: ladderMatchReminderMessage(match, reminder, nowMs),
           ...ladderMatchNotificationTarget(match),
-        });
+        };
+        const notification = ladderMatchReminderNotification(
+          match,
+          reminder,
+          nowMs,
+        );
+        if (notification.key === "ladderMatch.reminderHourBefore") {
+          await notifyLadderPlayers({ ...recipients, ...notification });
+        } else {
+          await notifyLadderPlayers({ ...recipients, ...notification });
+        }
         sent += 1;
       }
       return sent;

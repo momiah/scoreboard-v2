@@ -1,7 +1,7 @@
 import { onSchedule } from "firebase-functions/v2/scheduler";
 import * as admin from "firebase-admin";
 
-import { notificationSchema, notificationTypes } from "courtchamps-shared";
+import { notificationTypes } from "courtchamps-shared";
 import {
   DISPUTES_COLLECTION,
   DISPUTE_EVIDENCE_WINDOW_HOURS,
@@ -24,6 +24,7 @@ import {
   planDisputeResolution,
 } from "courtchamps-shared/helpers";
 
+import { buildNotification } from "./helpers/buildNotification";
 import { sendNotification } from "./helpers/sendNotification";
 
 const LADDERS = "ladders";
@@ -140,20 +141,20 @@ export const runAutoVoidLadderDisputes = async (): Promise<void> => {
         voided += 1;
         await Promise.all(
           (dispute.participantIds ?? []).map((recipientId) =>
-            sendNotification({
-              ...notificationSchema,
-              createdAt: new Date(),
+            buildNotification({
+              key: "ladderDispute.voided",
+              vars: {
+                ladder: dispute.ladderName ?? "the ladder",
+                hours: DISPUTE_EVIDENCE_WINDOW_HOURS,
+              },
               recipientId,
               senderId: DISPUTE_SYSTEM_ACTOR,
-              message: `Your disputed game in ${
-                dispute.ladderName ?? "the ladder"
-              } was voided — no evidence was added within ${DISPUTE_EVIDENCE_WINDOW_HOURS} hours, so the original score stands.`,
               type: notificationTypes.INFORMATION.LADDER_DISPUTE.TYPE,
               data: {
                 disputeId: dispute.disputeId,
                 ladderId: dispute.ladderId,
               },
-            }),
+            }).then((notification) => sendNotification(notification)),
           ),
         );
       } catch (error) {

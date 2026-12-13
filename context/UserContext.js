@@ -720,7 +720,7 @@ const UserProvider = ({ children }) => {
         sound: "default",
         vibrate: [200, 100, 200],
         priority: "high",
-        title: `Court Champs`,
+        title: notification.title ?? "Court Champs",
         body: notification.message,
         data: {
           ...notification.data,
@@ -749,6 +749,7 @@ const UserProvider = ({ children }) => {
 
   // Combined — saves the doc AND sends the push. Existing callers keep using this unchanged.
   const sendNotification = async (notification) => {
+    if (!notification) return;
     await saveNotification(notification);
     await sendPushNotification(notification);
   };

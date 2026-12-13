@@ -35,6 +35,7 @@ import {
   NavigationProp,
   ParamListBase,
 } from "@react-navigation/native";
+import { buildNotification } from "../../helpers/notifications/buildNotification";
 
 interface VideoCommentsModalProps {
   visible: boolean;
@@ -145,29 +146,29 @@ const VideoCommentsModal: React.FC<VideoCommentsModalProps> = ({
       // ── Notify the video uploader (skip self-comments) ──
       const uploaderId = video.postedBy.userId;
       if (uploaderId && uploaderId !== currentUser.userId) {
-        await sendNotification({
-          recipientId: uploaderId,
-          type: notificationTypes.INFORMATION.GAME_VIDEO.TYPE,
-          message: `${formatDisplayName(currentUser)} commented on your video`,
-          createdAt: new Date(),
-          isRead: false,
-          data: {
-            route: notificationTypes.INFORMATION.GAME_VIDEO.ROUTE,
-            gameId: video.gameId,
-            competitionId: video.competitionId,
-            competitionType: video.competitionType,
-            competitionName: video.competitionName,
-            gamescore: video.gamescore,
-            date: video.date,
-            team1: video.teams.team1,
-            team2: video.teams.team2,
-            commentId: docRef.id,
-            commenterId: currentUser.userId,
-            ...(video.matchId
-              ? { ladderId: video.competitionId, matchId: video.matchId }
-              : {}),
-          },
-        });
+        await sendNotification(
+          await buildNotification({
+            key: "video.commented",
+            vars: { name: formatDisplayName(currentUser) },
+            recipientId: uploaderId,
+            data: {
+              route: notificationTypes.INFORMATION.GAME_VIDEO.ROUTE,
+              gameId: video.gameId,
+              competitionId: video.competitionId,
+              competitionType: video.competitionType,
+              competitionName: video.competitionName,
+              gamescore: video.gamescore,
+              date: video.date,
+              team1: video.teams.team1,
+              team2: video.teams.team2,
+              commentId: docRef.id,
+              commenterId: currentUser.userId,
+              ...(video.matchId
+                ? { ladderId: video.competitionId, matchId: video.matchId }
+                : {}),
+            },
+          }),
+        );
       }
     } catch (error) {
       console.error("Failed to submit comment:", error);

@@ -31,12 +31,8 @@ import {
   ParamListBase,
 } from "@react-navigation/native";
 
-import {
-  LADDER_TYPE,
-  COMPETITION_TYPES,
-  notificationSchema,
-  notificationTypes,
-} from "@shared";
+import { LADDER_TYPE, COMPETITION_TYPES, notificationTypes } from "@shared";
+import type { NotificationKey, NotificationVars } from "@shared";
 import {
   DISPUTE_STAGE,
   DISPUTE_RESOLUTION,
@@ -89,7 +85,11 @@ import {
   cancelDispute,
   approveDisputedScore,
 } from "../services/disputes";
-import { LADDER_FROZEN_MESSAGE, canApproveDisputedScore } from "@shared/helpers";
+import {
+  LADDER_FROZEN_MESSAGE,
+  canApproveDisputedScore,
+} from "@shared/helpers";
+import { buildNotification } from "../helpers/notifications/buildNotification";
 
 if (
   Platform.OS === "android" &&
@@ -528,21 +528,24 @@ const GameDisputeScreen = () => {
   };
 
   const notifyParticipants = useCallback(
-    async (id: string, message: string) => {
+    async <K extends NotificationKey>(
+      id: string,
+      key: K,
+      vars: NotificationVars<K>,
+    ) => {
       const recipients = allParticipantIds.filter(
         (recipientId) => recipientId && recipientId !== currentUser?.userId,
       );
       await Promise.all(
         recipients.map((recipientId) =>
-          sendNotification({
-            ...notificationSchema,
-            createdAt: new Date(),
+          buildNotification({
+            key,
+            vars,
             recipientId,
             senderId: currentUser?.userId,
-            message,
             type: notificationTypes.INFORMATION.LADDER_DISPUTE.TYPE,
             data: { disputeId: id, ladderId },
-          }),
+          }).then(sendNotification),
         ),
       );
     },
@@ -587,12 +590,10 @@ const GameDisputeScreen = () => {
       return;
     }
 
-    await notifyParticipants(
-      outcome.disputeId!,
-      `${formatDisplayName(currentUser)} disputed a game in ${
-        ladderName ?? "the ladder"
-      }`,
-    );
+    await notifyParticipants(outcome.disputeId!, "ladderDispute.opened", {
+      name: formatDisplayName(currentUser),
+      ladder: ladderName ?? "the ladder",
+    });
     showBottomToast("Dispute submitted for review", "success");
     resetForm();
     setDisputeId(outcome.disputeId);
@@ -621,12 +622,11 @@ const GameDisputeScreen = () => {
       );
       return;
     }
-    await notifyParticipants(
-      dispute.disputeId,
-      `${formatDisplayName(currentUser)} added ${
-        evidence.videoId ? "evidence" : "a note"
-      } to a disputed game in ${dispute.ladderName ?? "the ladder"}`,
-    );
+    await notifyParticipants(dispute.disputeId, "ladderDispute.evidenceAdded", {
+      name: formatDisplayName(currentUser),
+      evidence: evidence.videoId ? "evidence" : "a note",
+      ladder: dispute.ladderName ?? "the ladder",
+    });
     resetForm();
     setExpanded({});
     showBottomToast(
@@ -665,9 +665,11 @@ const GameDisputeScreen = () => {
             }
             await notifyParticipants(
               dispute.disputeId,
-              `${formatDisplayName(currentUser)} cancelled their dispute in ${
-                dispute.ladderName ?? "the ladder"
-              } — the original score stands.`,
+              "ladderDispute.cancelled",
+              {
+                name: formatDisplayName(currentUser),
+                ladder: dispute.ladderName ?? "the ladder",
+              },
             );
             setExpanded({});
             showBottomToast("Dispute cancelled", "success");
@@ -708,9 +710,11 @@ const GameDisputeScreen = () => {
             }
             await notifyParticipants(
               dispute.disputeId,
-              `${formatDisplayName(currentUser)} approved the disputed score in ${
-                dispute.ladderName ?? "the ladder"
-              } — the corrected score now stands.`,
+              "ladderDispute.reporterApproved",
+              {
+                name: formatDisplayName(currentUser),
+                ladder: dispute.ladderName ?? "the ladder",
+              },
             );
             setExpanded({});
             showBottomToast("Disputed score approved", "success");
@@ -785,11 +789,7 @@ const GameDisputeScreen = () => {
                   <LinkText numberOfLines={1}>
                     {effectiveLadderName || "View ladder"}
                   </LinkText>
-                  <Ionicons
-                    name="chevron-forward"
-                    size={16}
-                    color="#5f7d99"
-                  />
+                  <Ionicons name="chevron-forward" size={16} color="#5f7d99" />
                 </LinkRow>
               ) : null}
               {effectiveLadderId && effectiveMatchId ? (
@@ -798,13 +798,13 @@ const GameDisputeScreen = () => {
                   activeOpacity={0.8}
                   onPress={goToMatch}
                 >
-                  <Ionicons name="tennisball-outline" size={16} color="#00A2FF" />
-                  <LinkText>View match details</LinkText>
                   <Ionicons
-                    name="chevron-forward"
+                    name="tennisball-outline"
                     size={16}
-                    color="#5f7d99"
+                    color="#00A2FF"
                   />
+                  <LinkText>View match details</LinkText>
+                  <Ionicons name="chevron-forward" size={16} color="#5f7d99" />
                 </LinkRow>
               ) : null}
             </MatchLinks>

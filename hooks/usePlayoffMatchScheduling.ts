@@ -80,13 +80,17 @@ export const usePlayoffMatchScheduling = () => {
         return;
       }
       await Promise.all([
-        notify(
-          outcome.notifyUserIds,
-          accept
-            ? playoffMatchMessages.accepted(name, match)
-            : playoffMatchMessages.declined(name, match),
-          { ladderId, match },
-        ),
+        accept
+          ? notify(
+              outcome.notifyUserIds,
+              playoffMatchMessages.accepted(name, match),
+              { ladderId, match },
+            )
+          : notify(
+              outcome.notifyUserIds,
+              playoffMatchMessages.declined(name, match),
+              { ladderId, match },
+            ),
         notify(
           getSameSideIds(match, userId),
           playoffMatchMessages.answeredByPartner(name, match, accept),

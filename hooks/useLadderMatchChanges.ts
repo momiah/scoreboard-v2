@@ -26,8 +26,11 @@ export const formatMatchSlot = (time: {
   return start ? moment(start).format("ddd D MMM, HH:mm") : time.matchDate;
 };
 
+const extensionDays = (days: number): string =>
+  `${days} ${days === 1 ? "day" : "days"}`;
+
 export const extensionDaysText = (days: number): string =>
-  `Your extension has ${days} ${days === 1 ? "day" : "days"} left to complete your match.`;
+  `Your extension has ${extensionDays(days)} left to complete your match.`;
 
 export const useLadderMatchChanges = () => {
   const {
@@ -72,7 +75,14 @@ export const useLadderMatchChanges = () => {
       }
       await notify(
         outcome.notifyUserIds,
-        `${name} asked to move your ladder match at ${courtName(args.match)} to ${formatMatchSlot(args)}`,
+        {
+          key: "ladderMatch.rescheduleRequested",
+          vars: {
+            name,
+            court: courtName(args.match),
+            slot: formatMatchSlot(args),
+          },
+        },
         args,
       );
       showBottomToast("Reschedule request sent", "success");
@@ -98,21 +108,35 @@ export const useLadderMatchChanges = () => {
                 team: (args.match.participants?.length ?? 0) > 2,
               })
             : outcome.reason === "invalid_time"
-            ? "That time has already passed, so the request was cleared"
-            : outcome.reason === "not_allowed"
-              ? "This reschedule request is no longer open"
-              : ERROR_MESSAGE,
+              ? "That time has already passed, so the request was cleared"
+              : outcome.reason === "not_allowed"
+                ? "This reschedule request is no longer open"
+                : ERROR_MESSAGE,
           "error",
         );
         return;
       }
-      await notify(
-        outcome.notifyUserIds,
-        args.accept && request
-          ? `${name} agreed to move your ladder match at ${courtName(args.match)} to ${formatMatchSlot(request)}`
-          : `${name} declined to move your ladder match at ${courtName(args.match)}. The original time stands.`,
-        args,
-      );
+      await (args.accept && request
+        ? notify(
+            outcome.notifyUserIds,
+            {
+              key: "ladderMatch.rescheduleAccepted",
+              vars: {
+                name,
+                court: courtName(args.match),
+                slot: formatMatchSlot(request),
+              },
+            },
+            args,
+          )
+        : notify(
+            outcome.notifyUserIds,
+            {
+              key: "ladderMatch.rescheduleDeclined",
+              vars: { name, court: courtName(args.match) },
+            },
+            args,
+          ));
       showBottomToast(
         args.accept ? "Match moved" : "Reschedule declined",
         "success",
@@ -144,7 +168,14 @@ export const useLadderMatchChanges = () => {
       );
       await notify(
         outcome.notifyUserIds,
-        `${name} extended your ladder match at ${courtName(args.match)}. ${extensionDaysText(days)}`,
+        {
+          key: "ladderMatch.extended",
+          vars: {
+            name,
+            court: courtName(args.match),
+            days: extensionDays(days),
+          },
+        },
         args,
       );
       showBottomToast(extensionDaysText(days), "success");

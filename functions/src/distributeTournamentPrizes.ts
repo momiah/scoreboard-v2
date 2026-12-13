@@ -13,6 +13,7 @@ import {
   sortTeamsByPlacement,
 } from "courtchamps-shared/helpers";
 import { ScoreboardProfile, Tournament } from "courtchamps-shared/types";
+import { buildNotification } from "./helpers/buildNotification";
 import { sendNotification } from "./helpers/sendNotification";
 import { writeClubCompetitionWon } from "./helpers/clubFeed";
 import { notificationTypes } from "courtchamps-shared";
@@ -106,7 +107,7 @@ type TournamentSideEffects = {
   tournament: Tournament;
   prizeWinners: string[][];
   participantsById: Map<string | undefined, ScoreboardProfile>;
-  notifications: ReturnType<typeof buildNotification>[];
+  notifications: ReturnType<typeof tournamentPrizeNotification>[];
 };
 
 /**
@@ -165,7 +166,7 @@ const distributeForTournament = async (
       ]),
     );
 
-    const notifications: ReturnType<typeof buildNotification>[] = [];
+    const notifications: ReturnType<typeof tournamentPrizeNotification>[] = [];
 
     for (const {
       userId,
@@ -189,7 +190,7 @@ const distributeForTournament = async (
       );
 
       notifications.push(
-        buildNotification({
+        tournamentPrizeNotification({
           userId,
           tournamentId,
           tournamentName: tournament.tournamentName,
@@ -222,7 +223,11 @@ const distributeForTournament = async (
   const effects: TournamentSideEffects | null = sideEffects;
   if (!effects) return;
 
-  await Promise.all(effects.notifications.map((n) => sendNotification(n)));
+  await Promise.all(
+    effects.notifications.map((n) =>
+      buildNotification(n).then(sendNotification),
+    ),
+  );
 
   // If the tournament belongs to a club, surface the winner in its feed.
   const winnerIds = effects.prizeWinners[0] ?? [];
@@ -285,7 +290,7 @@ const distributeTournamentPrizesOnComplete = onDocumentUpdated(
   },
 );
 
-const buildNotification = ({
+const tournamentPrizeNotification = ({
   userId,
   tournamentId,
   tournamentName,
@@ -300,16 +305,17 @@ const buildNotification = ({
   placementIndex: number;
   isDoubles: boolean;
 }) => ({
-  createdAt: new Date(),
-  type: notificationTypes.INFORMATION.TOURNAMENT.TYPE,
-  message: `${isDoubles ? "Your team has" : "You have"} placed ${
-    placementIndex + 1
-  }${PLACEMENT_SUFFIX[placementIndex]} in ${tournamentName} and won ${prizeXP} CP!`,
-  isRead: false,
+  key: "competition.placement" as const,
+  vars: {
+    subject: isDoubles ? "Your team has" : "You have",
+    place: `${placementIndex + 1}${PLACEMENT_SUFFIX[placementIndex]}`,
+    competition: tournamentName,
+    cp: prizeXP,
+  },
   senderId: "system",
+  type: notificationTypes.INFORMATION.TOURNAMENT.TYPE,
   recipientId: userId,
   data: { tournamentId },
-  response: "",
 });
 
 export { distributeTournamentPrizes, distributeTournamentPrizesOnComplete };

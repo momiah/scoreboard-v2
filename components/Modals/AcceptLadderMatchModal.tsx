@@ -7,7 +7,6 @@ import { AntDesign } from "@expo/vector-icons";
 
 import {
   canAcceptLadderMatch,
-  notificationSchema,
   notificationTypes,
   LADDER_TYPE,
   TEAM_STATUS,
@@ -30,6 +29,7 @@ import { formatLadderMatchClashMessage } from "../../helpers/ladderMatchClash";
 import { useLadderDisqualification } from "../../helpers/useLadderDisqualification";
 import MatchCard from "../ladder/MatchCard";
 import LadderTermsModal from "./LadderTermsModal";
+import { buildNotification } from "../../helpers/notifications/buildNotification";
 
 const screenWidth = Dimensions.get("window").width;
 
@@ -91,7 +91,12 @@ const AcceptLadderMatchModal: React.FC<AcceptLadderMatchModalProps> = ({
     return () => {
       active = false;
     };
-  }, [modalVisible, currentUser?.userId, ladder.ladderId, checkLadderMembership]);
+  }, [
+    modalVisible,
+    currentUser?.userId,
+    ladder.ladderId,
+    checkLadderMembership,
+  ]);
 
   // Doubles accepts as a team: resolve the user's active team in this ladder.
   useEffect(() => {
@@ -117,7 +122,13 @@ const AcceptLadderMatchModal: React.FC<AcceptLadderMatchModalProps> = ({
     return () => {
       active = false;
     };
-  }, [modalVisible, isDoubles, currentUser?.userId, ladder.ladderId, fetchUserTeams]);
+  }, [
+    modalVisible,
+    isDoubles,
+    currentUser?.userId,
+    ladder.ladderId,
+    fetchUserTeams,
+  ]);
 
   const resetAndClose = () => {
     setAcceptedTerms(false);
@@ -136,8 +147,7 @@ const AcceptLadderMatchModal: React.FC<AcceptLadderMatchModalProps> = ({
           playerIds: accepterPlayerIds,
         }
       : undefined;
-  const isOwnMatch =
-    !!match && !!userId && match.participants.includes(userId);
+  const isOwnMatch = !!match && !!userId && match.participants.includes(userId);
   const canAccept =
     !!match &&
     !!userId &&
@@ -158,21 +168,23 @@ const AcceptLadderMatchModal: React.FC<AcceptLadderMatchModalProps> = ({
     const posterId = accepted.createdBy;
     if (!posterId || posterId === userId) return;
     try {
-      await sendNotification({
-        ...notificationSchema,
-        createdAt: new Date(),
-        recipientId: posterId,
-        senderId: userId,
-        message: `${formatDisplayName(currentUser)} accepted your ladder match at ${
-          accepted.court?.courtName ?? "your court"
-        }`,
-        type: notificationTypes.INFORMATION.LADDER_MATCH_ACCEPTED.TYPE,
-        data: {
-          ladderId: ladder.ladderId,
-          matchId: accepted.ladderMatchId,
-          ladderType: ladder.ladderType,
-        },
-      });
+      await sendNotification(
+        await buildNotification({
+          key: "ladderMatch.accepted",
+          vars: {
+            name: formatDisplayName(currentUser),
+            court: accepted.court?.courtName ?? "your court",
+          },
+          recipientId: posterId,
+          senderId: userId,
+          type: notificationTypes.INFORMATION.LADDER_MATCH_ACCEPTED.TYPE,
+          data: {
+            ladderId: ladder.ladderId,
+            matchId: accepted.ladderMatchId,
+            ladderType: ladder.ladderType,
+          },
+        }),
+      );
     } catch (error) {
       console.error("Error sending ladder accept notification:", error);
     }
@@ -218,10 +230,7 @@ const AcceptLadderMatchModal: React.FC<AcceptLadderMatchModalProps> = ({
       } else if (reason === "unavailable") {
         onUnavailable?.(match);
         resetAndClose();
-        showBottomToast(
-          "This game has been accepted by someone else",
-          "error",
-        );
+        showBottomToast("This game has been accepted by someone else", "error");
       } else if (reason === "frozen") {
         setErrorMessage(LADDER_FROZEN_MESSAGE);
       } else if (reason === "not_started") {
@@ -238,8 +247,7 @@ const AcceptLadderMatchModal: React.FC<AcceptLadderMatchModalProps> = ({
     }
   };
 
-  const gateUserIds =
-    isDoubles ? accepterPlayerIds : userId ? [userId] : [];
+  const gateUserIds = isDoubles ? accepterPlayerIds : userId ? [userId] : [];
   const { disqualified, disclaimer } = useLadderDisqualification(
     modalVisible ? ladder.ladderId : undefined,
     gateUserIds,
@@ -264,7 +272,10 @@ const AcceptLadderMatchModal: React.FC<AcceptLadderMatchModalProps> = ({
     >
       <ModalContainer>
         <ModalContent testID="accept-ladder-match-modal">
-          <CloseButton onPress={resetAndClose} testID="accept-ladder-match-close">
+          <CloseButton
+            onPress={resetAndClose}
+            testID="accept-ladder-match-close"
+          >
             <AntDesign name="close-circle" size={30} color="red" />
           </CloseButton>
 

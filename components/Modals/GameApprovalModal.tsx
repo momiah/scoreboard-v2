@@ -13,7 +13,7 @@ import {
   NavigationProp,
   ParamListBase,
 } from "@react-navigation/native";
-import { notificationTypes, notificationSchema, LADDER_TYPE } from "@shared";
+import { notificationTypes, LADDER_TYPE } from "@shared";
 import {
   LADDER_FROZEN_MESSAGE,
   canApproveReportedGame,
@@ -34,6 +34,7 @@ import { fetchActiveDisputeByGame } from "../../services/disputes";
 import { getCompetitionConfig } from "@/helpers/getCompetitionConfig";
 import { normalizeCompetitionData } from "@/helpers/normalizeCompetitionData";
 import { useGameApproval } from "@/hooks/useGameApproval";
+import { buildNotification } from "../../helpers/notifications/buildNotification";
 
 const screenWidth = Dimensions.get("window").width;
 
@@ -244,8 +245,7 @@ const CompetitionGameApprovalModal = ({
   const competitionName = competition?.name || "Unknown Competition";
   const competitionType = competition?.type || "Singles";
   const notOpponent =
-    !!gameDetails &&
-    !canApproveReportedGame(gameDetails, currentUser?.userId);
+    !!gameDetails && !canApproveReportedGame(gameDetails, currentUser?.userId);
   const isDisabled =
     isRead ||
     loadingDecision ||
@@ -390,7 +390,8 @@ const LadderGameApprovalModal = ({
 
         const matchFound =
           matches.find((m: LadderMatch) => m.ladderMatchId === matchId) ?? null;
-        const found = matchFound?.games.find((g) => g.gameId === gameId) ?? null;
+        const found =
+          matchFound?.games.find((g) => g.gameId === gameId) ?? null;
 
         setFrozen(isLadderMatchPlayFrozen(ladder?.status, matchFound));
         setLadderName(ladder?.name ?? "this ladder");
@@ -471,15 +472,16 @@ const LadderGameApprovalModal = ({
       currentUser.userId,
       notificationTypes.RESPONSE.ACCEPT,
     );
-    await sendNotification({
-      ...notificationSchema,
-      createdAt: new Date(),
-      recipientId: senderId,
-      senderId: currentUser.userId,
-      message: `${formatDisplayName(currentUser)} approved your game in ${ladderName}`,
-      type: notificationTypes.INFORMATION.LADDER.TYPE,
-      data: { ladderId, matchId, gameId: game.gameId },
-    });
+    await sendNotification(
+      await buildNotification({
+        key: "ladderMatch.gameApproved",
+        vars: { name: formatDisplayName(currentUser), ladder: ladderName },
+        recipientId: senderId,
+        senderId: currentUser.userId,
+        type: notificationTypes.INFORMATION.LADDER.TYPE,
+        data: { ladderId, matchId, gameId: game.gameId },
+      }),
+    );
     onClose();
   };
 
@@ -522,7 +524,9 @@ const LadderGameApprovalModal = ({
       </Message>
       <Message>
         Reporter:{" "}
-        <LinkText onPress={() => navigateTo("UserProfile", { userId: senderId })}>
+        <LinkText
+          onPress={() => navigateTo("UserProfile", { userId: senderId })}
+        >
           {senderDisplayName}
         </LinkText>
       </Message>
@@ -556,9 +560,7 @@ const LadderGameApprovalModal = ({
 
       {activeDispute && (
         <DisputedRow>
-          <Description style={{ marginTop: 0 }}>
-            This game has been
-          </Description>
+          <Description style={{ marginTop: 0 }}>This game has been</Description>
           <LinkText testID="game-approval-disputed-link" onPress={openDispute}>
             {" "}
             disputed
