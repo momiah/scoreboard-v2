@@ -83,7 +83,7 @@ const baseMatch = ({ id, testUser, opponent, offsetDays, createdAt }) => {
   };
 };
 
-const checkedIn = (match, at) => ({
+export const checkedIn = (match, at) => ({
   ...match,
   checkIn: {
     checkedInBy: match.participants,

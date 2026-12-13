@@ -99,6 +99,8 @@ const renderWith = (
             onUpdate([current]);
             return () => {};
           },
+          fetchLadderParticipants: async () => [],
+          fetchLadderTeams: async () => [],
         }}
       >
         <MatchDetails />

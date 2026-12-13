@@ -46,6 +46,9 @@ import { useLadderPlayFrozen } from "../hooks/useLadderPlayFrozen";
 import { formatDisplayName } from "@/helpers/formatDisplayName";
 import { UserContext } from "../context/UserContext";
 import { LadderContext } from "../context/LadderContext";
+import LobbyTabs from "../components/ladder/LobbyTabs";
+import { GameCpBreakdown } from "../components/ladder/CpBreakdown";
+import { getUserGameCp } from "../helpers/ladderMatchCp";
 import GameVideoCard from "../components/Feed/GameVideoCard";
 import { useLikeVideo } from "../hooks/useLikeVideo";
 import { useGameApproval } from "../hooks/useGameApproval";
@@ -77,6 +80,9 @@ type GameScreenParams = {
 const VIEWABILITY_CONFIG: ViewabilityConfig = {
   itemVisiblePercentThreshold: 80,
 };
+
+type GameTab = "Videos" | "CP Breakdown";
+const GAME_TABS: GameTab[] = ["Videos", "CP Breakdown"];
 
 const GameScreen: React.FC = () => {
   const navigation = useNavigation();
@@ -119,6 +125,7 @@ const GameScreen: React.FC = () => {
     };
   }, [ladderId, matchIdParam, gameId, fetchLadderMatches]);
   const [ladderSubmitting, setLadderSubmitting] = useState(false);
+  const [gameTab, setGameTab] = useState<GameTab>("Videos");
 
   const [videos, setVideos] = useState<GameVideo[]>([]);
   const [liveGame, setLiveGame] = useState<Game | null>(null);
@@ -385,6 +392,9 @@ const GameScreen: React.FC = () => {
     approvalNotificationType,
   ]);
 
+  const userCp = isLadder ? getUserGameCp(liveGame, currentUser?.userId) : null;
+  const showCp = !!userCp && gameTab === "CP Breakdown";
+
   // ── Placeholder logic ─────────────────────────────────────────────────────
   const renderPlaceholder = () => {
     if (isParticipant) {
@@ -434,7 +444,7 @@ const GameScreen: React.FC = () => {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: "rgb(3, 16, 31)" }}>
       <FlatList
-        data={videos}
+        data={showCp ? [] : videos}
         keyExtractor={(item) => item.gameId + item.postedBy.userId}
         viewabilityConfigCallbackPairs={viewabilityConfigCallbackPairs.current}
         showsVerticalScrollIndicator={false}
@@ -451,7 +461,10 @@ const GameScreen: React.FC = () => {
           <>
             {/* ── Header ── */}
             <Header>
-              <BackButton onPress={() => navigation.goBack()}>
+              <BackButton
+                testID="game-screen-back"
+                onPress={() => navigation.goBack()}
+              >
                 <Ionicons name="chevron-back" size={24} color="white" />
               </BackButton>
               <CompetitionName numberOfLines={1}>
@@ -509,6 +522,14 @@ const GameScreen: React.FC = () => {
                 />
               </ScoreCard>
             )}
+            {!!userCp && (
+              <LobbyTabs
+                tabs={GAME_TABS}
+                selected={gameTab}
+                onSelect={setGameTab}
+                testIDPrefix="game-screen-tab"
+              />
+            )}
           </>
         }
         renderItem={({ item }) => (
@@ -525,7 +546,9 @@ const GameScreen: React.FC = () => {
           />
         )}
         ListEmptyComponent={
-          isLoading ? (
+          showCp ? (
+            <GameCpBreakdown cp={userCp} />
+          ) : isLoading ? (
             <ActivityIndicator
               size="large"
               color="#00A2FF"
@@ -536,7 +559,9 @@ const GameScreen: React.FC = () => {
           )
         }
         ListFooterComponent={
-          !isLoading && videos.length > 0 ? renderPlaceholder() : null
+          !showCp && !isLoading && videos.length > 0
+            ? renderPlaceholder()
+            : null
         }
       />
 

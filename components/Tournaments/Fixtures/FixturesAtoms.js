@@ -114,6 +114,7 @@ export const FixtureGameItem = ({
   glowColor,
   locked = false,
   testID,
+  footer,
 }) => {
   const dimmed =
     game.approvalStatus === "pending" ||
@@ -140,6 +141,7 @@ export const FixtureGameItem = ({
             tournamentType={tournamentType}
           />
         </FixtureTeamVsContainer>
+        {footer}
       </FixtureGameContainer>
       {locked && (
         <LockedBadge>

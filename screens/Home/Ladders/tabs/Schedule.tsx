@@ -25,6 +25,7 @@ import {
   todayDayKey,
 } from "../../../../helpers/ladderDayTabs";
 import MatchCard from "../../../../components/ladder/MatchCard";
+import { useLadderMatchBonuses } from "../../../../hooks/useLadderMatchBonuses";
 import ActionPlaceholder from "../../../../components/ActionPlaceholder";
 import { findUserPlayoffTie } from "../../../../helpers/ladderPlayoffTies";
 import LineTabs from "../../../../components/LineTabs";
@@ -70,6 +71,7 @@ const Schedule: React.FC<ScheduleProps> = ({
   );
 
   const userId = currentUser?.userId;
+  const bonusesFor = useLadderMatchBonuses(ladder, userId);
 
   useFocusEffect(
     useCallback(() => {
@@ -213,6 +215,7 @@ const Schedule: React.FC<ScheduleProps> = ({
               onPress={handleOpenMatch}
               currentUserId={userId}
               showProgress
+              bonuses={bonusesFor(match)}
             />
             {glowMatchId === match.ladderMatchId && (
               <GameGlow glowAnim={glowAnim} color={highlightColor} />

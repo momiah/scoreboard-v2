@@ -36,6 +36,12 @@ const mockSubscribeToLadderMatches = jest.fn();
 jest.mock("../../../../context/LadderContext", () => ({
   LadderContext: require("react").createContext({}),
 }));
+jest.mock("../../../../context/UserContext", () => ({
+  UserContext: require("react").createContext({ currentUser: { userId: "me" } }),
+}));
+jest.mock("../../../../hooks/useLadderMatchBonuses", () => ({
+  useLadderMatchBonuses: () => () => null,
+}));
 jest.mock("../../../../context/PopupContext", () => ({
   PopupContext: require("react").createContext({}),
 }));
