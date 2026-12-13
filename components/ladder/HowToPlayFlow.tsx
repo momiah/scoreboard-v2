@@ -1,10 +1,4 @@
-import React, {
-  useContext,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
+import React, { useContext, useEffect, useMemo, useRef, useState } from "react";
 import {
   Animated,
   Easing,
@@ -18,11 +12,13 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { AntDesign } from "@expo/vector-icons";
 
 import {
+  BOUNTY_XP,
+  LONG_DISTANCE_XP_MULTIPLIERS,
   DECISIVE_WIN_MARGIN,
   DECISIVE_WIN_XP_MULTIPLIER,
   getWinStreakXpMultiplier,
   WIN_STREAK_MEDALS,
-  RANK_GAP_XP,
+  RANK_GAP_XP_MULTIPLIERS,
   LADDER_MATCH_BEST_OF_OPTIONS,
   LADDER_PLAYOFF_SIZES,
   LADDER_PLAYOFF_TIE_DAYS,
@@ -363,7 +359,7 @@ const HowToPlayFlow: React.FC<HowToPlayFlowProps> = ({
                         {" and win "}
                         <Accent
                           gold
-                        >{`up to ${UPSET_MAX_MULTIPLIER} your CP`}</Accent>
+                        >{`up to ${UPSET_MAX_MULTIPLIER} bonus CP`}</Accent>
                         {"."}
                       </>
                     ),
@@ -378,7 +374,7 @@ const HowToPlayFlow: React.FC<HowToPlayFlowProps> = ({
                         {" and "}
                         <Accent
                           red
-                        >{`lose up to ${UPSET_MAX_MULTIPLIER} your CP`}</Accent>
+                        >{`lose up to ${UPSET_MAX_MULTIPLIER} extra CP`}</Accent>
                         {"."}
                       </>
                     ),
@@ -1016,16 +1012,18 @@ const seasonPhases = (
   isPaid: boolean,
   startAtEntrants?: number,
 ): SeasonPhase[] =>
-  getLadderSeasonPhases({ noun, playoffSpots, isPaid, startAtEntrants }).map((phase) => {
-    const completed = phase.key === LADDER_SEASON_PHASE.COMPLETED;
-    return {
-      icon: PHASE_ICONS[phase.key],
-      label: phase.label,
-      length: phase.length,
-      text: phase.text,
-      ...(completed ? { image: ladders[0], gold: true } : {}),
-    };
-  });
+  getLadderSeasonPhases({ noun, playoffSpots, isPaid, startAtEntrants }).map(
+    (phase) => {
+      const completed = phase.key === LADDER_SEASON_PHASE.COMPLETED;
+      return {
+        icon: PHASE_ICONS[phase.key],
+        label: phase.label,
+        length: phase.length,
+        text: phase.text,
+        ...(completed ? { image: ladders[0], gold: true } : {}),
+      };
+    },
+  );
 
 const SeasonPage: React.FC<{
   noun: "player" | "team";
@@ -1170,7 +1168,9 @@ const PlayoffsPage: React.FC<PlayoffsPageProps> = ({
                   {row.playoffSpots}
                 </TableCell>
                 {isPaid ? (
-                  <TableCell highlighted={isCurrent}>{row.inTheMoney}</TableCell>
+                  <TableCell highlighted={isCurrent}>
+                    {row.inTheMoney}
+                  </TableCell>
                 ) : null}
               </TableRow>
             </Reveal>
@@ -1334,7 +1334,7 @@ const FinalsPage: React.FC<{
   );
 };
 
-const UPSET_MAX_MULTIPLIER = `${RANK_GAP_XP.MAX_MULTIPLIER}×`;
+const UPSET_MAX_MULTIPLIER = `${RANK_GAP_XP_MULTIPLIERS[0].multiplier}×`;
 
 /** An Assassin's winning margin, worded for the sport. */
 const DECISIVE_WIN_LEAD = `${DECISIVE_WIN_MARGIN}\u2011point lead`;
@@ -1355,6 +1355,12 @@ const winStreakMedal = (streak: number): MedalGuideEntry => ({
   boost: `${getWinStreakXpMultiplier(streak)}×`,
 });
 
+const [LONGEST_DISTANCE] = LONG_DISTANCE_XP_MULTIPLIERS;
+const SHORTEST_DISTANCE =
+  LONG_DISTANCE_XP_MULTIPLIERS[LONG_DISTANCE_XP_MULTIPLIERS.length - 1];
+const [BIGGEST_BOUNTY] = BOUNTY_XP;
+const SMALLEST_BOUNTY = BOUNTY_XP[BOUNTY_XP.length - 1];
+
 const MEDAL_GUIDE: MedalGuideEntry[] = [
   ...WIN_STREAK_MEDALS.map(({ streak }) => winStreakMedal(streak)),
   {
@@ -1362,6 +1368,18 @@ const MEDAL_GUIDE: MedalGuideEntry[] = [
     name: "Assassin",
     how: `Win a game with a ${DECISIVE_WIN_LEAD}`,
     boost: `${DECISIVE_WIN_XP_MULTIPLIER}×`,
+  },
+  {
+    medal: medalIcons.long_distance,
+    name: "Ranger",
+    how: "Travel further to play opponents",
+    boost: `${SHORTEST_DISTANCE.multiplier}–${LONGEST_DISTANCE.multiplier}×`,
+  },
+  {
+    medal: medalIcons.bounty,
+    name: "Bounty",
+    how: "End a match win streak",
+    boost: `${SMALLEST_BOUNTY.xp}–${BIGGEST_BOUNTY.xp}`,
   },
 ];
 
@@ -1383,11 +1401,11 @@ const AchievementMedalsPage: React.FC = () => {
       </Reveal>
       <Reveal order={1}>
         <PageText>
-          Earn bonus CP with medals for win streaks, big wins and long-distance
-          wins.
+          Earn bonus CP for win streaks, big wins, long-distance wins and
+          bounties.
         </PageText>
       </Reveal>
-      <BeatList>
+      <BeatList size="small">
         {MEDAL_GUIDE.map((entry, index) => (
           <Reveal key={entry.name} order={2 + index} from="right">
             <MedalRow>
@@ -1397,7 +1415,9 @@ const AchievementMedalsPage: React.FC = () => {
                 <MedalHow>{entry.how}</MedalHow>
               </MedalInfo>
               <Boost>
-                <BoostValue>{entry.boost}</BoostValue>
+                <BoostValue numberOfLines={1} adjustsFontSizeToFit>
+                  {entry.boost}
+                </BoostValue>
                 <BoostUnit>CP</BoostUnit>
               </Boost>
             </MedalRow>
@@ -1406,7 +1426,8 @@ const AchievementMedalsPage: React.FC = () => {
       </BeatList>
       <Reveal order={2 + MEDAL_GUIDE.length}>
         <FootNote>
-          {`Losses work a similar way: a losing streak, or an opponent's ${DECISIVE_WIN_LEAD}, multiplies the CP you lose.`}
+          Each bonus is applied as a multiplier top-up. Losing also applies
+          multipliers, except for long-distance losses.
         </FootNote>
       </Reveal>
     </ScrollView>
@@ -1417,7 +1438,7 @@ const MedalRow = styled.View({
   flexDirection: "row",
   alignItems: "center",
   gap: 12,
-  paddingVertical: 7,
+  paddingVertical: 5,
   paddingHorizontal: 12,
   borderRadius: 12,
   backgroundColor: "rgba(255, 255, 255, 0.04)",
@@ -1426,8 +1447,8 @@ const MedalRow = styled.View({
 });
 
 const MedalImage = styled.Image({
-  width: 42,
-  height: 42,
+  width: 36,
+  height: 36,
 });
 
 const MedalInfo = styled.View({
@@ -1450,14 +1471,17 @@ const Boost = styled.View({
   width: 70,
   marginRight: -12,
   alignItems: "center",
-  paddingVertical: 6,
+  paddingVertical: 2,
   borderLeftWidth: 1,
   borderLeftColor: "rgba(255, 255, 255, 0.08)",
 });
 
 const BoostValue = styled.Text({
+  alignSelf: "stretch",
+  paddingHorizontal: 4,
+  textAlign: "center",
   color: "#FFC800",
-  fontSize: 22,
+  fontSize: 19,
   fontWeight: "bold",
 });
 

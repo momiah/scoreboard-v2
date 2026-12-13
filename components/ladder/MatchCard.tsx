@@ -17,12 +17,17 @@ import {
 } from "../../helpers/ladderMatchStatus";
 import { formatCurrency } from "../../helpers/formatCurrency";
 import { formatCourtLocation } from "../../helpers/locationCheckIn";
+import MatchBonusPills, { PILL } from "./MatchBonusPills";
+import { MatchCpTotal } from "./CpBreakdown";
+import { getUserLadderMatchCp } from "../../helpers/ladderMatchCp";
+import type { LadderMatchBonuses } from "@shared/helpers";
 
 const { width: screenWidth } = Dimensions.get("window");
 const isSmallScreen = screenWidth < 400;
 
 export const MATCH_CARD_TITLE_FONT_SIZE = isSmallScreen ? 14 : 15;
 export const MATCH_HEADER_TITLE_FONT_SIZE = isSmallScreen ? 20 : 22;
+const SIDE_COLUMN_WIDTH = 110;
 
 interface CheckinControl {
   checkedIn: boolean;
@@ -39,6 +44,7 @@ interface MatchCardProps {
   forfeitLabel?: string;
   currentUserId?: string;
   showBestOf?: boolean;
+  bonuses?: LadderMatchBonuses | null;
   showCourtFee?: boolean;
   testID?: string;
 }
@@ -58,6 +64,7 @@ const MatchCard: React.FC<MatchCardProps> = ({
   forfeitLabel,
   currentUserId,
   showBestOf = true,
+  bonuses,
   showCourtFee = true,
   testID,
 }) => {
@@ -112,6 +119,119 @@ const MatchCard: React.FC<MatchCardProps> = ({
     );
   }
 
+  const titleBlock = (
+    <TitleRow>
+      <Title numberOfLines={flat ? undefined : 1} flat={flat}>
+        {courtName}{" "}
+        {!!onLocationPress && (
+          <LocationLink
+            testID={testID ? `${testID}-map-link` : undefined}
+            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+            onPress={onLocationPress}
+          >
+            <Ionicons name="open-outline" size={16} color="#00A2FF" />
+          </LocationLink>
+        )}
+      </Title>
+    </TitleRow>
+  );
+  const placeBlock = !!place && (
+    <Subtitle
+      numberOfLines={flat ? undefined : 1}
+      testID={testID ? `${testID}-address` : undefined}
+    >
+      {place}
+    </Subtitle>
+  );
+  const whenBlock = (
+    <StatCell>
+      <StatDate numberOfLines={1}>
+        {formatMatchDateShort(match.matchDate)}
+      </StatDate>
+      <StatTime numberOfLines={1}>{match.matchTime?.start?.trim()}</StatTime>
+    </StatCell>
+  );
+  const tagGroup = (
+    <TagGroup>
+      <Tag>
+        <TagText>🏸 {match.shuttleType}</TagText>
+      </Tag>
+      {showBestOf ? (
+        <Tag>
+          <Ionicons name="trophy-outline" size={13} color="#9fb8c8" />
+          <TagText>Best of {match.bestOf}</TagText>
+        </Tag>
+      ) : null}
+    </TagGroup>
+  );
+  const showResultRow = isCompleted && outcome !== "undecided";
+  const matchCp = showResultRow
+    ? getUserLadderMatchCp(match, currentUserId, outcome === "win")
+    : null;
+  let sideBlock: React.ReactNode = null;
+  if (tagStatus) {
+    sideBlock = (
+      <TagStatus>
+        {tagStatus}
+        {outcome !== "undecided" && !showResultRow && (
+          <ResultBadgeText
+            isWin={outcome === "win"}
+            testID={testID ? `${testID}-result` : undefined}
+          >
+            {outcome === "win" ? "W" : "L"}
+          </ResultBadgeText>
+        )}
+      </TagStatus>
+    );
+  } else if (showCourtFee && !showStatus && !match.playoffTieId) {
+    sideBlock = (
+      <FeeTag
+        hasCourtFee={hasCourtFee}
+        testID={testID ? `${testID}-fee` : undefined}
+      >
+        <FeeText hasCourtFee={hasCourtFee}>{feeLabel(match)}</FeeText>
+      </FeeTag>
+    );
+  }
+  const bonusPills =
+    !flat && bonuses ? (
+      <MatchBonusPills
+        bonuses={bonuses}
+        testID={testID ? `${testID}-bonus` : undefined}
+      />
+    ) : null;
+  const bountyOnly =
+    flat && outcome === "win" && bonuses && bonuses.bountyXp > 0
+      ? { ...bonuses, distanceMultiplier: 0 }
+      : null;
+  const resultRow = showResultRow ? (
+    <ResultRow flat={flat}>
+      {flat ? (
+        bountyOnly ? (
+          <MatchBonusPills
+            bonuses={bountyOnly}
+            testID={testID ? `${testID}-bonus` : undefined}
+          />
+        ) : (
+          <ResultLabel>{matchCp !== null ? "Match CP" : "Result"}</ResultLabel>
+        )
+      ) : (
+        tagStatus
+      )}
+      <ResultRight>
+        {matchCp !== null && (
+          <MatchCpTotal
+            cp={matchCp}
+            testID={testID ? `${testID}-cp` : undefined}
+          />
+        )}
+        <ResultBadgeText isWin={outcome === "win"}>
+          {outcome === "win" ? "W" : "L"}
+        </ResultBadgeText>
+      </ResultRight>
+    </ResultRow>
+  ) : null;
+
   return (
     <Card
       testID={testID}
@@ -121,76 +241,38 @@ const MatchCard: React.FC<MatchCardProps> = ({
       onPress={() => onPress?.(match)}
       style={dimmed ? { opacity: 0.55 } : undefined}
     >
-      <HeaderRow flat={flat}>
-        <Info>
-          <TitleRow>
-            <Title numberOfLines={flat ? undefined : 1} flat={flat}>
-              {courtName}{" "}
-              {!!onLocationPress && (
-                <LocationLink
-                  testID={testID ? `${testID}-map-link` : undefined}
-                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                  onPress={onLocationPress}
-                >
-                  <Ionicons name="open-outline" size={16} color="#00A2FF" />
-                </LocationLink>
-              )}
-            </Title>
-          </TitleRow>
-          {!!place && (
-            <Subtitle
-              numberOfLines={flat ? undefined : 1}
-              testID={testID ? `${testID}-address` : undefined}
-            >
-              {place}
-            </Subtitle>
-          )}
-        </Info>
-
-        <StatCell>
-          <StatDate numberOfLines={1}>
-            {formatMatchDateShort(match.matchDate)}
-          </StatDate>
-          <StatTime numberOfLines={1}>
-            {match.matchTime?.start?.trim()}
-          </StatTime>
-        </StatCell>
-      </HeaderRow>
-
-      <TagRow flat={flat}>
-        <TagGroup>
-          <Tag>
-            <TagText>🏸 {match.shuttleType}</TagText>
-          </Tag>
-          {showBestOf ? (
-            <Tag>
-              <Ionicons name="trophy-outline" size={13} color="#9fb8c8" />
-              <TagText>Best of {match.bestOf}</TagText>
-            </Tag>
-          ) : null}
-        </TagGroup>
-        {tagStatus && (
-          <TagStatus>
-            {tagStatus}
-            {outcome !== "undecided" && (
-              <ResultBadgeText
-                isWin={outcome === "win"}
-                testID={testID ? `${testID}-result` : undefined}
-              >
-                {outcome === "win" ? "W" : "L"}
-              </ResultBadgeText>
-            )}
-          </TagStatus>
-        )}
-        {showCourtFee && !showStatus && !match.playoffTieId && (
-          <FeeTag
-            hasCourtFee={hasCourtFee}
-            testID={testID ? `${testID}-fee` : undefined}
-          >
-            <FeeText hasCourtFee={hasCourtFee}>{feeLabel(match)}</FeeText>
-          </FeeTag>
-        )}
-      </TagRow>
+      {flat ? (
+        <>
+          <HeaderRow flat>
+            <Info>
+              {titleBlock}
+              {placeBlock}
+            </Info>
+            {whenBlock}
+          </HeaderRow>
+          <TagRow flat>
+            {tagGroup}
+            {sideBlock}
+          </TagRow>
+          {resultRow}
+        </>
+      ) : (
+        <>
+          <HeaderRow>
+            <Info>
+              {titleBlock}
+              {placeBlock}
+              {bonusPills && <PillRow>{tagGroup}</PillRow>}
+            </Info>
+            <WhenColumn>{whenBlock}</WhenColumn>
+          </HeaderRow>
+          <TagRow>
+            <BottomPills>{bonusPills ?? tagGroup}</BottomPills>
+            {sideBlock && !resultRow && <SideBottom>{sideBlock}</SideBottom>}
+          </TagRow>
+          {resultRow}
+        </>
+      )}
     </Card>
   );
 };
@@ -213,7 +295,7 @@ const HeaderRow = styled.View<{ flat?: boolean }>(
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: flat ? "flex-start" : "center",
-    gap: 12,
+    gap: flat ? 12 : 10,
   }),
 );
 
@@ -252,15 +334,58 @@ const TagRow = styled.View<{ flat?: boolean }>(
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    gap: 8,
-    marginTop: flat ? 32 : 12,
+    gap: flat ? 8 : 10,
+    marginTop: flat ? 32 : 10,
   }),
 );
+
+const WhenColumn = styled.View({
+  width: SIDE_COLUMN_WIDTH,
+  alignItems: "center",
+  justifyContent: "center",
+});
+
+const PillRow = styled.View({
+  marginTop: 10,
+});
+
+const BottomPills = styled.View({
+  flex: 1,
+  minWidth: 0,
+});
+
+const SideBottom = styled.View({
+  minWidth: SIDE_COLUMN_WIDTH,
+  alignItems: "center",
+});
+
+const ResultRow = styled.View<{ flat?: boolean }>(
+  ({ flat }: { flat?: boolean }) => ({
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginTop: flat ? 14 : 10,
+    paddingTop: flat ? 12 : 10,
+    borderTopWidth: 1,
+    borderTopColor: "#15263a",
+  }),
+);
+
+const ResultLabel = styled.Text({
+  color: "#9fb8c8",
+  fontSize: 12,
+});
+
+const ResultRight = styled.View({
+  flexDirection: "row",
+  alignItems: "center",
+  gap: 8,
+});
 
 const TagGroup = styled.View({
   flexDirection: "row",
   alignItems: "center",
-  gap: 8,
+  gap: 6,
   flexShrink: 1,
 });
 
@@ -280,12 +405,7 @@ const ResultBadgeText = styled.Text<{ isWin: boolean }>(
 );
 
 const Tag = styled.View({
-  flexDirection: "row",
-  alignItems: "center",
-  gap: 5,
-  paddingHorizontal: 9,
-  paddingVertical: 5,
-  borderRadius: 8,
+  ...PILL,
   backgroundColor: "#152534",
 });
 
@@ -296,11 +416,7 @@ const TagText = styled.Text({
 });
 
 const AwaitingTag = styled.View({
-  flexDirection: "row",
-  alignItems: "center",
-  paddingHorizontal: 9,
-  paddingVertical: 5,
-  borderRadius: 8,
+  ...PILL,
 });
 
 const AwaitingTagText = styled.Text({
@@ -310,12 +426,7 @@ const AwaitingTagText = styled.Text({
 });
 
 const CheckedInTag = styled.View({
-  flexDirection: "row",
-  alignItems: "center",
-  gap: 5,
-  paddingHorizontal: 9,
-  paddingVertical: 5,
-  borderRadius: 8,
+  ...PILL,
   backgroundColor: "rgba(0, 200, 83, 0.15)",
 });
 
@@ -329,12 +440,7 @@ const CompletedTag = styled(CheckedInTag)({});
 const CompletedTagText = styled(CheckedInTagText)({});
 
 const StartedTag = styled.View({
-  flexDirection: "row",
-  alignItems: "center",
-  gap: 5,
-  paddingHorizontal: 9,
-  paddingVertical: 5,
-  borderRadius: 8,
+  ...PILL,
   backgroundColor: "rgba(0, 162, 255, 0.16)",
 });
 
@@ -345,12 +451,7 @@ const StartedTagText = styled.Text({
 });
 
 const WaitingTag = styled.View({
-  flexDirection: "row",
-  alignItems: "center",
-  gap: 5,
-  paddingHorizontal: 9,
-  paddingVertical: 5,
-  borderRadius: 8,
+  ...PILL,
   backgroundColor: "rgba(255, 255, 255, 0.06)",
 });
 
@@ -361,12 +462,7 @@ const WaitingTagText = styled.Text({
 });
 
 const CancelledTag = styled.View({
-  flexDirection: "row",
-  alignItems: "center",
-  gap: 5,
-  paddingHorizontal: 9,
-  paddingVertical: 5,
-  borderRadius: 8,
+  ...PILL,
   backgroundColor: "rgba(255, 255, 255, 0.06)",
 });
 
@@ -377,12 +473,7 @@ const CancelledTagText = styled.Text({
 });
 
 const ForfeitTag = styled.View({
-  flexDirection: "row",
-  alignItems: "center",
-  gap: 5,
-  paddingHorizontal: 9,
-  paddingVertical: 5,
-  borderRadius: 8,
+  ...PILL,
   backgroundColor: "rgba(255, 165, 0, 0.12)",
 });
 
@@ -415,21 +506,20 @@ const CheckinButtonText = styled.Text({
 
 const StatDate = styled.Text({
   color: "#aab7c4",
-  fontSize: 11,
+  fontSize: 12,
 });
 
 const StatTime = styled.Text({
   color: "#ffffff",
-  fontSize: 20,
+  fontSize: 22,
   fontWeight: "bold",
   marginTop: 2,
 });
 
 const FeeTag = styled.View<{ hasCourtFee: boolean }>(
   ({ hasCourtFee }: { hasCourtFee: boolean }) => ({
-    paddingHorizontal: 9,
-    paddingVertical: 5,
-    borderRadius: 8,
+    ...PILL,
+    justifyContent: "center",
     backgroundColor: hasCourtFee ? "#003362ff" : "#1b4600ff",
   }),
 );
@@ -437,7 +527,7 @@ const FeeTag = styled.View<{ hasCourtFee: boolean }>(
 const FeeText = styled.Text<{ hasCourtFee: boolean }>(
   ({ hasCourtFee }: { hasCourtFee: boolean }) => ({
     color: hasCourtFee ? "#4dbeffff" : "#00FF00",
-    fontSize: 10,
+    fontSize: 11,
     fontWeight: "600",
     textAlign: "center",
   }),

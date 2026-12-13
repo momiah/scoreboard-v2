@@ -14,6 +14,9 @@ const MatchMedals = ({
   winStreak3 = 0,
   winStreak5 = 0,
   winStreak7 = 0,
+  longDistanceWin = 0,
+  bountyWin = 0,
+  showLadderBonusMedals = false,
 }) => {
   // Memoize medal data
   const medalsData = useMemo(
@@ -44,6 +47,24 @@ const MatchMedals = ({
       },
     ],
     [demonWin, winStreak3, winStreak5, winStreak7],
+  );
+
+  const ladderBonusMedals = useMemo(
+    () => [
+      {
+        medal: gameMedals.long_distance,
+        title: "Ranger",
+        stat: longDistanceWin,
+        key: "long_distance",
+      },
+      {
+        medal: gameMedals.bounty,
+        title: "Bounty",
+        stat: bountyWin,
+        key: "bounty",
+      },
+    ],
+    [longDistanceWin, bountyWin],
   );
 
   // Individual medal component
@@ -78,18 +99,30 @@ const MatchMedals = ({
     );
   });
 
+  const renderMedal = (medal) => (
+    <MedalItem
+      key={medal.key}
+      medal={medal.medal}
+      title={medal.title}
+      stat={medal.stat}
+      medalKey={medal.key}
+    />
+  );
+
+  if (!showLadderBonusMedals) {
+    return <Container>{medalsData.map(renderMedal)}</Container>;
+  }
+
+  const [assassin, ...winStreaks] = medalsData;
   return (
-    <Container>
-      {medalsData.map((medal) => (
-        <MedalItem
-          key={medal.key}
-          medal={medal.medal}
-          title={medal.title}
-          stat={medal.stat}
-          medalKey={medal.key}
-        />
-      ))}
-    </Container>
+    <>
+      <Container testID="win-streak-medals">
+        {winStreaks.map(renderMedal)}
+      </Container>
+      <Container testID="ladder-bonus-medals" style={{ paddingTop: 0 }}>
+        {[assassin, ...ladderBonusMedals].map(renderMedal)}
+      </Container>
+    </>
   );
 };
 
@@ -139,6 +172,9 @@ export default React.memo(MatchMedals, (prevProps, nextProps) => {
     prevProps.demonWin === nextProps.demonWin &&
     prevProps.winStreak3 === nextProps.winStreak3 &&
     prevProps.winStreak5 === nextProps.winStreak5 &&
-    prevProps.winStreak7 === nextProps.winStreak7
+    prevProps.winStreak7 === nextProps.winStreak7 &&
+    prevProps.longDistanceWin === nextProps.longDistanceWin &&
+    prevProps.bountyWin === nextProps.bountyWin &&
+    prevProps.showLadderBonusMedals === nextProps.showLadderBonusMedals
   );
 });
