@@ -2,6 +2,7 @@ import {
   Timestamp,
   addDoc,
   collection,
+  deleteDoc,
   doc,
   getDoc,
   getDocs,
@@ -18,10 +19,14 @@ import {
   SHUTTLE_TYPE,
   buildLadderPlayoffLegMatch,
   getLadderPlayoffLegHost,
-  notificationSchema,
   notificationTypes,
 } from "@shared";
 import { formatDisplayName } from "../../helpers/formatDisplayName";
+import {
+  buildNotification,
+  clearNotificationOverrideCache,
+  primeNotificationOverride,
+} from "../../helpers/notifications/buildNotification";
 import { playoffMatchMessages } from "../../helpers/playoffMatchMessages";
 import { MAESTRO_PO_LADDER_ID } from "./seedLadderPlayoffs";
 import { legId, other, sideKey } from "./seedLadderPlayoffMatches";
@@ -72,19 +77,19 @@ const notifyUser = async ({
   opponent,
   senderId = undefined,
   id,
-  message,
+  notification,
 }) => {
+  const built = await buildNotification({
+    ...notification,
+    recipientId: testUser.userId,
+    senderId: senderId ?? tie[sideKey(opponent)].playerIds[0],
+    type: notificationTypes.INFORMATION.LADDER.TYPE,
+    data: { ladderId, tieId: tie.tieId, tab: "Playoffs" },
+  });
+  if (!built) return;
   await setDoc(
     doc(db, "users", testUser.userId, "notifications", `maestro-po-${id}`),
-    {
-      ...notificationSchema,
-      createdAt: new Date(),
-      recipientId: testUser.userId,
-      senderId: senderId ?? tie[sideKey(opponent)].playerIds[0],
-      message,
-      type: notificationTypes.INFORMATION.LADDER.TYPE,
-      data: { ladderId, tieId: tie.tieId, tab: "Playoffs" },
-    },
+    built,
   );
 };
 
@@ -134,7 +139,10 @@ export const mockOpponentArrangesLeg = async ({
     testUser,
     opponent,
     id: `arranged-${id}`,
-    message: playoffMatchMessages.arranged(opponentName(tie, opponent), match),
+    notification: playoffMatchMessages.arranged(
+      opponentName(tie, opponent),
+      match,
+    ),
   });
   return { tieId: tie.tieId, leg };
 };
@@ -186,7 +194,7 @@ export const mockOpponentRespondsToLeg = async ({
     testUser,
     opponent,
     id: `${accept ? "accepted" : "declined"}-${id}`,
-    message: accept
+    notification: accept
       ? playoffMatchMessages.accepted(opponentName(tie, opponent), match)
       : playoffMatchMessages.declined(opponentName(tie, opponent), match),
   });
@@ -253,7 +261,10 @@ export const mockPartnerArrangesLeg = async ({
     opponent: user,
     senderId: partner.userId,
     id: `partner-arranged-${id}`,
-    message: playoffMatchMessages.arrangedByPartner(playerName(partner), match),
+    notification: playoffMatchMessages.arrangedByPartner(
+      playerName(partner),
+      match,
+    ),
   });
   return { tieId: tie.tieId, leg, by: partner.userId };
 };
@@ -303,7 +314,7 @@ export const mockPartnerRespondsToLeg = async ({
     opponent: user,
     senderId: partner.userId,
     id: `partner-${accept ? "accepted" : "declined"}-${id}`,
-    message: playoffMatchMessages.answeredByPartner(
+    notification: playoffMatchMessages.answeredByPartner(
       playerName(partner),
       match,
       accept,
@@ -352,7 +363,7 @@ export const mockOpponentOffersPlayHere = async ({
     testUser,
     opponent,
     id: `play-here-${id}`,
-    message: playoffMatchMessages.playNowOffer(
+    notification: playoffMatchMessages.playNowOffer(
       opponentName(tie, opponent),
       first.court?.courtName,
     ),
@@ -451,17 +462,20 @@ export const assertTieChatDelivered = async ({
 
 const NOTIFICATION_KINDS = {
   "cancellation-request": ({ name, court }) => ({
-    message: `${name} asked to cancel your ladder match at ${court}`,
+    key: "ladderMatch.cancelRequested",
+    vars: { name, court },
   }),
   "reschedule-request": ({ name, court }) => ({
-    message: `${name} asked to move your ladder match at ${court} to Mon 19 Oct, 19:00`,
+    key: "ladderMatch.rescheduleRequested",
+    vars: { name, court, slot: "Mon 19 Oct, 19:00" },
   }),
   extension: ({ name, court }) => ({
-    message: `${name} extended your ladder match at ${court}. Your extension has 7 days left to complete your match.`,
+    key: "ladderMatch.extended",
+    vars: { name, court, days: "7 days" },
   }),
   reminder: ({ ladderName }) => ({
-    title: "Playoff reminder",
-    message: `3 days left to finish your Round of 16 in ${ladderName}.`,
+    key: "ladderPlayoffs.reminder",
+    vars: { days: "3 days", round: "Round of 16", ladder: ladderName },
   }),
 };
 
@@ -477,28 +491,56 @@ export const mockPlayoffNotification = async ({
     userId: testUser.userId,
   });
   const ladder = (await getDoc(doc(db, "ladders", ladderId))).data();
-  const content = NOTIFICATION_KINDS[kind]({
-    name: opponentName(tie, opponent),
-    court: tie[sideKey(opponent)].homeCourt?.courtName ?? "your court",
-    ladderName: ladder.name,
+  await notifyUser({
+    ladderId,
+    tie,
+    testUser,
+    opponent,
+    id: `notify-${kind}`,
+    notification: NOTIFICATION_KINDS[kind]({
+      name: opponentName(tie, opponent),
+      court: tie[sideKey(opponent)].homeCourt?.courtName ?? "your court",
+      ladderName: ladder.name,
+    }),
   });
-  await setDoc(
-    doc(
-      db,
-      "users",
-      testUser.userId,
-      "notifications",
-      `maestro-po-notify-${kind}`,
-    ),
-    {
-      ...notificationSchema,
-      createdAt: new Date(),
-      recipientId: testUser.userId,
-      senderId: tie[sideKey(opponent)].playerIds[0],
-      type: notificationTypes.INFORMATION.LADDER.TYPE,
-      data: { ladderId, tieId: tie.tieId, tab: "Playoffs" },
-      ...content,
-    },
-  );
   return { kind, tieId: tie.tieId };
+};
+
+export const EDITED_EXTENSION_MESSAGE =
+  "Maestro edit: {name} gave you more time at {court}";
+
+/**
+ * An admin's edits, held only in the app's memory so live players never get
+ * them: the extension notice reworded and the cancellation request switched off.
+ */
+export const mockEditedPlayoffNotifications = async ({
+  testUser,
+  ladderId = MAESTRO_PO_LADDER_ID,
+}) => {
+  const cancellationRef = doc(
+    db,
+    "users",
+    testUser.userId,
+    "notifications",
+    "maestro-po-notify-cancellation-request",
+  );
+  await deleteDoc(cancellationRef);
+  primeNotificationOverride("ladderMatch.extended", {
+    message: EDITED_EXTENSION_MESSAGE,
+  });
+  primeNotificationOverride("ladderMatch.cancelRequested", { enabled: false });
+  try {
+    await mockPlayoffNotification({ testUser, ladderId, kind: "extension" });
+    await mockPlayoffNotification({
+      testUser,
+      ladderId,
+      kind: "cancellation-request",
+    });
+  } finally {
+    clearNotificationOverrideCache();
+  }
+  if ((await getDoc(cancellationRef)).exists()) {
+    throw new Error("A switched-off notification was still sent");
+  }
+  return { edited: true };
 };

@@ -18,7 +18,6 @@ import { LinearGradient } from "expo-linear-gradient";
 import { LeagueContext } from "../../context/LeagueContext";
 import { PopupContext } from "../../context/PopupContext";
 import {
-  notificationSchema,
   notificationTypes,
   COLLECTION_NAMES,
   COMPETITION_TYPES,
@@ -35,6 +34,7 @@ import {
   CollectionName,
   Teams,
 } from "@shared/types";
+import { buildNotification } from "../../helpers/notifications/buildNotification";
 
 type AddGameModalProps = {
   modalVisible: boolean;
@@ -241,16 +241,20 @@ const AddGameModal = ({
     )) as Array<{ userId: string; [key: string]: unknown }>;
 
     for (const user of requestForOpponentApprovals) {
-      const payload = {
-        ...notificationSchema,
-        createdAt: new Date(),
-        recipientId: user.userId,
-        senderId: currentUserId,
-        message: `${formatDisplayName(currentUser)} has just reported a score in ${leagueName} league`,
-        type: notificationTypes.ACTION.ADD_GAME.LEAGUE,
-        data: { leagueId, gameId },
-      };
-      await sendNotification(payload);
+      await sendNotification(
+        await buildNotification({
+          key: "competition.scoreReported",
+          vars: {
+            name: formatDisplayName(currentUser),
+            competition: leagueName,
+            competitionType: "league",
+          },
+          recipientId: user.userId,
+          senderId: currentUserId,
+          type: notificationTypes.ACTION.ADD_GAME.LEAGUE,
+          data: { leagueId, gameId },
+        }),
+      );
     }
 
     await addGame(newGame, gameId, leagueId);

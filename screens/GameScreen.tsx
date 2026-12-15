@@ -29,7 +29,6 @@ import {
   COLLECTION_NAMES,
   COMPETITION_TYPES,
   notificationTypes,
-  notificationSchema,
 } from "@shared";
 import {
   GAME_VIDEO_TYPE,
@@ -60,6 +59,7 @@ import {
 import ActionPlaceholder from "../components/ActionPlaceholder";
 import { usePendingUpload } from "@/hooks/usePendingUpload";
 import { normalizeCompetitionData } from "@/helpers/normalizeCompetitionData";
+import { buildNotification } from "../helpers/notifications/buildNotification";
 
 type GameScreenParams = {
   GameScreen: {
@@ -335,15 +335,17 @@ const GameScreen: React.FC = () => {
       });
       setLadderSubmitting(false);
       if (outcome.success) {
-        sendNotification({
-          ...notificationSchema,
-          createdAt: new Date(),
+        buildNotification({
+          key: "ladderMatch.gameApproved",
+          vars: {
+            name: formatDisplayName(currentUser),
+            ladder: competitionName,
+          },
           recipientId: liveGame.reporter,
           senderId: currentUser.userId,
-          message: `${formatDisplayName(currentUser)} approved your game in ${competitionName}`,
           type: notificationTypes.INFORMATION.LADDER.TYPE,
           data: { ladderId, matchId, gameId },
-        });
+        }).then(sendNotification);
       }
       return;
     }

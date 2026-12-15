@@ -21,15 +21,12 @@ import {
 } from "@shared/helpers";
 import { UserContext } from "@/context/UserContext";
 import { PopupContext } from "@/context/PopupContext";
-import {
-  notificationSchema,
-  notificationTypes,
-  COMPETITION_TYPES,
-} from "@shared";
+import { notificationTypes, COMPETITION_TYPES } from "@shared";
 import { formatDisplayName } from "@/helpers/formatDisplayName";
 import { LeagueContext } from "@/context/LeagueContext";
 import { LadderContext } from "@/context/LadderContext";
 import VideoUploadModal from "./VideoUploadModal";
+import { buildNotification } from "../../helpers/notifications/buildNotification";
 
 const { width: screenWidth } = Dimensions.get("window");
 
@@ -214,28 +211,37 @@ const AddTournamentGameModal = ({
       opponentUserIds.map(getUserById),
     )) as Array<{ userId: string; [key: string]: unknown }>;
 
-    const competitionLabel = ladder ? "ladder" : "tournament";
+    const name = formatDisplayName(currentUser);
     for (const user of requestForOpponentApprovals) {
-      const payload = {
-        ...notificationSchema,
-        createdAt: new Date(),
+      const recipient = {
         recipientId: user.userId,
         senderId: currentUser?.userId,
-        message: `${formatDisplayName(currentUser)} has just reported a score in ${
-          ladder ? ladder.name : tournamentName
-        } ${competitionLabel}`,
-        type: ladder
-          ? notificationTypes.ACTION.ADD_GAME.LADDER
-          : notificationTypes.ACTION.ADD_GAME.TOURNAMENT,
-        data: ladder
-          ? {
-              ladderId: ladder.ladderId,
-              matchId: ladder.matchId,
-              gameId: game.gameId,
-            }
-          : { tournamentId, gameId: game.gameId },
       };
-      await sendNotification(payload);
+      await sendNotification(
+        ladder
+          ? await buildNotification({
+              ...recipient,
+              key: "ladderMatch.scoreReported",
+              vars: { name, ladder: ladder.name },
+              type: notificationTypes.ACTION.ADD_GAME.LADDER,
+              data: {
+                ladderId: ladder.ladderId,
+                matchId: ladder.matchId,
+                gameId: game.gameId,
+              },
+            })
+          : await buildNotification({
+              ...recipient,
+              key: "competition.scoreReported",
+              vars: {
+                name,
+                competition: tournamentName,
+                competitionType: "tournament",
+              },
+              type: notificationTypes.ACTION.ADD_GAME.TOURNAMENT,
+              data: { tournamentId, gameId: game.gameId },
+            }),
+      );
     }
 
     try {

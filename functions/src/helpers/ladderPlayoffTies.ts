@@ -82,7 +82,9 @@ export const toLadderPlayoffTie = (
   completedAt: toDate(data.completedAt),
 });
 
-const tiePlayerIds = (tie: Pick<LadderPlayoffTie, "side1" | "side2">): string[] => [
+const tiePlayerIds = (
+  tie: Pick<LadderPlayoffTie, "side1" | "side2">,
+): string[] => [
   ...(tie.side1?.playerIds ?? []),
   ...(tie.side2?.playerIds ?? []),
 ];
@@ -93,7 +95,9 @@ type TieSideKey = (typeof TIE_SIDES)[number];
 export const ladderPlayoffTeamName = (team: GameTeam): string =>
   [team.player1, team.player2]
     .filter(Boolean)
-    .map((player) => player?.displayName || player?.firstName || player?.username)
+    .map(
+      (player) => player?.displayName || player?.firstName || player?.username,
+    )
     .filter(Boolean)
     .join(" & ") || "TBD";
 
@@ -107,7 +111,9 @@ const isLadderPlayoffFinished = (ties: LadderPlayoffTie[]): boolean => {
     .every((tie) => tie.status === LADDER_PLAYOFF_TIE_STATUS.COMPLETED);
 };
 
-const latestTiesOf = (resolution: LadderPlayoffTieResolution): LadderPlayoffTie[] => {
+const latestTiesOf = (
+  resolution: LadderPlayoffTieResolution,
+): LadderPlayoffTie[] => {
   const latest = new Map(resolution.ties.map((tie) => [tie.tieId, tie]));
   resolution.changed.forEach((tie) => latest.set(tie.tieId, tie));
   return [...latest.values()];
@@ -172,7 +178,9 @@ export const resolveLadderPlayoffTie = async ({
     );
     const tie = ties.find((candidate) => candidate.tieId === tieId);
     if (!tie || tie.status !== LADDER_PLAYOFF_TIE_STATUS.SCHEDULED) return null;
-    const legs = legsSnapshot.docs.map((legDoc) => legDoc.data() as LadderMatch);
+    const legs = legsSnapshot.docs.map(
+      (legDoc) => legDoc.data() as LadderMatch,
+    );
 
     const settle = (
       winner: LadderPlayoffTieSide | null,
@@ -191,7 +199,9 @@ export const resolveLadderPlayoffTie = async ({
           : changedTie,
       );
       changed.forEach((changedTie) =>
-        transaction.set(tiesRef.doc(changedTie.tieId), changedTie, { merge: true }),
+        transaction.set(tiesRef.doc(changedTie.tieId), changedTie, {
+          merge: true,
+        }),
       );
       return { tie, ties, changed, deciderCreated: false };
     };
@@ -199,7 +209,8 @@ export const resolveLadderPlayoffTie = async ({
     if (forced) return settle(forced.winner, forced.outcome, forced.reason);
 
     if (atDeadline) {
-      if (!tie.deadlineAt || now.getTime() < tie.deadlineAt.getTime()) return null;
+      if (!tie.deadlineAt || now.getTime() < tie.deadlineAt.getTime())
+        return null;
       const { winner, outcome } = decideLadderPlayoffTieAtDeadline(tie, legs);
       return settle(
         winner,
@@ -219,7 +230,8 @@ export const resolveLadderPlayoffTie = async ({
       .filter((leg) => leg.playoffLeg === 1 || leg.playoffLeg === 2)
       .sort(
         (a, b) =>
-          (toDate(b.completedAt)?.getTime() ?? 0) - (toDate(a.completedAt)?.getTime() ?? 0),
+          (toDate(b.completedAt)?.getTime() ?? 0) -
+          (toDate(a.completedAt)?.getTime() ?? 0),
       )[0];
     const hasDecider = legs.some((leg) => leg.playoffLeg === 3);
     if (!decision.deciderRequired || hasDecider || !secondMatch) {
@@ -262,7 +274,11 @@ export const resolveLadderPlayoffTie = async ({
 export type PlayoffLadder = Pick<Ladder, "ladderId" | "name"> &
   Partial<PrizeLadder & Pick<Ladder, "currencyType">>;
 
-const sidePrizeWon = (ladder: PlayoffLadder, place: number, players: number): string | null =>
+const sidePrizeWon = (
+  ladder: PlayoffLadder,
+  place: number,
+  players: number,
+): string | null =>
   formatLadderSidePrize(
     getLadderPlacePrize(ladder as PrizeLadder, place),
     players,
@@ -312,8 +328,12 @@ const notifyTieFinish = async ({
         userIds: placing.playerIds,
         ladder,
         kind: `playoff-finish-${tie.tieId}`,
-        title: `You finished ${finishPlace(placing.place)}`,
-        message: `Congratulations, you finished ${finishPlace(placing.place)} in ${ladder.name}${won ? ` and been awarded ${won}${paidWhen}` : ""}.`,
+        key: "ladderPlayoffs.finished",
+        vars: {
+          place: finishPlace(placing.place),
+          ladder: ladder.name,
+          awardNote: won ? ` and been awarded ${won}${paidWhen}` : "",
+        },
         tab: SUMMARY_TAB,
         data: { tieId: tie.tieId },
       });
@@ -324,8 +344,13 @@ const notifyTieFinish = async ({
       userIds: placing.playerIds,
       ladder,
       kind: `playoff-out-${tie.tieId}`,
-      title: `Knocked out in the ${roundName}`,
-      message: `You've been knocked out in the ${roundName} of ${ladder.name}${because ? ` because ${because}` : ""}.${won ? ` You've been awarded ${won}${paidWhen}.` : ""}`,
+      key: "ladderPlayoffs.knockedOut",
+      vars: {
+        round: roundName,
+        ladder: ladder.name,
+        becauseNote: because ? ` because ${because}` : "",
+        awardNote: won ? ` You've been awarded ${won}${paidWhen}.` : "",
+      },
       tab: PLAYOFFS_TAB,
       data: { tieId: tie.tieId },
     });
@@ -362,12 +387,22 @@ const notifyLadderPrizes = async ({
   for (const payout of payouts) {
     const currency = payout.currencyType;
     const place = finishPlace(payout.place, payout.voided);
-    const base = { userIds: [payout.userId], ladder, kind: "playoff-prize", tab: SUMMARY_TAB, data: { payoutId: payout.payoutId } };
+    const base = {
+      userIds: [payout.userId],
+      ladder,
+      kind: "playoff-prize",
+      tab: SUMMARY_TAB,
+      data: { payoutId: payout.payoutId },
+    };
     if (payout.status === LADDER_PRIZE_PAYOUT_STATUS.HELD) {
       await notifyLadderPlayers({
         ...base,
-        title: "Your prize is under review",
-        message: `Your prize for finishing ${place} in ${ladder.name} (${formatPrize(payout.prize, currency)}) is under review because you were disqualified from the ladder. We'll let you know the outcome.`,
+        key: "ladderPrizes.underReview",
+        vars: {
+          place,
+          ladder: ladder.name,
+          prize: formatPrize(payout.prize, currency),
+        },
       });
       continue;
     }
@@ -376,16 +411,25 @@ const notifyLadderPrizes = async ({
     if (payout.voided && tie) {
       await notifyLadderPlayers({
         ...base,
-        title: "Your playoff prize",
-        message: `Your ${ladderPlayoffRoundName(tie, totalRounds)} in ${ladder.name} wasn't played, so you finish ${place} and have been awarded ${formatPrize(payout.prize, currency)}.`,
+        key: "ladderPrizes.unplayedTie",
+        vars: {
+          round: ladderPlayoffRoundName(tie, totalRounds),
+          ladder: ladder.name,
+          place,
+          prize: formatPrize(payout.prize, currency),
+        },
       });
       continue;
     }
     if (payout.potShare.cash > 0 || payout.potShare.cp > 0) {
       await notifyLadderPlayers({
         ...base,
-        title: "Extra prize money",
-        message: `You've been awarded ${formatPrize(payout.potShare, currency)} from ${ladder.name}'s ${LADDER_PRIZE_POT_NAME}: prize money from playoff ties that weren't played.`,
+        key: "ladderPrizes.potShare",
+        vars: {
+          amount: formatPrize(payout.potShare, currency),
+          ladder: ladder.name,
+          potName: LADDER_PRIZE_POT_NAME,
+        },
       });
     }
   }
@@ -410,7 +454,11 @@ export const completeAndPayLadder = async ({
 }): Promise<LadderCompletion> => {
   const ladderRef = db.collection(LADDERS).doc(ladderId);
   const payoutsRef = ladderRef.collection(LADDER_PRIZE_PAYOUTS_COLLECTION);
-  const nothing: LadderCompletion = { completed: false, paid: false, payouts: [] };
+  const nothing: LadderCompletion = {
+    completed: false,
+    paid: false,
+    payouts: [],
+  };
   const result = await db.runTransaction(async (transaction) => {
     const [ladderSnapshot, tiesSnapshot] = await Promise.all([
       transaction.get(ladderRef),
@@ -420,16 +468,27 @@ export const completeAndPayLadder = async ({
     if (!ladder) return nothing;
     const completing = ladder.status === LADDER_STATUS.PLAYOFFS;
     const paying = !ladder.prizesDistributed;
-    if (!completing && !(paying && ladder.status === LADDER_STATUS.COMPLETED)) return nothing;
-    const ties = tiesSnapshot.docs.map((tieDoc) => toLadderPlayoffTie(tieDoc.id, tieDoc.data()));
+    if (!completing && !(paying && ladder.status === LADDER_STATUS.COMPLETED))
+      return nothing;
+    const ties = tiesSnapshot.docs.map((tieDoc) =>
+      toLadderPlayoffTie(tieDoc.id, tieDoc.data()),
+    );
     if (!isLadderPlayoffFinished(ties)) return nothing;
 
     const userIds = paying
-      ? [...new Set(ties.flatMap((tie) => getLadderTiePlacings(tie, ties)).flatMap((placing) => placing.playerIds))]
+      ? [
+          ...new Set(
+            ties
+              .flatMap((tie) => getLadderTiePlacings(tie, ties))
+              .flatMap((placing) => placing.playerIds),
+          ),
+        ]
       : [];
     const [profiles, counts] = userIds.length
       ? await Promise.all([
-          transaction.getAll(...userIds.map((userId) => db.collection(USERS).doc(userId))),
+          transaction.getAll(
+            ...userIds.map((userId) => db.collection(USERS).doc(userId)),
+          ),
           transaction.getAll(
             ...userIds.map((userId) =>
               ladderRef.collection(LADDER_REPORT_COUNTS_COLLECTION).doc(userId),
@@ -437,9 +496,14 @@ export const completeAndPayLadder = async ({
           ),
         ])
       : [[], []];
-    const existing = new Set(profiles.filter((profile) => profile.exists).map((profile) => profile.id));
+    const existing = new Set(
+      profiles.filter((profile) => profile.exists).map((profile) => profile.id),
+    );
     const strikesOf = new Map(
-      counts.map((count) => [count.id, count.data()?.strikes as StrikeCounts | undefined]),
+      counts.map((count) => [
+        count.id,
+        count.data()?.strikes as StrikeCounts | undefined,
+      ]),
     );
     const plan = paying
       ? planLadderPlayoffPrizes(
@@ -470,7 +534,10 @@ export const completeAndPayLadder = async ({
           placePrize,
           potShare,
           prize,
-          paid: status === LADDER_PRIZE_PAYOUT_STATUS.PAID ? prize : { cash: 0, cp: 0 },
+          paid:
+            status === LADDER_PRIZE_PAYOUT_STATUS.PAID
+              ? prize
+              : { cash: 0, cp: 0 },
           status,
           reason:
             status === LADDER_PRIZE_PAYOUT_STATUS.KEPT
@@ -490,7 +557,11 @@ export const completeAndPayLadder = async ({
       if (payout.status !== LADDER_PRIZE_PAYOUT_STATUS.PAID) return;
       transaction.update(
         db.collection(USERS).doc(payout.userId),
-        buildPrizeAwardUpdate({ cp: payout.paid.cp, statsField: "ladderStats", place: payout.place }),
+        buildPrizeAwardUpdate({
+          cp: payout.paid.cp,
+          statsField: "ladderStats",
+          place: payout.place,
+        }),
       );
     });
     transaction.update(ladderRef, {
@@ -514,13 +585,28 @@ export const completeAndPayLadder = async ({
     await distributeLadderCash({
       ladder: { ...ladder, ladderId },
       payments: completion.payouts
-        .filter((payout) => payout.status === LADDER_PRIZE_PAYOUT_STATUS.PAID && payout.paid.cash > 0)
-        .map((payout) => ({ payoutId: payout.payoutId, userId: payout.userId, cash: payout.paid.cash })),
+        .filter(
+          (payout) =>
+            payout.status === LADDER_PRIZE_PAYOUT_STATUS.PAID &&
+            payout.paid.cash > 0,
+        )
+        .map((payout) => ({
+          payoutId: payout.payoutId,
+          userId: payout.userId,
+          cash: payout.paid.cash,
+        })),
     });
-    await notifyLadderPrizes({ ladder: { ...ladder, ladderId }, payouts: completion.payouts, ties });
+    await notifyLadderPrizes({
+      ladder: { ...ladder, ladderId },
+      payouts: completion.payouts,
+      ties,
+    });
     console.log(
       `🏆 [playoffs] ${ladderId} prizes: ${completion.payouts
-        .map((payout) => `${payout.userId} ${finishPlace(payout.place, payout.voided)} ${payout.prize.cp} CP ${payout.status}`)
+        .map(
+          (payout) =>
+            `${payout.userId} ${finishPlace(payout.place, payout.voided)} ${payout.prize.cp} CP ${payout.status}`,
+        )
         .join(", ")}`,
     );
   }
@@ -554,19 +640,23 @@ export const notifyLadderPlayoffResolution = async ({
   const totalRounds = totalRoundsOf(resolution.ties);
   const { tie } = resolution;
   const roundName = ladderPlayoffRoundName(tie, totalRounds);
-  const before = new Map(resolution.ties.map((original) => [original.tieId, original]));
-  const resolved = resolution.changed.find((changedTie) => changedTie.tieId === tie.tieId);
+  const before = new Map(
+    resolution.ties.map((original) => [original.tieId, original]),
+  );
+  const resolved = resolution.changed.find(
+    (changedTie) => changedTie.tieId === tie.tieId,
+  );
   const walkoverNote = WALKOVER_NOTE[resolved?.walkoverReason ?? ""];
   const playoffsFinished = isLadderPlayoffFinished(latestTiesOf(resolution));
-  const withNote = (message: string) => (walkoverNote ? `${message} ${walkoverNote}` : message);
+  const walkoverNoteVar = walkoverNote ? ` ${walkoverNote}` : "";
 
   if (resolution.deciderCreated) {
     await notifyLadderPlayers({
       userIds: tiePlayerIds(tie),
       ladder,
       kind: `playoff-decider-${tie.tieId}`,
-      title: "You have a deciding game left to play",
-      message: `You have a deciding game left to play as your matches in the ${roundName} of ${ladder.name} resulted in a draw!`,
+      key: "ladderPlayoffs.decider",
+      vars: { round: roundName, ladder: ladder.name },
       tab: PLAYOFFS_TAB,
       data: { tieId: tie.tieId },
     });
@@ -584,8 +674,8 @@ export const notifyLadderPlayoffResolution = async ({
         userIds: tiePlayerIds(tie),
         ladder,
         kind: `playoff-void-${changedTie.tieId}`,
-        title: "Playoff tie not played",
-        message: `Your ${changedName} in ${ladder.name} wasn't played before the deadline, so neither side goes through.`,
+        key: "ladderPlayoffs.tieVoided",
+        vars: { round: changedName, ladder: ladder.name },
         tab: PLAYOFFS_TAB,
         data: { tieId: changedTie.tieId },
       });
@@ -593,7 +683,8 @@ export const notifyLadderPlayoffResolution = async ({
     if (
       changedTie.status === LADDER_PLAYOFF_TIE_STATUS.COMPLETED &&
       changedTie.winner &&
-      before.get(changedTie.tieId)?.status !== LADDER_PLAYOFF_TIE_STATUS.COMPLETED
+      before.get(changedTie.tieId)?.status !==
+        LADDER_PLAYOFF_TIE_STATUS.COMPLETED
     ) {
       await notifyTieFinish({
         ladder,
@@ -604,8 +695,12 @@ export const notifyLadderPlayoffResolution = async ({
       });
     }
     const previous = before.get(changedTie.tieId);
-    const arrived = TIE_SIDES.filter((key) => changedTie[key] && !previous?.[key]);
-    const waiting = TIE_SIDES.filter((key) => changedTie[key] && previous?.[key]);
+    const arrived = TIE_SIDES.filter(
+      (key) => changedTie[key] && !previous?.[key],
+    );
+    const waiting = TIE_SIDES.filter(
+      (key) => changedTie[key] && previous?.[key],
+    );
     const playersOf = (keys: TieSideKey[]) =>
       keys.flatMap((key) => changedTie[key]?.playerIds ?? []);
 
@@ -613,60 +708,91 @@ export const notifyLadderPlayoffResolution = async ({
       changedTie.status === LADDER_PLAYOFF_TIE_STATUS.AWAITING_ENTRANTS &&
       arrived.length > 0
     ) {
-      await notifyLadderPlayers({
+      const through = {
         userIds: playersOf(arrived),
         ladder,
         kind: `playoff-through-${changedTie.tieId}`,
-        ...(changedTie.isThirdPlacePlayoff
-          ? {
-              title: "You'll play for 3rd place",
-              message: `Your Semi-Final in ${ladder.name} is over, and you'll play for 3rd place. We'll let you know as soon as your opponent is decided.`,
-            }
-          : {
-              title: `Congratulations, you're through to the ${changedName}!`,
-              message: withNote(
-                `You're through to the ${changedName} in ${ladder.name}! We'll let you know as soon as your opponent is decided.`,
-              ),
-            }),
         tab: PLAYOFFS_TAB,
         data: { tieId: changedTie.tieId },
-      });
+      };
+      await (changedTie.isThirdPlacePlayoff
+        ? notifyLadderPlayers({
+            ...through,
+            key: "ladderPlayoffs.thirdPlaceAwaitingOpponent",
+            vars: { ladder: ladder.name },
+          })
+        : notifyLadderPlayers({
+            ...through,
+            key: "ladderPlayoffs.throughAwaitingOpponent",
+            vars: {
+              round: changedName,
+              ladder: ladder.name,
+              walkoverNote: walkoverNoteVar,
+            },
+          }));
     }
     if (changedTie.status === LADDER_PLAYOFF_TIE_STATUS.SCHEDULED) {
       const opponentOf = (key: TieSideKey) =>
-        ladderPlayoffTeamName(key === "side1" ? changedTie.team2 : changedTie.team1);
+        ladderPlayoffTeamName(
+          key === "side1" ? changedTie.team2 : changedTie.team1,
+        );
       for (const key of arrived) {
-        await notifyLadderPlayers({
+        const round = {
           userIds: changedTie[key]?.playerIds ?? [],
           ladder,
           kind: `playoff-round-${changedTie.tieId}`,
-          ...(changedTie.isThirdPlacePlayoff
-            ? {
-                title: "You'll play for 3rd place",
-                message: `Your Semi-Final in ${ladder.name} is over, and you'll play for 3rd place against ${opponentOf(key)}. You have ${LADDER_PLAYOFF_TIE_DAYS} days to complete both matches`,
-              }
-            : {
-                title: `Congratulations, you're through to the ${changedName}!`,
-                message: withNote(
-                  `Congratulations! You've made it to the ${changedName} in ${ladder.name}. You have ${LADDER_PLAYOFF_TIE_DAYS} days to play your matches.`,
-                ),
-              }),
           tab: PLAYOFFS_TAB,
           data: { tieId: changedTie.tieId },
-        });
+        };
+        await (changedTie.isThirdPlacePlayoff
+          ? notifyLadderPlayers({
+              ...round,
+              key: "ladderPlayoffs.thirdPlaceReady",
+              vars: {
+                ladder: ladder.name,
+                opponent: opponentOf(key),
+                tieDays: LADDER_PLAYOFF_TIE_DAYS,
+              },
+            })
+          : notifyLadderPlayers({
+              ...round,
+              key: "ladderPlayoffs.throughReady",
+              vars: {
+                round: changedName,
+                ladder: ladder.name,
+                tieDays: LADDER_PLAYOFF_TIE_DAYS,
+                walkoverNote: walkoverNoteVar,
+              },
+            }));
       }
       for (const key of waiting) {
-        await notifyLadderPlayers({
+        const opponent = {
           userIds: changedTie[key]?.playerIds ?? [],
           ladder,
           kind: `playoff-opponent-${changedTie.tieId}`,
-          title: `Your ${changedName} opponent is decided`,
-          message: changedTie.isThirdPlacePlayoff
-            ? `Your Semi-Final in ${ladder.name} is over, and your 3rd-place tie against ${opponentOf(key)} is ready! You have ${LADDER_PLAYOFF_TIE_DAYS} days to complete both matches`
-            : `Your ${changedName} against ${opponentOf(key)} is ready! You have ${LADDER_PLAYOFF_TIE_DAYS} days to complete both matches`,
           tab: PLAYOFFS_TAB,
           data: { tieId: changedTie.tieId },
-        });
+        };
+        await (changedTie.isThirdPlacePlayoff
+          ? notifyLadderPlayers({
+              ...opponent,
+              key: "ladderPlayoffs.thirdPlaceOpponentDecided",
+              vars: {
+                round: changedName,
+                ladder: ladder.name,
+                opponent: opponentOf(key),
+                tieDays: LADDER_PLAYOFF_TIE_DAYS,
+              },
+            })
+          : notifyLadderPlayers({
+              ...opponent,
+              key: "ladderPlayoffs.opponentDecided",
+              vars: {
+                round: changedName,
+                opponent: opponentOf(key),
+                tieDays: LADDER_PLAYOFF_TIE_DAYS,
+              },
+            }));
       }
     }
   }
@@ -697,7 +823,10 @@ export const sendDueLadderPlayoffReminders = async ({
       const fresh = await transaction.get(tiesRef.doc(tie.tieId));
       if (!fresh.exists) return [];
       const due = getDueLadderPlayoffReminderDays(
-        toLadderPlayoffTie(fresh.id, fresh.data() as admin.firestore.DocumentData),
+        toLadderPlayoffTie(
+          fresh.id,
+          fresh.data() as admin.firestore.DocumentData,
+        ),
         now,
       );
       if (due.length > 0) {
@@ -714,8 +843,12 @@ export const sendDueLadderPlayoffReminders = async ({
       userIds: tiePlayerIds(tie),
       ladder,
       kind: `playoff-reminder-${tie.tieId}-day${latestDay}`,
-      title: "Playoff reminder",
-      message: `${daysLeft} ${daysLeft === 1 ? "day" : "days"} left to finish your ${ladderPlayoffRoundName(tie, totalRounds)} in ${ladder.name}.`,
+      key: "ladderPlayoffs.reminder",
+      vars: {
+        days: `${daysLeft} ${daysLeft === 1 ? "day" : "days"}`,
+        round: ladderPlayoffRoundName(tie, totalRounds),
+        ladder: ladder.name,
+      },
       tab: PLAYOFFS_TAB,
       data: { tieId: tie.tieId },
     });
@@ -724,11 +857,29 @@ export const sendDueLadderPlayoffReminders = async ({
   return sent;
 };
 
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const MONTHS = [
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "May",
+  "Jun",
+  "Jul",
+  "Aug",
+  "Sep",
+  "Oct",
+  "Nov",
+  "Dec",
+];
 
-const matchSlot = (match: Pick<LadderMatch, "matchDate" | "matchTime">): string => {
+const matchSlot = (
+  match: Pick<LadderMatch, "matchDate" | "matchTime">,
+): string => {
   const [day, month] = String(match.matchDate).split("-").map(Number);
-  const date = Number.isFinite(day) && MONTHS[month - 1] ? `${day} ${MONTHS[month - 1]}` : match.matchDate;
+  const date =
+    Number.isFinite(day) && MONTHS[month - 1]
+      ? `${day} ${MONTHS[month - 1]}`
+      : match.matchDate;
   return match.matchTime?.start ? `${date}, ${match.matchTime.start}` : date;
 };
 
@@ -754,15 +905,19 @@ export const autoAcceptDueLadderPlayoffMatches = async ({
   const accepted: string[] = [];
 
   for (const matchDoc of posted.docs) {
-    if (!isLadderPlayoffMatchAutoAcceptDue(matchDoc.data() as LadderMatch, now)) continue;
+    if (!isLadderPlayoffMatchAutoAcceptDue(matchDoc.data() as LadderMatch, now))
+      continue;
     const result = await db.runTransaction(async (transaction) => {
       const fresh = await transaction.get(matchDoc.ref);
       const match = fresh.data() as LadderMatch | undefined;
       if (!match || !isLadderPlayoffMatchAutoAcceptDue(match, now)) return null;
       const tie = await transaction.get(
-        ladderRef.collection(LADDER_PLAYOFF_TIES_COLLECTION).doc(match.playoffTieId as string),
+        ladderRef
+          .collection(LADDER_PLAYOFF_TIES_COLLECTION)
+          .doc(match.playoffTieId as string),
       );
-      if (tie.data()?.status !== LADDER_PLAYOFF_TIE_STATUS.SCHEDULED) return null;
+      if (tie.data()?.status !== LADDER_PLAYOFF_TIE_STATUS.SCHEDULED)
+        return null;
       const awayIds = getLadderOpponentIds(match, match.createdBy);
       transaction.update(matchDoc.ref, {
         matchStatus: LADDER_MATCH_STATUS.ACCEPTED,
@@ -781,8 +936,8 @@ export const autoAcceptDueLadderPlayoffMatches = async ({
       userIds: awayIds,
       ladder,
       kind: `playoff-auto-accepted-${matchDoc.id}`,
-      title: "Playoff match accepted",
-      message: `You didn't reply within ${LADDER_PLAYOFF_MATCH_AUTO_ACCEPT_HOURS} hours, so ${where} has been accepted for you.`,
+      key: "ladderPlayoffs.autoAcceptedForUser",
+      vars: { hours: LADDER_PLAYOFF_MATCH_AUTO_ACCEPT_HOURS, match: where },
       tab: PLAYOFFS_TAB,
       data: { tieId: match.playoffTieId },
     });
@@ -790,8 +945,8 @@ export const autoAcceptDueLadderPlayoffMatches = async ({
       userIds: hostIds,
       ladder,
       kind: `playoff-auto-accept-host-${matchDoc.id}`,
-      title: "Playoff match accepted",
-      message: `Your opponent didn't reply within ${LADDER_PLAYOFF_MATCH_AUTO_ACCEPT_HOURS} hours, so ${where} has been accepted for them.`,
+      key: "ladderPlayoffs.autoAcceptedForOpponent",
+      vars: { hours: LADDER_PLAYOFF_MATCH_AUTO_ACCEPT_HOURS, match: where },
       tab: PLAYOFFS_TAB,
       data: { tieId: match.playoffTieId },
     });
@@ -833,7 +988,12 @@ export const settleDisqualifiedLadderPlayoffTies = async ({
   const ladderRef = db.collection(LADDERS).doc(ladder.ladderId);
   const settled: string[] = [];
   for (const tie of ties) {
-    if (tie.status !== LADDER_PLAYOFF_TIE_STATUS.SCHEDULED || !tie.side1 || !tie.side2) continue;
+    if (
+      tie.status !== LADDER_PLAYOFF_TIE_STATUS.SCHEDULED ||
+      !tie.side1 ||
+      !tie.side2
+    )
+      continue;
     const [out1, out2] = await Promise.all([
       sideDisqualified(ladderRef, tie.side1.playerIds),
       sideDisqualified(ladderRef, tie.side2.playerIds),
@@ -855,7 +1015,12 @@ export const settleDisqualifiedLadderPlayoffTies = async ({
     });
     if (!resolution) continue;
     await notifyLadderPlayoffResolution({ ladder, resolution });
-    await completeLadderPlayoffsIfFinished({ db, ladderId: ladder.ladderId, resolution, now });
+    await completeLadderPlayoffsIfFinished({
+      db,
+      ladderId: ladder.ladderId,
+      resolution,
+      now,
+    });
     settled.push(tie.tieId);
   }
   return settled;
@@ -887,17 +1052,23 @@ export const sendLadderPlayoffHostOverdueNotices = async ({
       .get();
     const arranged = legs.docs.some((leg) => {
       const match = leg.data() as LadderMatch;
-      return match.playoffLeg === 1 && match.matchStatus !== LADDER_MATCH_STATUS.CANCELLED;
+      return (
+        match.playoffLeg === 1 &&
+        match.matchStatus !== LADDER_MATCH_STATUS.CANCELLED
+      );
     });
     if (arranged) continue;
     const marked = await db.runTransaction(async (transaction) => {
-      const fresh = await transaction.get(ladderRef.collection(LADDER_PLAYOFF_TIES_COLLECTION).doc(tie.tieId));
+      const fresh = await transaction.get(
+        ladderRef.collection(LADDER_PLAYOFF_TIES_COLLECTION).doc(tie.tieId),
+      );
       if (!fresh.exists || fresh.data()?.hostOverdueNoticeSentAt) return false;
       transaction.update(fresh.ref, { hostOverdueNoticeSentAt: now });
       return true;
     });
     if (!marked) continue;
-    const hostKey: TieSideKey = getLadderPlayoffLegHost(tie, 1) === "team1" ? "side1" : "side2";
+    const hostKey: TieSideKey =
+      getLadderPlayoffLegHost(tie, 1) === "team1" ? "side1" : "side2";
     const waitingKey: TieSideKey = hostKey === "side1" ? "side2" : "side1";
     const nameOf = (key: TieSideKey) =>
       ladderPlayoffTeamName(key === "side1" ? tie.team1 : tie.team2);
@@ -905,8 +1076,8 @@ export const sendLadderPlayoffHostOverdueNotices = async ({
       userIds: tie[waitingKey]?.playerIds ?? [],
       ladder,
       kind: `playoff-host-overdue-waiting-${tie.tieId}`,
-      title: "You can arrange your match now",
-      message: `${nameOf(hostKey)} hasn't arranged match 1, so you can now arrange your home match without waiting.`,
+      key: "ladderPlayoffs.hostOverdueWaiting",
+      vars: { opponent: nameOf(hostKey) },
       tab: PLAYOFFS_TAB,
       data: { tieId: tie.tieId },
     });
@@ -914,8 +1085,8 @@ export const sendLadderPlayoffHostOverdueNotices = async ({
       userIds: tie[hostKey]?.playerIds ?? [],
       ladder,
       kind: `playoff-host-overdue-host-${tie.tieId}`,
-      title: "Arrange match 1",
-      message: `You haven't arranged match 1 in ${ladder.name} yet. ${nameOf(waitingKey)} can now arrange their home match without waiting for you.`,
+      key: "ladderPlayoffs.hostOverdueHost",
+      vars: { ladder: ladder.name, opponent: nameOf(waitingKey) },
       tab: PLAYOFFS_TAB,
       data: { tieId: tie.tieId },
     });

@@ -19,7 +19,6 @@ import { db } from "../services/firebase.config";
 import { collection, query, getDocs } from "firebase/firestore";
 import { UserContext } from "../context/UserContext";
 import {
-  notificationSchema,
   notificationTypes,
   COMPETITION_TYPES,
   COLLECTION_NAMES,
@@ -51,6 +50,7 @@ import {
   ParamListBase,
 } from "@react-navigation/native";
 import { formatDisplayName } from "@/helpers/formatDisplayName";
+import { buildNotification } from "../helpers/notifications/buildNotification";
 
 // The screen supports two entry contexts:
 //   • Competition context → invite/add players to a league or tournament.
@@ -370,17 +370,16 @@ const InvitePlayer = () => {
           return;
         }
 
-        await sendNotification({
-          ...notificationSchema,
-          createdAt: new Date(),
-          recipientId: partner.userId,
-          senderId: currentUser.userId,
-          message: `${formatDisplayName(
-            currentUser,
-          )} invited you to form a doubles team`,
-          type: notificationTypes.ACTION.INVITE.TEAM,
-          data: { teamId },
-        });
+        await sendNotification(
+          await buildNotification({
+            key: "ladderTeam.invite",
+            vars: { name: formatDisplayName(currentUser) },
+            recipientId: partner.userId,
+            senderId: currentUser.userId,
+            type: notificationTypes.ACTION.INVITE.TEAM,
+            data: { teamId },
+          }),
+        );
 
         showBottomToast("Invite sent", "success");
         navigation.goBack();
@@ -390,17 +389,16 @@ const InvitePlayer = () => {
       // Club context: send genuine club invites (invite/accept step).
       if (isClubContext) {
         for (const user of inviteUsers) {
-          const payload = {
-            ...notificationSchema,
-            createdAt: new Date(),
+          const payload = await buildNotification({
+            key: "club.invite",
+            vars: { club: club.clubName },
             recipientId: user.userId,
             senderId: currentUserId,
-            message: `You've been invited to join ${club.clubName}`,
             type: notificationTypes.ACTION.INVITE.CLUB,
             data: {
               clubId: club.clubId,
             },
-          };
+          });
 
           await sendNotification(payload);
           await updatePendingInvites(
@@ -458,17 +456,16 @@ const InvitePlayer = () => {
               : "tournamentId";
 
           for (const uid of addedIds) {
-            const payload = {
-              ...notificationSchema,
-              createdAt: new Date(),
+            const payload = await buildNotification({
+              key: "competition.added",
+              vars: { competition: competition!.name },
               recipientId: uid,
               senderId: currentUserId,
-              message: `You've been added to ${competition!.name}`,
               type: infoType,
               data: {
                 [metaDataId]: competition!.id,
               },
-            };
+            });
             await sendNotification(payload);
           }
         } catch (notifyError) {
@@ -493,17 +490,16 @@ const InvitePlayer = () => {
           : "tournamentId";
 
       for (const user of inviteUsers) {
-        const payload = {
-          ...notificationSchema,
-          createdAt: new Date(),
+        const payload = await buildNotification({
+          key: "competition.invite",
+          vars: { competition: competition!.name },
           recipientId: user.userId,
           senderId: currentUserId,
-          message: `You've been invited to join ${competition!.name}`,
           type: notificationType,
           data: {
             [metaDataId]: competition!.id,
           },
-        };
+        });
 
         await sendNotification(payload);
         await updatePendingInvites(
