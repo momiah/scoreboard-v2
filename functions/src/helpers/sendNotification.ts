@@ -2,8 +2,9 @@ import * as admin from "firebase-admin";
 import { Notification } from "courtchamps-shared";
 
 export const sendNotification = async (
-  notification: Notification,
+  notification: Notification | null,
 ): Promise<void> => {
+  if (!notification) return;
   try {
     const db = admin.firestore();
     const recipientId = notification.recipientId;

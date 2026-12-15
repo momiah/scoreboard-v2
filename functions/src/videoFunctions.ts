@@ -8,13 +8,14 @@ import {
   ListObjectsV2Command,
 } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
-import { Game, GameVideo, GameVideoUploadPayload } from "courtchamps-shared/types";
 import {
-  COLLECTION_NAMES,
-  COMPETITION_TYPES,
-  notificationTypes,
-} from "courtchamps-shared";
+  Game,
+  GameVideo,
+  GameVideoUploadPayload,
+} from "courtchamps-shared/types";
+import { COLLECTION_NAMES, COMPETITION_TYPES } from "courtchamps-shared";
 import { sendNotification } from "./helpers/sendNotification";
+import { buildNotification } from "./helpers/buildNotification";
 
 const R2_ACCOUNT_ID = defineSecret("R2_ACCOUNT_ID");
 const R2_ACCESS_KEY_ID = defineSecret("R2_ACCESS_KEY_ID");
@@ -288,16 +289,13 @@ export const updateGameVideoUrl = functions.https.onCall(
 
     await Promise.all(
       playerUserIds.map((userId) =>
-        sendNotification({
-          createdAt: new Date(),
-          type: notificationTypes.INFORMATION.GAME_VIDEO.TYPE,
-          message: `${postedBy.firstName} uploaded a video for your game in ${competitionName}`,
-          isRead: false,
-          senderId: postedBy.userId,
+        buildNotification({
+          key: "video.uploaded",
+          vars: { name: postedBy.firstName, competition: competitionName },
           recipientId: userId,
+          senderId: postedBy.userId,
           data: notificationData,
-          response: "",
-        }),
+        }).then(sendNotification),
       ),
     );
 

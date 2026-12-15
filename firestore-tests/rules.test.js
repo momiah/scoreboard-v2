@@ -448,6 +448,22 @@ describe("ladders", () => {
   });
 });
 
+describe("notification templates", () => {
+  test("signed-in players read admin edits but cannot write them", async () => {
+    const db = as("alice");
+    await assertSucceeds(getDoc(doc(db, "notificationTemplates/ladderMatch.accepted")));
+    await assertFails(setDoc(doc(db, "notificationTemplates/ladderMatch.accepted"), { message: "{name} is in" }));
+  });
+
+  test("signed-out guests cannot read them", async () => {
+    await assertFails(getDoc(doc(guest(), "notificationTemplates/ladderMatch.accepted")));
+  });
+
+  test("staff write them", async () => {
+    await assertSucceeds(setDoc(doc(as("staff"), "notificationTemplates/ladderMatch.accepted"), { enabled: false }));
+  });
+});
+
 describe("staff", () => {
   test("staff read and write anything", async () => {
     const db = as("staff");
