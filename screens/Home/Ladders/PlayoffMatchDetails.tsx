@@ -37,6 +37,7 @@ import { UserContext } from "../../../context/UserContext";
 import MatchCard from "../../../components/ladder/MatchCard";
 import LobbyTabs from "../../../components/ladder/LobbyTabs";
 import ChatRoom from "../../../components/ChatRoom/ChatRoom";
+import CompetitionVideos from "../../../components/Feed/CompetitionVideos";
 import MatchScoreBar from "../../../components/ladder/MatchScoreBar";
 import PlayoffPrizeBanner from "../../../components/ladder/PlayoffPrizeBanner";
 import { getLadderTiePrizes } from "../../../helpers/ladderPlayoffPrizes";
@@ -54,8 +55,8 @@ import { formatTimeLeft } from "../../../helpers/ladderMatchTime";
 import { formatLadderMatchClashMessage } from "../../../helpers/ladderMatchClash";
 import { isLadderMatchCalledOff } from "../../../helpers/ladderMatchCancellation";
 
-type TieTab = "Chat Room" | "Tie Lobby";
-const TIE_TABS: TieTab[] = ["Chat Room", "Tie Lobby"];
+type TieTab = "Chat Room" | "Tie Lobby" | "Videos";
+const TIE_TABS: TieTab[] = ["Chat Room", "Tie Lobby", "Videos"];
 
 interface PlayoffMatchDetailsParams {
   ladderId: string;
@@ -157,6 +158,15 @@ const PlayoffMatchDetails: React.FC = () => {
     });
     return byLeg;
   }, [matches]);
+  const tieGameIds = useMemo(
+    () =>
+      [...legs.entries()]
+        .sort(([legA], [legB]) => legA - legB)
+        .flatMap(([, match]) => match.games ?? [])
+        .map((game) => game.gameId)
+        .filter(Boolean),
+    [legs],
+  );
 
   if (!tie || !ladder) {
     return (
@@ -442,6 +452,12 @@ const PlayoffMatchDetails: React.FC = () => {
             ...(tie.side1?.playerIds ?? []),
             ...(tie.side2?.playerIds ?? []),
           ].map((id) => ({ userId: id }))}
+        />
+      ) : selectedTab === "Videos" ? (
+        <CompetitionVideos
+          competitionId={ladderId}
+          gameIds={tieGameIds}
+          emptyText="No videos have been uploaded for this tie yet."
         />
       ) : (
         <Scroll

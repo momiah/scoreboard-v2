@@ -1,6 +1,7 @@
 import { onDocumentCreated } from "firebase-functions/v2/firestore";
 import { getFirestore } from "firebase-admin/firestore";
 import { sendNotification } from "./helpers/sendNotification";
+import { buildNotification } from "./helpers/buildNotification";
 import { notificationTypes } from "courtchamps-shared";
 
 const REPORT_THRESHOLD = 4;
@@ -57,24 +58,21 @@ export const onVideoReported = onDocumentCreated(
 
       if (!existingNotif.empty) return;
 
-      await sendNotification({
-        recipientId: uploaderId,
-        title: "Video removed",
-        message:
-          "Your video has been removed due to multiple reports from the community.",
-        type: notificationTypes.INFORMATION.VIDEO_REMOVED.TYPE,
-        createdAt: new Date(),
-        isRead: false,
-        senderId: "system",
-        response: "",
-        data: {
-          userId: uploaderId,
-          videoId,
-          tab: "Videos",
-          competitionId: videoData?.competitionId ?? "",
-          competitionName: videoData?.competitionName ?? "",
-        },
-      });
+      await sendNotification(
+        await buildNotification({
+          key: "video.removed",
+          vars: {},
+          recipientId: uploaderId,
+          senderId: "system",
+          data: {
+            userId: uploaderId,
+            videoId,
+            tab: "Videos",
+            competitionId: videoData?.competitionId ?? "",
+            competitionName: videoData?.competitionName ?? "",
+          },
+        }),
+      );
     } catch (error) {
       console.error("[onVideoReported] Error:", error);
     }

@@ -1,0 +1,49 @@
+appId: com.courtchamp
+onFlowStart:
+  - runFlow: ../login.yaml
+---
+- runFlow:
+    file: ../utilities/playoffs/harness.yaml
+    env:
+      BUTTON: "maestro-seed-join-singles-open"
+- tapOn:
+    id: "tab-competitions"
+- runFlow:
+    when:
+      notVisible:
+        id: "competitions-notifications-button"
+    commands:
+      - tapOn:
+          id: "tab-competitions"
+- tapOn:
+    id: "competitions-notifications-button"
+- extendedWaitUntil:
+    visible: ".*open Maestro Join Singles on Summary.*"
+    timeout: 15000
+- tapOn: ".*open Maestro Join Singles on Summary.*"
+- tapOn: ".*How to Play.*"
+- extendedWaitUntil:
+    visible:
+      id: "how-to-play-dots"
+    timeout: 15000
+- repeat:
+    while:
+      notVisible: "Achievement Medals"
+    times: 12
+    commands:
+      - tapOn:
+          id: "how-to-play-next"
+      - waitForAnimationToEnd:
+          timeout: 1000
+- assertVisible: "Achievement Medals"
+- assertVisible: ".*long-distance wins and.*bounties.*"
+- assertVisible: "Assassin"
+- assertVisible: "Ranger"
+- assertVisible: "Bounty"
+- assertVisible: ".*Each bonus is applied as a multiplier top-up.*except for long-distance losses.*"
+- assertVisible: "Travel further to play opponents"
+- assertVisible: "End a match win streak"
+- assertVisible: ".*–${MAESTRO_LONG_DISTANCE_TOP_MULTIPLIER}×"
+- assertVisible: "${MAESTRO_BOUNTY_SMALLEST_XP}–${MAESTRO_BOUNTY_TOP_XP}"
+- assertNotVisible: ".*MAX CP.*"
+- takeScreenshot: how-to-play-achievement-medals

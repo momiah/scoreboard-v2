@@ -22,7 +22,11 @@ import {
 import { UserContext } from "../../context/UserContext";
 import styled from "styled-components/native";
 import CourtChampsLogo from "../../assets/court-champ-logo-icon.png";
-import { useRoute, useNavigation } from "@react-navigation/native";
+import {
+  useRoute,
+  useNavigation,
+  useFocusEffect,
+} from "@react-navigation/native";
 import { GameContext } from "../../context/GameContext";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import MedalDisplay from "../../components/performance/MedalDisplay";
@@ -107,9 +111,11 @@ const UserProfile = () => {
     }
   };
 
-  useEffect(() => {
-    loadProfile();
-  }, [route.params?.userId, currentUser]);
+  useFocusEffect(
+    useCallback(() => {
+      loadProfile();
+    }, [route.params?.userId, currentUser]),
+  );
 
   useEffect(() => {
     if (
@@ -304,9 +310,11 @@ const UserProfile = () => {
                 )}
               </TouchableOpacity>
               <TouchableOpacity
-                testID="profile-settings-button"
+                testID="profile-menu"
                 style={{ alignSelf: "flex-end", paddingHorizontal: 20 }}
                 onPress={() => navigation.navigate("ProfileMenu")}
+                accessibilityRole="button"
+                accessibilityLabel="Profile menu"
               >
                 <Ionicons name="menu" size={30} color="#aaa" />
               </TouchableOpacity>
@@ -374,6 +382,7 @@ const UserProfile = () => {
                   <PlayerName>{profile?.username}</PlayerName>
                   <DetailText testID="profile-cp">{profileXp ?? 0} CP</DetailText>
                   <DetailText
+                    testID="profile-pd"
                     style={{
                       fontWeight: "bold",
                       color: pointDifference < 0 ? "red" : "green",

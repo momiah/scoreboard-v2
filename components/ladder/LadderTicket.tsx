@@ -13,7 +13,7 @@ import Svg, {
   Rect,
   Stop,
 } from "react-native-svg";
-import { formatCurrency, getLadderPrizePlaces } from "@shared";
+import { LADDER_STATUS, formatCurrency, getLadderPrizePlaces } from "@shared";
 import {
   formatLadderPrizePool,
   getLadderEntrantNoun,
@@ -23,6 +23,8 @@ import {
 } from "@shared/helpers";
 import type { Ladder } from "@shared/types";
 import { ladders } from "@/mockImages";
+import { isFillingUp } from "../../helpers/ladderPhases";
+import LadderFillUpProgress from "./LadderFillUpProgress";
 
 const SCREEN_BG = "rgb(3, 16, 31)";
 const BLUE = "#00A2FF";
@@ -46,7 +48,12 @@ export type LadderTicketDetails = Pick<
   | "maxPlayers"
   | "payoutStructure"
 > &
-  Partial<Pick<Ladder, "city">>;
+  Partial<
+    Pick<
+      Ladder,
+      "city" | "startAtEntrants" | "participantCount" | "seasonStartedAt"
+    >
+  >;
 
 interface LadderTicketProps {
   ladder: LadderTicketDetails;
@@ -67,9 +74,17 @@ const LadderTicket: React.FC<LadderTicketProps> = ({
 }) => {
   const cash = isCashLadder(ladder);
   const noun = getLadderEntrantNoun(ladder.ladderType);
-  const prizePlaces = getLadderPrizePlaces(ladder.maxPlayers, cash, ladder.payoutStructure);
+  const prizePlaces = getLadderPrizePlaces(
+    ladder.maxPlayers,
+    cash,
+    ladder.payoutStructure,
+  );
   const location = getLadderLocation(ladder);
   const size = `${ladder.maxPlayers.toLocaleString("en-GB")} ${noun}s`;
+  const fillingUp = isFillingUp({
+    ...ladder,
+    status: LADDER_STATUS.REGISTRATION_OPEN,
+  });
 
   return (
     <Ticket cash={cash} activeOpacity={0.85} onPress={onPress} testID={testID}>
@@ -87,6 +102,16 @@ const LadderTicket: React.FC<LadderTicketProps> = ({
         <Prize cash={cash} numberOfLines={1} adjustsFontSizeToFit>
           {formatLadderPrizePool(ladder)}
         </Prize>
+
+        {fillingUp ? (
+          <FillUp>
+            <LadderFillUpProgress
+              ladder={ladder}
+              compact
+              testID={testID ? `${testID}-fill-up` : undefined}
+            />
+          </FillUp>
+        ) : null}
 
         <Meta>
           {cash
@@ -245,6 +270,11 @@ const Prize = styled.Text<{ cash: boolean }>(({ cash }: { cash: boolean }) => ({
   fontVariant: ["tabular-nums"],
   marginBottom: 8,
 }));
+
+const FillUp = styled.View({
+  marginTop: -2,
+  marginBottom: 8,
+});
 
 const Meta = styled.Text({
   color: MUTED,

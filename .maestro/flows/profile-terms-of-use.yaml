@@ -8,10 +8,10 @@ onFlowStart:
     id: "tab-profile"
 - extendedWaitUntil:
     visible:
-      id: "profile-settings-button"
+      id: "profile-menu"
     timeout: 15000
 - tapOn:
-    id: "profile-settings-button"
+    id: "profile-menu"
 - extendedWaitUntil:
     visible: "Profile Settings"
     timeout: 10000

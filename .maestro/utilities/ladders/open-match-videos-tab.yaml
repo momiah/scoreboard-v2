@@ -1,0 +1,11 @@
+appId: com.courtchamp
+---
+- runFlow: open-videos-ladder-schedule.yaml
+- tapOn:
+    id: "schedule-card-maestro-videos-match"
+- extendedWaitUntil:
+    visible:
+      id: "match-details-tab-Videos"
+    timeout: 15000
+- tapOn:
+    id: "match-details-tab-Videos"

@@ -147,6 +147,7 @@ import {
   LADDER_SEASON_START_DAYS,
   deriveExtendedLadderDates,
   deriveLadderDates,
+  deriveLadderSeasonDates,
   getLadderSeasonCancelledNotification,
   getLadderSeasonExtendedNotification,
   getLadderSeasonStartedNotification,
@@ -512,6 +513,65 @@ describe("season start", () => {
     mockSendNotification.mockClear();
     await runProcessLadderPhases(now);
     expect(mockSendNotification).not.toHaveBeenCalled();
+  });
+});
+
+describe("fill-up season start", () => {
+  const TARGET = 512;
+
+  const seedFillUp = (overrides: Data = {}) =>
+    seedLadder("L1", {
+      name: "Copenhagen Men's Singles",
+      status: LADDER_STATUS.REGISTRATION_OPEN,
+      seasonStartedAt: undefined,
+      entryFee: 0,
+      startAtEntrants: TARGET,
+      ...deriveLadderDates(daysFromNow(-3)),
+      ...overrides,
+    });
+
+  it("starts as soon as the target joins, with the season counted from now", async () => {
+    seedFillUp();
+    seedParticipants("L1", TARGET);
+
+    const summary = await runProcessLadderPhases(now);
+
+    expect(summary.seasonsStarted).toEqual(["L1"]);
+    expect(ladder("L1")).toMatchObject({
+      status: LADDER_STATUS.REGISTRATION_OPEN,
+      seasonStartedAt: now,
+      ...deriveLadderSeasonDates(now),
+    });
+    expect(mockSendNotification).toHaveBeenCalledTimes(TARGET);
+  });
+
+  it("keeps waiting below the target, without moving back or cancelling", async () => {
+    seedFillUp({ ...deriveLadderDates(daysFromNow(-200)) });
+    seedParticipants("L1", TARGET - 1);
+
+    const summary = await runProcessLadderPhases(now);
+
+    expect(summary.seasonsStarted).toEqual([]);
+    expect(summary.seasonsExtended).toEqual([]);
+    expect(summary.cancelled).toEqual([]);
+    expect(summary.registrationClosed).toEqual([]);
+    expect(writeLog).toHaveLength(0);
+    expect(mockSendNotification).not.toHaveBeenCalled();
+  });
+
+  it("starts on its date like any other ladder when it charges an entry fee", async () => {
+    seedFillUp({
+      entryFee: 10,
+      ...deriveLadderDates(daysFromNow(-LADDER_SEASON_START_DAYS)),
+    });
+    seedParticipants("L1", LADDER_MIN_ENTRANTS_TO_START);
+
+    const summary = await runProcessLadderPhases(now);
+
+    expect(summary.seasonsStarted).toEqual(["L1"]);
+    expect(ladder("L1").playoffStartsAt).toEqual(
+      deriveLadderDates(daysFromNow(-LADDER_SEASON_START_DAYS)).playoffStartsAt,
+    );
   });
 });
 

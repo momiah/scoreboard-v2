@@ -46,3 +46,27 @@ appId: com.courtchamp
     commands:
       - assertVisible:
           id: "profile-prolevel-bar-${Number(LEVEL) + 1}-off"
+- scrollUntilVisible:
+    element:
+      id: "ladder-stats-second"
+    direction: DOWN
+    timeout: 20000
+- assertVisible:
+    id: "ladder-stats-first-ladder"
+- assertVisible:
+    id: "ladder-stats-fourth-ladder"
+- assertVisible:
+    id: "ladder-stats-first"
+    text: "${LEVEL}"
+- assertVisible:
+    id: "ladder-stats-second"
+    text: "${LEVEL > 2 ? 2 : LEVEL > 0 ? 1 : 0}"
+- assertVisible:
+    id: "league-stats-first-trophy"
+- assertVisible:
+    id: "tournament-stats-first-medal"
+- scrollUntilVisible:
+    element:
+      id: "profile-cp"
+    direction: UP
+    timeout: 20000

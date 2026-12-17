@@ -3,6 +3,9 @@
     "rules": "firestore.rules",
     "indexes": "firestore.indexes.json"
   },
+  "storage": {
+    "rules": "storage.rules"
+  },
   "hosting": {
     "public": "public",
     "ignore": [
@@ -29,7 +32,10 @@
   ],
   "emulators": {
     "firestore": {
-      "port": 8089
+      "port": 8188
+    },
+    "storage": {
+      "port": 9198
     },
     "ui": {
       "enabled": false

@@ -1,0 +1,15 @@
+# The admin enters every game in output.games in Bulk Publish Games
+# (bulk-enter.yaml), then publishes them all.
+appId: com.courtchamp
+---
+- runFlow: bulk-enter.yaml
+- tapOn:
+    id: "bulk-league-publish"
+- tapOn: "Publish"
+- extendedWaitUntil:
+    visible: "Successfully published ${output.games.length} games!"
+    timeout: 60000
+- tapOn: "Close"
+- waitForAnimationToEnd
+- tapOn:
+    id: "tab-home"

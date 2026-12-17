@@ -1,0 +1,17 @@
+appId: com.courtchamp
+---
+# Seeds an open pre-registration that launches into Maestro Join Singles
+# 90 seconds later, then opens its sign-up page from its share link.
+- runFlow:
+    file: ../playoffs/harness.yaml
+    env:
+      BUTTON: "maestro-seed-prereg-launch"
+- openLink: "courtchamps://join/ladder-pre-registration/maestro-prereg-launch"
+- extendedWaitUntil:
+    visible:
+      id: "ladder-pre-registration-how-to-play"
+    timeout: 20000
+- scrollUntilVisible:
+    element:
+      id: "ladder-pre-registration-how-to-play"
+    direction: DOWN

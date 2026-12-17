@@ -1,4 +1,4 @@
-import React, { useContext, useEffect, useMemo, useRef } from "react";
+import React, { useContext, useEffect, useMemo, useRef, useState } from "react";
 import {
   Animated,
   Easing,
@@ -9,14 +9,17 @@ import {
 import type { ImageSourcePropType } from "react-native";
 import styled from "styled-components/native";
 import Ionicons from "@expo/vector-icons/Ionicons";
+import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import { AntDesign } from "@expo/vector-icons";
 
 import {
+  BOUNTY_XP,
+  LONG_DISTANCE_XP_MULTIPLIERS,
   DECISIVE_WIN_MARGIN,
   DECISIVE_WIN_XP_MULTIPLIER,
   getWinStreakXpMultiplier,
   WIN_STREAK_MEDALS,
-  RANK_GAP_XP,
+  RANK_GAP_XP_MULTIPLIERS,
   LADDER_MATCH_BEST_OF_OPTIONS,
   LADDER_PLAYOFF_SIZES,
   LADDER_PLAYOFF_TIE_DAYS,
@@ -27,10 +30,13 @@ import {
   PAYOUT_STRUCTURE,
   calculateLadderPrizePool,
   ccImageEndpoint,
+  socialMediaPlatforms,
+  ICON_MAP,
   LADDER_SEASON_PHASE,
   getLadderSeasonPhases,
 } from "@shared";
 import type { LadderSeasonPhaseKey } from "@shared";
+import { handleSocialPress } from "../../helpers/handleSocialPress";
 import { medalIcons } from "@/rankingMedals";
 import { ladders } from "@/mockImages";
 
@@ -48,6 +54,7 @@ import {
 import HowToPlayLadderClimb from "./HowToPlayLadderClimb";
 import { HowToPlayBackground } from "./HowToPlayBackdrop";
 import { SCREEN_BG } from "./howToPlayTheme";
+import { useAndroidTopInset } from "../../hooks/useAndroidTopInset";
 import HowToPlayIntro from "./HowToPlayIntro";
 import {
   HOW_TO_PLAY_VARIANTS,
@@ -58,6 +65,7 @@ import {
 } from "./howToPlayConfig";
 import { formatCurrency } from "../../helpers/formatCurrency";
 import { ladderEntrantNoun } from "../../helpers/ladderEntrantNoun";
+import { fillUpStartTarget } from "../../helpers/ladderPhases";
 import {
   getLadderPrizeTable,
   type LadderPrizeRow,
@@ -79,7 +87,8 @@ export type HowToPlayLadder = Pick<
   | "participantCount"
   | "playoffBracketSize"
   | "playoffEntrantCount"
->;
+> &
+  Partial<Pick<Ladder, "startAtEntrants">>;
 
 const SCORING_DETAIL_PAGES = ["cp-boosters", "upsets"];
 
@@ -131,6 +140,7 @@ const HowToPlayFlow: React.FC<HowToPlayFlowProps> = ({
           ladder?.payoutStructure ?? PAYOUT_STRUCTURE.LINEAR,
         )}
         isPaid={(ladder?.entryFee ?? 0) > 0}
+        follow={config.follow}
       />
     ),
   };
@@ -261,8 +271,9 @@ const HowToPlayFlow: React.FC<HowToPlayFlowProps> = ({
               hero={<MatchmakingHero />}
               title="Matchmaking, Made Simple"
               paragraphs={[]}
+              dense
             >
-              <CardList cards={toCards(config.cards.matchmaking, noun)} />
+              <CardList cards={toCards(config.cards.matchmaking, noun)} dense />
             </PageBody>
           ),
         },
@@ -350,7 +361,7 @@ const HowToPlayFlow: React.FC<HowToPlayFlowProps> = ({
                         {" and win "}
                         <Accent
                           gold
-                        >{`up to ${UPSET_MAX_MULTIPLIER} your CP`}</Accent>
+                        >{`up to ${UPSET_MAX_MULTIPLIER} bonus CP`}</Accent>
                         {"."}
                       </>
                     ),
@@ -365,7 +376,7 @@ const HowToPlayFlow: React.FC<HowToPlayFlowProps> = ({
                         {" and "}
                         <Accent
                           red
-                        >{`lose up to ${UPSET_MAX_MULTIPLIER} your CP`}</Accent>
+                        >{`lose up to ${UPSET_MAX_MULTIPLIER} extra CP`}</Accent>
                         {"."}
                       </>
                     ),
@@ -387,7 +398,9 @@ const HowToPlayFlow: React.FC<HowToPlayFlowProps> = ({
             <SeasonPage
               noun={noun}
               playoffSpots={playoffSpots}
+              maxPlayers={maxPlayers}
               isPaid={(ladder?.entryFee ?? 0) > 0}
+              startAtEntrants={fillUpStartTarget(ladder)}
             />
           ),
         },
@@ -425,11 +438,13 @@ const HowToPlayFlow: React.FC<HowToPlayFlowProps> = ({
   const pages = playoffs ? playoffPages : regularPages;
   const pager = usePager(pages.length);
   const { index, lastIndex, goTo } = pager;
+  const topInset = useAndroidTopInset();
+  const compact = useCompactScreen();
 
   return (
     <Screen>
       <HowToPlayBackground />
-      <TopBar>
+      <TopBar style={{ marginTop: topInset }}>
         <TopBarTitle>How to Play</TopBarTitle>
       </TopBar>
       <TouchableOpacity
@@ -437,15 +452,16 @@ const HowToPlayFlow: React.FC<HowToPlayFlowProps> = ({
         testID="how-to-play-close"
         accessibilityRole="button"
         accessibilityLabel="Close How to Play"
+        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
         style={{
           alignSelf: "flex-end",
           position: "absolute",
-          top: 10,
+          top: 10 + topInset,
           right: 10,
           zIndex: 10,
         }}
       >
-        <AntDesign name="close-circle" size={30} color="red" />
+        <AntDesign name="close-circle" size={compact ? 24 : 30} color="red" />
       </TouchableOpacity>
 
       <PagerList pager={pager} pages={pages} />
@@ -489,6 +505,8 @@ interface PageBodyProps {
   cardIcons?: (keyof typeof Ionicons.glyphMap)[];
   children?: React.ReactNode;
   image?: ImageSourcePropType;
+  /** Keeps the title on one line and tightens the gaps, for pages with a hero and many cards. */
+  dense?: boolean;
 }
 
 const PageBody: React.FC<PageBodyProps> = ({
@@ -499,6 +517,7 @@ const PageBody: React.FC<PageBodyProps> = ({
   cardIcons,
   children,
   image,
+  dense = false,
 }) => {
   const compact = useCompactScreen();
   return (
@@ -507,7 +526,7 @@ const PageBody: React.FC<PageBodyProps> = ({
         flexGrow: 1,
         justifyContent: "center",
         alignItems: "center",
-        gap: compact ? 14 : 20,
+        gap: dense && compact ? 10 : dense || compact ? 14 : 20,
         paddingHorizontal: 30,
         paddingVertical: 16,
       }}
@@ -521,7 +540,14 @@ const PageBody: React.FC<PageBodyProps> = ({
         </Reveal>
       )}
       <Reveal order={1}>
-        <PageTitle compact={compact}>{title}</PageTitle>
+        <PageTitle
+          compact={compact}
+          numberOfLines={dense ? 1 : undefined}
+          adjustsFontSizeToFit={dense}
+          minimumFontScale={0.7}
+        >
+          {title}
+        </PageTitle>
       </Reveal>
       {cardIcons ? (
         <CardList
@@ -585,35 +611,52 @@ interface Card {
   red?: boolean;
 }
 
-const CardList: React.FC<{ cards: Card[]; firstOrder?: number }> = ({
-  cards,
-  firstOrder = 2,
-}) => (
-  <BeatList>
-    {cards.map((card, index) => (
-      <Reveal key={index} order={firstOrder + index} from="right">
-        <Beat>
-          <BeatIcon gold={card.gold} red={card.red}>
-            {card.image ? (
-              <TrophyImage source={card.image} resizeMode="contain" size={22} />
-            ) : (
-              <Ionicons
-                name={card.icon}
-                size={18}
-                color={accentColour({
-                  gold: card.gold,
-                  red: card.red,
-                  blue: true,
-                })}
-              />
-            )}
-          </BeatIcon>
-          <BeatText>{card.text}</BeatText>
-        </Beat>
-      </Reveal>
-    ))}
-  </BeatList>
-);
+/** Card text size: dense pages drop a step, and a step more on short screens. */
+const useBeatSize = (dense: boolean): BeatSize => {
+  const compact = useCompactScreen();
+  if (!dense) return "regular";
+  return compact ? "smallest" : "small";
+};
+
+const CardList: React.FC<{
+  cards: Card[];
+  firstOrder?: number;
+  dense?: boolean;
+  size?: BeatSize;
+}> = ({ cards, firstOrder = 2, dense = false, size: sizeOverride }) => {
+  const beatSize = useBeatSize(dense);
+  const size = sizeOverride ?? beatSize;
+  return (
+    <BeatList size={size}>
+      {cards.map((card, index) => (
+        <Reveal key={index} order={firstOrder + index} from="right">
+          <Beat size={size}>
+            <BeatIcon gold={card.gold} red={card.red}>
+              {card.image ? (
+                <TrophyImage
+                  source={card.image}
+                  resizeMode="contain"
+                  size={22}
+                />
+              ) : (
+                <Ionicons
+                  name={card.icon}
+                  size={18}
+                  color={accentColour({
+                    gold: card.gold,
+                    red: card.red,
+                    blue: true,
+                  })}
+                />
+              )}
+            </BeatIcon>
+            <BeatText size={size}>{card.text}</BeatText>
+          </Beat>
+        </Reveal>
+      ))}
+    </BeatList>
+  );
+};
 
 interface ObjectiveTile {
   icon: keyof typeof Ionicons.glyphMap;
@@ -668,7 +711,7 @@ const ObjectiveTiles: React.FC<{ playoffSpots: number }> = ({
     <Reveal order={5}>
       <PageText>
         {
-          "The more CP you earn, the higher you rank. But bear in mind that you are "
+          "The more CP (Court Points) you earn, the higher you rank. But bear in mind that you are "
         }
         <Accent red>penalised CP if you lose</Accent>
         {" games."}
@@ -858,9 +901,11 @@ const PageIcon: React.FC<{
   gold?: boolean;
   /** For pages with a table, where the icon sits beside the title. */
   small?: boolean;
-}> = ({ icon, gold, small }) => {
+  /** Overrides the size, for pages that need every pixel on small phones. */
+  size?: number;
+}> = ({ icon, gold, small, size: sizeOverride }) => {
   const compact = useCompactScreen();
-  const size = small ? 56 : compact ? 72 : 96;
+  const size = sizeOverride ?? (small ? 56 : compact ? 72 : 96);
   const color = gold ? "#FFC800" : "#00A2FF";
   return (
     <Reveal from="pop">
@@ -947,8 +992,16 @@ interface PlayoffsPageProps {
   showLadderSize: boolean;
 }
 
+/** Ionicons has no racket, so a phase can use a MaterialCommunityIcons glyph. */
+type PhaseIcon =
+  | { set: "ionicons"; name: keyof typeof Ionicons.glyphMap }
+  | {
+      set: "material-community";
+      name: keyof typeof MaterialCommunityIcons.glyphMap;
+    };
+
 interface SeasonPhase {
-  icon: keyof typeof Ionicons.glyphMap;
+  icon: PhaseIcon;
   /** Shown in place of the icon. */
   image?: ImageSourcePropType;
   label: string;
@@ -957,15 +1010,24 @@ interface SeasonPhase {
   gold?: boolean;
 }
 
-const PHASE_ICONS: Record<
-  LadderSeasonPhaseKey,
-  keyof typeof Ionicons.glyphMap
-> = {
-  [LADDER_SEASON_PHASE.REGISTRATION_OPEN]: "person-add-outline",
-  [LADDER_SEASON_PHASE.SEASON_STARTS]: "tennisball-outline",
-  [LADDER_SEASON_PHASE.REGISTRATION_CLOSED]: "lock-closed-outline",
-  [LADDER_SEASON_PHASE.PLAYOFFS]: "git-network-outline",
-  [LADDER_SEASON_PHASE.COMPLETED]: "trophy-outline",
+const PHASE_ICONS: Record<LadderSeasonPhaseKey, PhaseIcon> = {
+  [LADDER_SEASON_PHASE.REGISTRATION_OPEN]: {
+    set: "ionicons",
+    name: "person-add-outline",
+  },
+  [LADDER_SEASON_PHASE.SEASON_STARTS]: {
+    set: "material-community",
+    name: "badminton",
+  },
+  [LADDER_SEASON_PHASE.REGISTRATION_CLOSED]: {
+    set: "ionicons",
+    name: "lock-closed-outline",
+  },
+  [LADDER_SEASON_PHASE.PLAYOFFS]: {
+    set: "ionicons",
+    name: "git-network-outline",
+  },
+  [LADDER_SEASON_PHASE.COMPLETED]: { set: "ionicons", name: "trophy-outline" },
 };
 
 /** A ladder season's phases. The copy and timings come from courtchamps-shared. */
@@ -973,25 +1035,30 @@ const seasonPhases = (
   noun: "player" | "team",
   playoffSpots: number,
   isPaid: boolean,
+  startAtEntrants?: number,
 ): SeasonPhase[] =>
-  getLadderSeasonPhases({ noun, playoffSpots, isPaid }).map((phase) => {
-    const completed = phase.key === LADDER_SEASON_PHASE.COMPLETED;
-    return {
-      icon: PHASE_ICONS[phase.key],
-      label: phase.label,
-      length: phase.length,
-      text: phase.text,
-      ...(completed ? { image: ladders[0], gold: true } : {}),
-    };
-  });
+  getLadderSeasonPhases({ noun, playoffSpots, isPaid, startAtEntrants }).map(
+    (phase) => {
+      const completed = phase.key === LADDER_SEASON_PHASE.COMPLETED;
+      return {
+        icon: PHASE_ICONS[phase.key],
+        label: phase.label,
+        length: phase.length,
+        text: phase.text,
+        ...(completed ? { image: ladders[0], gold: true } : {}),
+      };
+    },
+  );
 
 const SeasonPage: React.FC<{
   noun: "player" | "team";
   playoffSpots: number;
+  maxPlayers: number;
   isPaid: boolean;
-}> = ({ noun, playoffSpots, isPaid }) => {
+  startAtEntrants?: number;
+}> = ({ noun, playoffSpots, maxPlayers, isPaid, startAtEntrants }) => {
   const compact = useCompactScreen();
-  const phases = seasonPhases(noun, playoffSpots, isPaid);
+  const phases = seasonPhases(noun, playoffSpots, isPaid, startAtEntrants);
   return (
     <ScrollView
       contentContainerStyle={{
@@ -1003,36 +1070,50 @@ const SeasonPage: React.FC<{
       }}
     >
       <SideHeader>
-        <PageIcon icon="calendar-outline" small />
+        <PageIcon
+          icon="calendar-outline"
+          small
+          size={compact ? 44 : undefined}
+        />
         <Reveal order={1}>
-          <PageTitle compact>The Season</PageTitle>
+          <PageTitle compact style={compact ? { fontSize: 20 } : undefined}>
+            The Season
+          </PageTitle>
         </Reveal>
       </SideHeader>
       <PhaseList>
         {phases.map((phase, index) => (
           <Reveal key={phase.label} order={2 + index} from="right">
-            <PhaseRow>
+            <PhaseRow compact={compact}>
               <PhaseRail>
-                <PhaseDot gold={phase.gold}>
+                <PhaseDot gold={phase.gold} compact={compact}>
                   {phase.image ? (
                     <TrophyImage
                       source={phase.image}
                       resizeMode="contain"
-                      size={24}
+                      size={compact ? 20 : 24}
+                    />
+                  ) : phase.icon.set === "material-community" ? (
+                    <MaterialCommunityIcons
+                      name={phase.icon.name}
+                      size={compact ? 16 : 18}
+                      color={phase.gold ? "#FFC800" : "#00A2FF"}
                     />
                   ) : (
                     <Ionicons
-                      name={phase.icon}
-                      size={18}
+                      name={phase.icon.name}
+                      size={compact ? 16 : 18}
                       color={phase.gold ? "#FFC800" : "#00A2FF"}
                     />
                   )}
                 </PhaseDot>
                 {index < phases.length - 1 ? <PhaseLine /> : null}
               </PhaseRail>
-              <PhaseBody>
+              <PhaseBody compact={compact}>
                 <PhaseHeader>
-                  <PhaseLabel gold={phase.gold}>{phase.label}</PhaseLabel>
+                  <PhaseLabel gold={phase.gold} compact={compact}>
+                    {phase.label}
+                  </PhaseLabel>
                   {phase.length ? (
                     <PhaseLength>
                       <PhaseLengthText>{phase.length}</PhaseLengthText>
@@ -1045,6 +1126,11 @@ const SeasonPage: React.FC<{
           </Reveal>
         ))}
       </PhaseList>
+      <Reveal order={2 + phases.length}>
+        <FootNote testID="how-to-play-season-full-ladder">
+          {`Based on a full ladder of ${maxPlayers.toLocaleString("en-GB")} ${noun}s.`}
+        </FootNote>
+      </Reveal>
     </ScrollView>
   );
 };
@@ -1127,7 +1213,9 @@ const PlayoffsPage: React.FC<PlayoffsPageProps> = ({
                   {row.playoffSpots}
                 </TableCell>
                 {isPaid ? (
-                  <TableCell highlighted={isCurrent}>{row.inTheMoney}</TableCell>
+                  <TableCell highlighted={isCurrent}>
+                    {row.inTheMoney}
+                  </TableCell>
                 ) : null}
               </TableRow>
             </Reveal>
@@ -1160,19 +1248,33 @@ const FinalsPage: React.FC<{
   onInvite?: () => void;
   prizePlaces: number;
   isPaid: boolean;
-}> = ({ onReadRules, onInvite, prizePlaces, isPaid }) => {
+  follow: { title: string; text: string };
+}> = ({ onReadRules, onInvite, prizePlaces, isPaid, follow }) => {
   const compact = useCompactScreen();
+  const [viewportHeight, setViewportHeight] = useState(0);
+  const [contentHeight, setContentHeight] = useState(0);
+  const [tight, setTight] = useState(false);
+  useEffect(() => {
+    if (!tight && viewportHeight > 0 && contentHeight > viewportHeight + 1) {
+      setTight(true);
+    }
+  }, [tight, viewportHeight, contentHeight]);
   const [champion, ...placed] = ladders;
-  const heroSize = compact ? 104 : 128;
+  const heroSize = tight ? 96 : compact ? 104 : 128;
+  const trophySize = tight ? 34 : 40;
+  const followIconSize = tight ? 26 : 30;
   return (
     <ScrollView
+      testID={tight ? "how-to-play-finals-tight" : "how-to-play-finals"}
+      onLayout={(event) => setViewportHeight(event.nativeEvent.layout.height)}
+      onContentSizeChange={(_, height) => setContentHeight(height)}
       contentContainerStyle={{
         flexGrow: 1,
         justifyContent: "center",
         alignItems: "center",
-        gap: compact ? 12 : 16,
+        gap: tight ? 14 : compact ? 12 : 16,
         paddingHorizontal: 24,
-        paddingVertical: 16,
+        paddingVertical: tight ? 12 : 16,
       }}
     >
       <Reveal from="pop">
@@ -1188,15 +1290,20 @@ const FinalsPage: React.FC<{
       <TrophyRow>
         {placed.map((trophy, index) => (
           <Reveal key={index} order={1 + index} from="pop">
-            <TrophyImage source={trophy} resizeMode="contain" size={40} />
+            <TrophyImage
+              source={trophy}
+              resizeMode="contain"
+              size={trophySize}
+            />
           </Reveal>
         ))}
       </TrophyRow>
       <Reveal order={4}>
-        <PageTitle compact={compact}>Winning the Final</PageTitle>
+        <PageTitle compact={compact || tight}>Winning the Final</PageTitle>
       </Reveal>
       <CardList
         firstOrder={5}
+        size={tight ? "small" : undefined}
         cards={[
           {
             icon: "trophy-outline",
@@ -1215,7 +1322,7 @@ const FinalsPage: React.FC<{
             text: (
               <>
                 <Accent gold>Cash prizes</Accent>
-                {" are paid and "}
+                {" (for paid ladders) are paid and "}
                 <Accent blue>CP</Accent>
                 {" is awarded once the playoffs finish."}
               </>
@@ -1225,14 +1332,17 @@ const FinalsPage: React.FC<{
       />
       <Reveal order={7} style={{ alignSelf: "stretch" }}>
         <FinalsActions>
-          <ReadRulesButton onPress={onReadRules} style={{ flex: 1 }}>
+          <ReadRulesButton
+            onPress={onReadRules}
+            style={{ flex: 1, paddingVertical: tight ? 12 : 14 }}
+          >
             <AntDesign name="book" size={15} color="#00A2FF" />
             <ButtonText>Read the full rules</ButtonText>
           </ReadRulesButton>
           {onInvite ? (
             <ReadRulesButton
               onPress={onInvite}
-              style={{ flex: 1 }}
+              style={{ flex: 1, paddingVertical: tight ? 12 : 14 }}
               testID="how-to-play-invite-players"
             >
               <Ionicons name="share-social-outline" size={16} color="#00A2FF" />
@@ -1241,16 +1351,35 @@ const FinalsPage: React.FC<{
           ) : null}
         </FinalsActions>
       </Reveal>
-      <Reveal order={8}>
-        <FootNote>
-          You can also open the rules anytime from the ladder page&apos;s menu.
-        </FootNote>
+      <Reveal order={8} style={{ alignSelf: "stretch" }}>
+        <FollowCard testID="how-to-play-follow-us">
+          <FollowTitle>{follow.title}</FollowTitle>
+          <FootNote>{follow.text}</FootNote>
+          <FollowIcons>
+            {socialMediaPlatforms.map((platform) => (
+              <TouchableOpacity
+                key={platform}
+                onPress={() => handleSocialPress(platform)}
+                hitSlop={8}
+                testID={`how-to-play-follow-${platform.toLowerCase()}`}
+                accessibilityRole="link"
+                accessibilityLabel={`Follow Court Champs on ${platform}`}
+              >
+                <Ionicons
+                  name={ICON_MAP[platform as keyof typeof ICON_MAP]}
+                  size={followIconSize}
+                  color="#00A2FF"
+                />
+              </TouchableOpacity>
+            ))}
+          </FollowIcons>
+        </FollowCard>
       </Reveal>
     </ScrollView>
   );
 };
 
-const UPSET_MAX_MULTIPLIER = `${RANK_GAP_XP.MAX_MULTIPLIER}×`;
+const UPSET_MAX_MULTIPLIER = `${RANK_GAP_XP_MULTIPLIERS[0].multiplier}×`;
 
 /** An Assassin's winning margin, worded for the sport. */
 const DECISIVE_WIN_LEAD = `${DECISIVE_WIN_MARGIN}\u2011point lead`;
@@ -1271,6 +1400,12 @@ const winStreakMedal = (streak: number): MedalGuideEntry => ({
   boost: `${getWinStreakXpMultiplier(streak)}×`,
 });
 
+const [LONGEST_DISTANCE] = LONG_DISTANCE_XP_MULTIPLIERS;
+const SHORTEST_DISTANCE =
+  LONG_DISTANCE_XP_MULTIPLIERS[LONG_DISTANCE_XP_MULTIPLIERS.length - 1];
+const [BIGGEST_BOUNTY] = BOUNTY_XP;
+const SMALLEST_BOUNTY = BOUNTY_XP[BOUNTY_XP.length - 1];
+
 const MEDAL_GUIDE: MedalGuideEntry[] = [
   ...WIN_STREAK_MEDALS.map(({ streak }) => winStreakMedal(streak)),
   {
@@ -1278,6 +1413,18 @@ const MEDAL_GUIDE: MedalGuideEntry[] = [
     name: "Assassin",
     how: `Win a game with a ${DECISIVE_WIN_LEAD}`,
     boost: `${DECISIVE_WIN_XP_MULTIPLIER}×`,
+  },
+  {
+    medal: medalIcons.long_distance,
+    name: "Ranger",
+    how: "Travel further to play opponents",
+    boost: `${SHORTEST_DISTANCE.multiplier}–${LONGEST_DISTANCE.multiplier}×`,
+  },
+  {
+    medal: medalIcons.bounty,
+    name: "Bounty",
+    how: "End a match win streak",
+    boost: `${SMALLEST_BOUNTY.xp}–${BIGGEST_BOUNTY.xp}`,
   },
 ];
 
@@ -1299,11 +1446,11 @@ const AchievementMedalsPage: React.FC = () => {
       </Reveal>
       <Reveal order={1}>
         <PageText>
-          Earn bonus CP with medals for win streaks, big wins and long-distance
-          wins.
+          Earn bonus CP for win streaks, big wins, long-distance wins and
+          bounties.
         </PageText>
       </Reveal>
-      <BeatList>
+      <BeatList size="small">
         {MEDAL_GUIDE.map((entry, index) => (
           <Reveal key={entry.name} order={2 + index} from="right">
             <MedalRow>
@@ -1313,7 +1460,9 @@ const AchievementMedalsPage: React.FC = () => {
                 <MedalHow>{entry.how}</MedalHow>
               </MedalInfo>
               <Boost>
-                <BoostValue>{entry.boost}</BoostValue>
+                <BoostValue numberOfLines={1} adjustsFontSizeToFit>
+                  {entry.boost}
+                </BoostValue>
                 <BoostUnit>CP</BoostUnit>
               </Boost>
             </MedalRow>
@@ -1322,7 +1471,8 @@ const AchievementMedalsPage: React.FC = () => {
       </BeatList>
       <Reveal order={2 + MEDAL_GUIDE.length}>
         <FootNote>
-          {`Losses work a similar way: a losing streak, or an opponent's ${DECISIVE_WIN_LEAD}, multiplies the CP you lose.`}
+          Each bonus is applied as a multiplier top-up. Losing also applies
+          multipliers, except for long-distance losses.
         </FootNote>
       </Reveal>
     </ScrollView>
@@ -1333,7 +1483,7 @@ const MedalRow = styled.View({
   flexDirection: "row",
   alignItems: "center",
   gap: 12,
-  paddingVertical: 7,
+  paddingVertical: 5,
   paddingHorizontal: 12,
   borderRadius: 12,
   backgroundColor: "rgba(255, 255, 255, 0.04)",
@@ -1342,8 +1492,8 @@ const MedalRow = styled.View({
 });
 
 const MedalImage = styled.Image({
-  width: 42,
-  height: 42,
+  width: 36,
+  height: 36,
 });
 
 const MedalInfo = styled.View({
@@ -1366,14 +1516,17 @@ const Boost = styled.View({
   width: 70,
   marginRight: -12,
   alignItems: "center",
-  paddingVertical: 6,
+  paddingVertical: 2,
   borderLeftWidth: 1,
   borderLeftColor: "rgba(255, 255, 255, 0.08)",
 });
 
 const BoostValue = styled.Text({
+  alignSelf: "stretch",
+  paddingHorizontal: 4,
+  textAlign: "center",
   color: "#FFC800",
-  fontSize: 22,
+  fontSize: 19,
   fontWeight: "bold",
 });
 
@@ -1481,20 +1634,22 @@ const PhaseList = styled.View({
   alignSelf: "stretch",
 });
 
-const PhaseRow = styled.View({
-  flexDirection: "row",
-  gap: 14,
-});
+const PhaseRow = styled.View<{ compact?: boolean }>(
+  ({ compact }: { compact?: boolean }) => ({
+    flexDirection: "row",
+    gap: compact ? 10 : 14,
+  }),
+);
 
 const PhaseRail = styled.View({
   alignItems: "center",
 });
 
-const PhaseDot = styled.View<{ gold?: boolean }>(
-  ({ gold }: { gold?: boolean }) => ({
-    width: 38,
-    height: 38,
-    borderRadius: 19,
+const PhaseDot = styled.View<{ gold?: boolean; compact?: boolean }>(
+  ({ gold, compact }: { gold?: boolean; compact?: boolean }) => ({
+    width: compact ? 32 : 38,
+    height: compact ? 32 : 38,
+    borderRadius: compact ? 16 : 19,
     alignItems: "center",
     justifyContent: "center",
     backgroundColor: gold
@@ -1514,12 +1669,14 @@ const PhaseLine = styled.View({
   backgroundColor: "rgba(0, 162, 255, 0.35)",
 });
 
-const PhaseBody = styled.View({
-  flex: 1,
-  paddingTop: 7,
-  paddingBottom: 16,
-  gap: 4,
-});
+const PhaseBody = styled.View<{ compact?: boolean }>(
+  ({ compact }: { compact?: boolean }) => ({
+    flex: 1,
+    paddingTop: compact ? 5 : 7,
+    paddingBottom: compact ? 10 : 16,
+    gap: compact ? 2 : 4,
+  }),
+);
 
 const PhaseHeader = styled.View({
   flexDirection: "row",
@@ -1527,10 +1684,10 @@ const PhaseHeader = styled.View({
   gap: 8,
 });
 
-const PhaseLabel = styled.Text<{ gold?: boolean }>(
-  ({ gold }: { gold?: boolean }) => ({
+const PhaseLabel = styled.Text<{ gold?: boolean; compact?: boolean }>(
+  ({ gold, compact }: { gold?: boolean; compact?: boolean }) => ({
     color: gold ? "#FFC800" : "#ffffff",
-    fontSize: 16,
+    fontSize: compact ? 14 : 16,
     fontWeight: "bold",
   }),
 );
@@ -1586,22 +1743,37 @@ const StepLine = styled.View({
   backgroundColor: "rgba(0, 162, 255, 0.35)",
 });
 
-const BeatList = styled.View({
-  alignSelf: "stretch",
-  gap: 10,
-});
+type BeatSize = "regular" | "small" | "smallest";
 
-const Beat = styled.View({
+interface BeatSizeProps {
+  size?: BeatSize;
+}
+
+const BEAT_SIZES: Record<
+  BeatSize,
+  { gap: number; padding: number; fontSize: number; lineHeight: number }
+> = {
+  regular: { gap: 10, padding: 12, fontSize: 15, lineHeight: 21 },
+  small: { gap: 8, padding: 10, fontSize: 14, lineHeight: 19 },
+  smallest: { gap: 6, padding: 8, fontSize: 13, lineHeight: 17 },
+};
+
+const BeatList = styled.View<BeatSizeProps>(({ size }: BeatSizeProps) => ({
+  alignSelf: "stretch",
+  gap: BEAT_SIZES[size ?? "regular"].gap,
+}));
+
+const Beat = styled.View<BeatSizeProps>(({ size }: BeatSizeProps) => ({
   flexDirection: "row",
   alignItems: "center",
   gap: 12,
-  paddingVertical: 12,
+  paddingVertical: BEAT_SIZES[size ?? "regular"].padding,
   paddingHorizontal: 14,
   borderRadius: 12,
   backgroundColor: "rgba(255, 255, 255, 0.04)",
   borderWidth: 1,
   borderColor: "rgba(255, 255, 255, 0.06)",
-});
+}));
 
 const beatIconTint = ({ gold, red }: AccentColour) => {
   if (red) return "rgba(255, 107, 107, 0.14)";
@@ -1618,12 +1790,12 @@ const BeatIcon = styled.View<AccentColour>((icon: AccentColour) => ({
   backgroundColor: beatIconTint(icon),
 }));
 
-const BeatText = styled.Text({
+const BeatText = styled.Text<BeatSizeProps>(({ size }: BeatSizeProps) => ({
   flex: 1,
   color: "#c9d6e3",
-  fontSize: 15,
-  lineHeight: "21px",
-});
+  fontSize: BEAT_SIZES[size ?? "regular"].fontSize,
+  lineHeight: `${BEAT_SIZES[size ?? "regular"].lineHeight}px`,
+}));
 
 interface AccentColour {
   blue?: boolean;
@@ -1782,6 +1954,25 @@ const ReadRulesButton = styled.TouchableOpacity({
   justifyContent: "center",
   flexDirection: "row",
   gap: 8,
+});
+
+const FollowCard = styled.View({
+  alignItems: "center",
+  gap: 6,
+});
+
+const FollowTitle = styled.Text({
+  color: "white",
+  fontSize: 15,
+  fontWeight: "bold",
+  textAlign: "center",
+});
+
+const FollowIcons = styled.View({
+  flexDirection: "row",
+  justifyContent: "center",
+  gap: 32,
+  marginTop: 4,
 });
 
 const FinalsActions = styled.View({

@@ -6,17 +6,24 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { getLadderRules } from "@shared";
 
 import LegalSections from "../legal/LegalSections";
+import { HowToPlayBackground } from "./HowToPlayBackdrop";
+import { SCREEN_BG } from "./howToPlayTheme";
 import { ladderEntrantNoun } from "../../helpers/ladderEntrantNoun";
+import { useAndroidTopInset } from "../../hooks/useAndroidTopInset";
 
 const LadderRulesView: React.FC<{
   ladderType?: string;
+  /** A fill-up ladder's start target (fillUpStartTarget). */
+  startAtEntrants?: number;
   onBack: () => void;
-}> = ({ ladderType, onBack }) => {
-  const rules = getLadderRules(ladderEntrantNoun(ladderType));
+}> = ({ ladderType, startAtEntrants, onBack }) => {
+  const rules = getLadderRules(ladderEntrantNoun(ladderType), startAtEntrants);
+  const topInset = useAndroidTopInset();
 
   return (
     <Screen>
-      <TopBar>
+      <HowToPlayBackground />
+      <TopBar style={{ marginTop: topInset }}>
         <BackButton onPress={onBack} testID="ladder-rules-back">
           <Ionicons name="chevron-back" size={26} color="#ffffff" />
         </BackButton>
@@ -36,9 +43,10 @@ const LadderRulesView: React.FC<{
 
 export default LadderRulesView;
 
+// Same background as the How to Play guide and sign-up screens.
 const Screen = styled.View({
   flex: 1,
-  backgroundColor: "#00152B",
+  backgroundColor: SCREEN_BG,
 });
 
 const TopBar = styled.View({

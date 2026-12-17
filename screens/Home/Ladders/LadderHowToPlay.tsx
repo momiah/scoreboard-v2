@@ -14,6 +14,7 @@ import HowToPlayFlow, {
 import JoinLadderModal from "../../../components/Modals/JoinLadderModal";
 import { LadderContext } from "../../../context/LadderContext";
 import { LADDER_JOIN_MODE_LABELS, useLadderJoin } from "../../../hooks/useLadderJoin";
+import { shareLadder } from "../../../helpers/ladderPreRegistrationDisplay";
 
 type HowToPlayParams = {
   ladderId: string;
@@ -70,6 +71,7 @@ const LadderHowToPlay: React.FC = () => {
         onReadRules={() => navigation.navigate("LadderRules", { ladderId })}
         finalAction={finalAction}
         variant="liveLadder"
+        onInvite={ladder ? () => shareLadder(ladder) : undefined}
       />
       {ladder && joinVisible && (
         <JoinLadderModal

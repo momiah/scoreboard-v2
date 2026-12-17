@@ -1,0 +1,16 @@
+appId: com.courtchamp
+onFlowStart:
+  - runFlow: ../login.yaml
+---
+- runFlow:
+    file: ../utilities/harness.yaml
+    env:
+      BUTTON: "maestro-sign-out"
+- extendedWaitUntil:
+    visible:
+      id: "home-sign-in-link"
+    timeout: 20000
+- runFlow: ../utilities/profile/open-top-player-without-view-error.yaml
+
+- runFlow: ../login.yaml
+- runFlow: ../utilities/profile/open-top-player-without-view-error.yaml

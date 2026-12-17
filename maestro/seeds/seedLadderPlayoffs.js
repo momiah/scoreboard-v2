@@ -21,7 +21,7 @@ import {
   createRootTeam,
   getLadderPlayoffBracketSize,
   getLadderPlayoffQualifiers,
-  getLadderRegistrationClosedCancelledNotification,
+  renderDefaultNotification,
   LADDER_MIN_PLAYOFF_SIZE,
   notificationSchema,
   notificationTypes,
@@ -301,6 +301,8 @@ const tieIdOf = (bracket, userId) =>
     [tie.side1, tie.side2].some((side) => side?.playerIds.includes(userId)),
   )?.tieId;
 
+const pickTitleAndMessage = ({ title, message }) => ({ title, message });
+
 const NOTIFICATION_TABS = ["Summary", "Playoffs"];
 
 const writePlayoffNotifications = async ({
@@ -371,10 +373,11 @@ const writePlayoffNotifications = async ({
       data: {
         ...base,
         senderId: "system",
-        ...getLadderRegistrationClosedCancelledNotification({
-          name: ladderName,
-          ladderType: LADDER_TYPE.SINGLES,
-        }),
+        ...pickTitleAndMessage(
+          renderDefaultNotification("ladderSeason.registrationCancelled", {
+            ladder: ladderName,
+          }),
+        ),
         data: { ladderId, tab: "Summary" },
       },
     });

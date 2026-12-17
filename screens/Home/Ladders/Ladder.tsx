@@ -27,27 +27,34 @@ import { ccDefaultImage } from "../../../mockImages/index";
 import Matchmaking from "./tabs/Matchmaking";
 import Schedule from "./tabs/Schedule";
 import LadderPlayoffs from "../../../components/ladder/LadderPlayoffs";
+import CompetitionVideos from "../../../components/Feed/CompetitionVideos";
 
 type LadderTab =
   | "Summary"
   | "Matchmaking"
   | "Schedule"
   | "Performance"
-  | "Playoffs";
+  | "Playoffs"
+  | "Videos";
 
 type LadderRouteParams = {
   ladderId: string;
   tab?: LadderTab;
   highlightMatchId?: string;
+  highlightColor?: string;
 };
 
 const Ladder: React.FC = () => {
   const route =
     useRoute<RouteProp<Record<string, LadderRouteParams>, string>>();
   const navigation = useNavigation<NavigationProp<ParamListBase>>();
-  const { ladderId, tab, highlightMatchId } = route.params;
-  const { fetchLadderById, fetchLadderParticipants, fetchLadderTeams, ladderById } =
-    useContext(LadderContext);
+  const { ladderId, tab, highlightMatchId, highlightColor } = route.params;
+  const {
+    fetchLadderById,
+    fetchLadderParticipants,
+    fetchLadderTeams,
+    ladderById,
+  } = useContext(LadderContext);
 
   const [ladderLoading, setLadderLoading] = useState(true);
   const [ladderNotFound, setLadderNotFound] = useState(false);
@@ -107,6 +114,7 @@ const Ladder: React.FC = () => {
     { key: "Schedule", label: "Schedule" },
     { key: performanceLabel, label: performanceDisplay },
     { key: "Playoffs", label: "Playoffs" },
+    { key: "Videos", label: "Videos" },
   ];
 
   const renderTab = () => {
@@ -121,6 +129,7 @@ const Ladder: React.FC = () => {
           <Schedule
             ladder={ladderById}
             highlightMatchId={highlightMatchId}
+            highlightColor={highlightColor}
             onOpenPlayoffs={() => setSelectedTab("Playoffs")}
           />
         );
@@ -135,6 +144,13 @@ const Ladder: React.FC = () => {
         );
       case "Playoffs":
         return <LadderPlayoffs ladder={ladderById} />;
+      case "Videos":
+        return (
+          <CompetitionVideos
+            competitionId={ladderId}
+            emptyText="No videos have been uploaded for this ladder yet."
+          />
+        );
       default:
         return null;
     }
@@ -296,5 +312,3 @@ const TabText = styled.Text({
   color: "white",
   fontSize: screenWidth <= 400 ? 12 : 14,
 });
-
-

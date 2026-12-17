@@ -2,7 +2,8 @@ import { onSchedule } from "firebase-functions/v2/scheduler";
 import * as admin from "firebase-admin";
 
 import { sendNotification } from "./helpers/sendNotification";
-import { notificationTypes, notificationSchema } from "courtchamps-shared";
+import { buildNotification } from "./helpers/buildNotification";
+import { notificationTypes } from "courtchamps-shared";
 import { League, Tournament } from "courtchamps-shared/types";
 
 const TIMEZONE = "Europe/London";
@@ -34,17 +35,16 @@ export const notifyOwnersToInvitePlayers = onSchedule(
           continue;
         }
 
-        await sendNotification({
-          ...notificationSchema,
-          createdAt: new Date(),
-          recipientId: ownerId,
-          senderId: "system",
-          message: `You've created a league but haven't invited your players!`,
-          type: notificationTypes.INFORMATION.LEAGUE.TYPE,
-          data: {
-            leagueId,
-          },
-        });
+        await sendNotification(
+          await buildNotification({
+            key: "competition.ownerInvitePlayers",
+            vars: { competitionType: "league" },
+            recipientId: ownerId,
+            senderId: "system",
+            type: notificationTypes.INFORMATION.LEAGUE.TYPE,
+            data: { leagueId },
+          }),
+        );
       }
 
       // Process tournaments
@@ -61,17 +61,16 @@ export const notifyOwnersToInvitePlayers = onSchedule(
           continue;
         }
 
-        await sendNotification({
-          ...notificationSchema,
-          createdAt: new Date(),
-          recipientId: ownerId,
-          senderId: "system",
-          message: `You've created a tournament but haven't invited your players!`,
-          type: notificationTypes.INFORMATION.TOURNAMENT.TYPE,
-          data: {
-            tournamentId,
-          },
-        });
+        await sendNotification(
+          await buildNotification({
+            key: "competition.ownerInvitePlayers",
+            vars: { competitionType: "tournament" },
+            recipientId: ownerId,
+            senderId: "system",
+            type: notificationTypes.INFORMATION.TOURNAMENT.TYPE,
+            data: { tournamentId },
+          }),
+        );
       }
     } catch (error) {
       console.error("❌ Notify owners job failed:", error);

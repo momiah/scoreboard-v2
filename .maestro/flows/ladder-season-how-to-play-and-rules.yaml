@@ -8,7 +8,7 @@ onFlowStart:
     file: ../utilities/season/open-from-notification.yaml
     env:
       BUTTON: "maestro-seed-season-start-pre-season"
-      NOTIFICATION: ".*open Maestro Season Start on Summary.*"
+      NOTIFICATION: ".*open Copenhagen Men's Singles on Summary.*"
 - tapOn: ".*How to Play.*"
 - extendedWaitUntil:
     visible:

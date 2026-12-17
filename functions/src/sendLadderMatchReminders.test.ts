@@ -9,11 +9,21 @@ jest.mock("./helpers/sendNotification", () => ({
 }));
 
 import type * as admin from "firebase-admin";
+import { renderDefaultNotification } from "courtchamps-shared";
 import {
   getDueLadderMatchReminder,
-  ladderMatchReminderMessage,
+  ladderMatchReminderNotification,
   runSendLadderMatchReminders,
 } from "./sendLadderMatchReminders";
+
+const ladderMatchReminderMessage = (
+  ...args: Parameters<typeof ladderMatchReminderNotification>
+): string => {
+  const notification = ladderMatchReminderNotification(...args);
+  return notification.key === "ladderMatch.reminderHourBefore"
+    ? renderDefaultNotification(notification.key, notification.vars).message
+    : renderDefaultNotification(notification.key, notification.vars).message;
+};
 import type { LadderMatch } from "courtchamps-shared/types";
 
 const NOW = new Date("2026-10-11T17:00:00Z").getTime(); // 18:00 in London (BST)
@@ -30,28 +40,50 @@ const match = (id: string, matchDate: string, start: string) =>
 
 describe("getDueLadderMatchReminder", () => {
   it("reads the match time as London time", () => {
-    expect(getDueLadderMatchReminder(match("a", "11-10-2026", "18:30"), NOW)).toBe("hour");
-    expect(getDueLadderMatchReminder(match("b", "11-10-2026", "19:00"), NOW)).toBe("hour");
-    expect(getDueLadderMatchReminder(match("c", "11-10-2026", "19:15"), NOW)).toBe("day");
-    expect(getDueLadderMatchReminder(match("d", "12-10-2026", "18:00"), NOW)).toBe("day");
+    expect(
+      getDueLadderMatchReminder(match("a", "11-10-2026", "18:30"), NOW),
+    ).toBe("hour");
+    expect(
+      getDueLadderMatchReminder(match("b", "11-10-2026", "19:00"), NOW),
+    ).toBe("hour");
+    expect(
+      getDueLadderMatchReminder(match("c", "11-10-2026", "19:15"), NOW),
+    ).toBe("day");
+    expect(
+      getDueLadderMatchReminder(match("d", "12-10-2026", "18:00"), NOW),
+    ).toBe("day");
   });
 
   it("sends nothing more than a day ahead, after the start or for a bad date", () => {
-    expect(getDueLadderMatchReminder(match("e", "12-10-2026", "18:15"), NOW)).toBeNull();
-    expect(getDueLadderMatchReminder(match("f", "11-10-2026", "17:45"), NOW)).toBeNull();
-    expect(getDueLadderMatchReminder(match("g", "nope", "18:00"), NOW)).toBeNull();
+    expect(
+      getDueLadderMatchReminder(match("e", "12-10-2026", "18:15"), NOW),
+    ).toBeNull();
+    expect(
+      getDueLadderMatchReminder(match("f", "11-10-2026", "17:45"), NOW),
+    ).toBeNull();
+    expect(
+      getDueLadderMatchReminder(match("g", "nope", "18:00"), NOW),
+    ).toBeNull();
   });
 });
 
 describe("ladderMatchReminderMessage", () => {
   it("says today or tomorrow, and asks for check-in an hour before", () => {
-    expect(ladderMatchReminderMessage(match("a", "12-10-2026", "09:00"), "day", NOW)).toBe(
+    expect(
+      ladderMatchReminderMessage(match("a", "12-10-2026", "09:00"), "day", NOW),
+    ).toBe(
       "Reminder: your ladder match at Bethnal Green is tomorrow at 09:00.",
     );
-    expect(ladderMatchReminderMessage(match("b", "11-10-2026", "21:00"), "day", NOW)).toBe(
-      "Reminder: your ladder match at Bethnal Green is today at 21:00.",
-    );
-    expect(ladderMatchReminderMessage(match("c", "11-10-2026", "18:30"), "hour", NOW)).toBe(
+    expect(
+      ladderMatchReminderMessage(match("b", "11-10-2026", "21:00"), "day", NOW),
+    ).toBe("Reminder: your ladder match at Bethnal Green is today at 21:00.");
+    expect(
+      ladderMatchReminderMessage(
+        match("c", "11-10-2026", "18:30"),
+        "hour",
+        NOW,
+      ),
+    ).toBe(
       "Your ladder match at Bethnal Green starts at 18:30. Remember to check in at the court.",
     );
   });
@@ -90,11 +122,16 @@ describe("runSendLadderMatchReminders", () => {
       title: "Match reminder",
       data: { ladderId: "L1", tab: "Schedule", matchId: "m1" },
     });
-    expect(options).toEqual({ id: "match-reminder-hour-m1-11-10-2026-18:30-L1-u1" });
+    expect(options).toEqual({
+      id: "match-reminder-hour-m1-11-10-2026-18:30-L1-u1",
+    });
   });
 
   it("sends a playoff match reminder to its tie on the Playoffs tab", async () => {
-    const playoff = { ...match("p1", "11-10-2026", "18:30"), playoffTieId: "r1-s0" } as LadderMatch;
+    const playoff = {
+      ...match("p1", "11-10-2026", "18:30"),
+      playoffTieId: "r1-s0",
+    } as LadderMatch;
     const { db } = fakeDb([playoff]);
     await runSendLadderMatchReminders({ db, nowMs: NOW });
     expect(mockSendNotification.mock.calls[0][0]).toMatchObject({

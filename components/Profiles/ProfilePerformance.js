@@ -72,6 +72,9 @@ const ProfilePerformance = ({ profile }) => {
           winStreak3={profileDetail?.winStreak3}
           winStreak5={profileDetail?.winStreak5}
           winStreak7={profileDetail?.winStreak7}
+          longDistanceWin={profileDetail?.longDistanceWin}
+          bountyWin={profileDetail?.bountyWin}
+          showLadderBonusMedals
         />
         <Divider />
         <Heading>League Victories</Heading>

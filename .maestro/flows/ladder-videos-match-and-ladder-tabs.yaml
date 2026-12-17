@@ -1,0 +1,50 @@
+appId: com.courtchamp
+onFlowStart:
+  - runFlow: ../login.yaml
+---
+- runFlow:
+    file: ../utilities/playoffs/harness.yaml
+    env:
+      BUTTON: "maestro-seed-ladder-videos"
+
+# Match Videos: this match's games only, game 1 first.
+- runFlow: ../utilities/ladders/open-match-videos-tab.yaml
+- extendedWaitUntil:
+    visible:
+      id: "game-video-maestro-videos-match-g1_maestro-videos-opponent"
+    timeout: 15000
+- assertNotVisible:
+    id: "game-video-maestro-videos-other-match-g1_.*"
+- repeat:
+    while:
+      notVisible:
+        id: "game-video-maestro-videos-match-g2_.*"
+    times: 4
+    commands:
+      - swipe:
+          start: 50%, 90%
+          end: 50%, 60%
+          duration: 400
+- assertVisible:
+    id: "game-video-maestro-videos-match-g2_.*"
+- assertNotVisible:
+    id: "game-video-maestro-videos-other-match-g1_.*"
+
+# Ladder Videos: every match's videos, newest first.
+- runFlow: ../utilities/ladders/open-ladder-videos-tab.yaml
+- extendedWaitUntil:
+    visible:
+      id: "game-video-maestro-videos-other-match-g1_maestro-videos-rival-2"
+    timeout: 15000
+- repeat:
+    while:
+      notVisible:
+        id: "game-video-maestro-videos-match-g1_maestro-videos-opponent"
+    times: 6
+    commands:
+      - swipe:
+          start: 50%, 85%
+          end: 50%, 45%
+          duration: 400
+- assertVisible:
+    id: "game-video-maestro-videos-match-g1_maestro-videos-opponent"
