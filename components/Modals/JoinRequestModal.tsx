@@ -5,6 +5,10 @@ import { Dimensions } from "react-native";
 import { LeagueContext } from "../../context/LeagueContext";
 import { LadderContext } from "../../context/LadderContext";
 import { useEffect, useState, useContext, useCallback } from "react";
+import {
+  competitionClosedMessage,
+  getCompetitionClosedReason,
+} from "../../helpers/competitionEntry";
 import { getCompetitionConfig } from "@/helpers/getCompetitionConfig";
 import { normalizeCompetitionData } from "@/helpers/normalizeCompetitionData";
 import { notificationTypes, COLLECTION_NAMES } from "@shared";
@@ -94,11 +98,15 @@ const JoinRequestModal = ({
     }
   };
 
-  const competitionFull =
-    !isClub &&
-    competition?.participants.length !== undefined &&
-    competition?.maxPlayers !== undefined &&
-    competition.participants.length >= competition.maxPlayers;
+  const closedReason =
+    !isClub && competition
+      ? getCompetitionClosedReason({
+          participantCount: competition.participants?.length ?? 0,
+          maxPlayers: competition.maxPlayers,
+          endDate: competition.endDate,
+          fixturesGenerated: competition.fixturesGenerated,
+        })
+      : null;
 
   const userAlreadyInCompetition =
     !isClub &&
@@ -201,7 +209,7 @@ const JoinRequestModal = ({
     } else if (isClub) {
       if (requestWithdrawn) readNotification(notificationId, currentUser?.userId);
     } else {
-      if (competitionFull || requestWithdrawn) {
+      if (!!closedReason || requestWithdrawn) {
         readNotification(notificationId, currentUser?.userId);
       }
     }
@@ -211,7 +219,7 @@ const JoinRequestModal = ({
     clubData,
     teamData,
     isRead,
-    competitionFull,
+    closedReason,
     teamFull,
     requestWithdrawn,
     notificationId,
@@ -433,9 +441,9 @@ const JoinRequestModal = ({
                 <DisabledText>This team already has a partner</DisabledText>
               )}
 
-              {!isClub && competitionFull && (
+              {closedReason && (
                 <DisabledText>
-                  This invite has expired as the {competitionType} is full
+                  {competitionClosedMessage(closedReason, competitionType)}
                 </DisabledText>
               )}
 
@@ -450,7 +458,7 @@ const JoinRequestModal = ({
                   style={{ backgroundColor: "red" }}
                   disabled={
                     isRead ||
-                    competitionFull ||
+                    !!closedReason ||
                     teamFull ||
                     requestWithdrawn ||
                     userAlreadyInCompetition ||
@@ -466,7 +474,7 @@ const JoinRequestModal = ({
                   testID="join-request-accept"
                   disabled={
                     isRead ||
-                    competitionFull ||
+                    !!closedReason ||
                     teamFull ||
                     requestWithdrawn ||
                     userAlreadyInCompetition ||

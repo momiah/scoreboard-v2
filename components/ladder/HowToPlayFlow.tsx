@@ -9,6 +9,7 @@ import {
 import type { ImageSourcePropType } from "react-native";
 import styled from "styled-components/native";
 import Ionicons from "@expo/vector-icons/Ionicons";
+import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import { AntDesign } from "@expo/vector-icons";
 
 import {
@@ -397,6 +398,7 @@ const HowToPlayFlow: React.FC<HowToPlayFlowProps> = ({
             <SeasonPage
               noun={noun}
               playoffSpots={playoffSpots}
+              maxPlayers={maxPlayers}
               isPaid={(ladder?.entryFee ?? 0) > 0}
               startAtEntrants={fillUpStartTarget(ladder)}
             />
@@ -437,6 +439,7 @@ const HowToPlayFlow: React.FC<HowToPlayFlowProps> = ({
   const pager = usePager(pages.length);
   const { index, lastIndex, goTo } = pager;
   const topInset = useAndroidTopInset();
+  const compact = useCompactScreen();
 
   return (
     <Screen>
@@ -449,6 +452,7 @@ const HowToPlayFlow: React.FC<HowToPlayFlowProps> = ({
         testID="how-to-play-close"
         accessibilityRole="button"
         accessibilityLabel="Close How to Play"
+        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
         style={{
           alignSelf: "flex-end",
           position: "absolute",
@@ -457,7 +461,7 @@ const HowToPlayFlow: React.FC<HowToPlayFlowProps> = ({
           zIndex: 10,
         }}
       >
-        <AntDesign name="close-circle" size={30} color="red" />
+        <AntDesign name="close-circle" size={compact ? 24 : 30} color="red" />
       </TouchableOpacity>
 
       <PagerList pager={pager} pages={pages} />
@@ -707,7 +711,7 @@ const ObjectiveTiles: React.FC<{ playoffSpots: number }> = ({
     <Reveal order={5}>
       <PageText>
         {
-          "The more CP you earn, the higher you rank. But bear in mind that you are "
+          "The more CP (Court Points) you earn, the higher you rank. But bear in mind that you are "
         }
         <Accent red>penalised CP if you lose</Accent>
         {" games."}
@@ -897,9 +901,11 @@ const PageIcon: React.FC<{
   gold?: boolean;
   /** For pages with a table, where the icon sits beside the title. */
   small?: boolean;
-}> = ({ icon, gold, small }) => {
+  /** Overrides the size, for pages that need every pixel on small phones. */
+  size?: number;
+}> = ({ icon, gold, small, size: sizeOverride }) => {
   const compact = useCompactScreen();
-  const size = small ? 56 : compact ? 72 : 96;
+  const size = sizeOverride ?? (small ? 56 : compact ? 72 : 96);
   const color = gold ? "#FFC800" : "#00A2FF";
   return (
     <Reveal from="pop">
@@ -986,8 +992,16 @@ interface PlayoffsPageProps {
   showLadderSize: boolean;
 }
 
+/** Ionicons has no racket, so a phase can use a MaterialCommunityIcons glyph. */
+type PhaseIcon =
+  | { set: "ionicons"; name: keyof typeof Ionicons.glyphMap }
+  | {
+      set: "material-community";
+      name: keyof typeof MaterialCommunityIcons.glyphMap;
+    };
+
 interface SeasonPhase {
-  icon: keyof typeof Ionicons.glyphMap;
+  icon: PhaseIcon;
   /** Shown in place of the icon. */
   image?: ImageSourcePropType;
   label: string;
@@ -996,15 +1010,24 @@ interface SeasonPhase {
   gold?: boolean;
 }
 
-const PHASE_ICONS: Record<
-  LadderSeasonPhaseKey,
-  keyof typeof Ionicons.glyphMap
-> = {
-  [LADDER_SEASON_PHASE.REGISTRATION_OPEN]: "person-add-outline",
-  [LADDER_SEASON_PHASE.SEASON_STARTS]: "tennisball-outline",
-  [LADDER_SEASON_PHASE.REGISTRATION_CLOSED]: "lock-closed-outline",
-  [LADDER_SEASON_PHASE.PLAYOFFS]: "git-network-outline",
-  [LADDER_SEASON_PHASE.COMPLETED]: "trophy-outline",
+const PHASE_ICONS: Record<LadderSeasonPhaseKey, PhaseIcon> = {
+  [LADDER_SEASON_PHASE.REGISTRATION_OPEN]: {
+    set: "ionicons",
+    name: "person-add-outline",
+  },
+  [LADDER_SEASON_PHASE.SEASON_STARTS]: {
+    set: "material-community",
+    name: "badminton",
+  },
+  [LADDER_SEASON_PHASE.REGISTRATION_CLOSED]: {
+    set: "ionicons",
+    name: "lock-closed-outline",
+  },
+  [LADDER_SEASON_PHASE.PLAYOFFS]: {
+    set: "ionicons",
+    name: "git-network-outline",
+  },
+  [LADDER_SEASON_PHASE.COMPLETED]: { set: "ionicons", name: "trophy-outline" },
 };
 
 /** A ladder season's phases. The copy and timings come from courtchamps-shared. */
@@ -1030,9 +1053,10 @@ const seasonPhases = (
 const SeasonPage: React.FC<{
   noun: "player" | "team";
   playoffSpots: number;
+  maxPlayers: number;
   isPaid: boolean;
   startAtEntrants?: number;
-}> = ({ noun, playoffSpots, isPaid, startAtEntrants }) => {
+}> = ({ noun, playoffSpots, maxPlayers, isPaid, startAtEntrants }) => {
   const compact = useCompactScreen();
   const phases = seasonPhases(noun, playoffSpots, isPaid, startAtEntrants);
   return (
@@ -1046,36 +1070,50 @@ const SeasonPage: React.FC<{
       }}
     >
       <SideHeader>
-        <PageIcon icon="calendar-outline" small />
+        <PageIcon
+          icon="calendar-outline"
+          small
+          size={compact ? 44 : undefined}
+        />
         <Reveal order={1}>
-          <PageTitle compact>The Season</PageTitle>
+          <PageTitle compact style={compact ? { fontSize: 20 } : undefined}>
+            The Season
+          </PageTitle>
         </Reveal>
       </SideHeader>
       <PhaseList>
         {phases.map((phase, index) => (
           <Reveal key={phase.label} order={2 + index} from="right">
-            <PhaseRow>
+            <PhaseRow compact={compact}>
               <PhaseRail>
-                <PhaseDot gold={phase.gold}>
+                <PhaseDot gold={phase.gold} compact={compact}>
                   {phase.image ? (
                     <TrophyImage
                       source={phase.image}
                       resizeMode="contain"
-                      size={24}
+                      size={compact ? 20 : 24}
+                    />
+                  ) : phase.icon.set === "material-community" ? (
+                    <MaterialCommunityIcons
+                      name={phase.icon.name}
+                      size={compact ? 16 : 18}
+                      color={phase.gold ? "#FFC800" : "#00A2FF"}
                     />
                   ) : (
                     <Ionicons
-                      name={phase.icon}
-                      size={18}
+                      name={phase.icon.name}
+                      size={compact ? 16 : 18}
                       color={phase.gold ? "#FFC800" : "#00A2FF"}
                     />
                   )}
                 </PhaseDot>
                 {index < phases.length - 1 ? <PhaseLine /> : null}
               </PhaseRail>
-              <PhaseBody>
+              <PhaseBody compact={compact}>
                 <PhaseHeader>
-                  <PhaseLabel gold={phase.gold}>{phase.label}</PhaseLabel>
+                  <PhaseLabel gold={phase.gold} compact={compact}>
+                    {phase.label}
+                  </PhaseLabel>
                   {phase.length ? (
                     <PhaseLength>
                       <PhaseLengthText>{phase.length}</PhaseLengthText>
@@ -1088,6 +1126,11 @@ const SeasonPage: React.FC<{
           </Reveal>
         ))}
       </PhaseList>
+      <Reveal order={2 + phases.length}>
+        <FootNote testID="how-to-play-season-full-ladder">
+          {`Based on a full ladder of ${maxPlayers.toLocaleString("en-GB")} ${noun}s.`}
+        </FootNote>
+      </Reveal>
     </ScrollView>
   );
 };
@@ -1591,20 +1634,22 @@ const PhaseList = styled.View({
   alignSelf: "stretch",
 });
 
-const PhaseRow = styled.View({
-  flexDirection: "row",
-  gap: 14,
-});
+const PhaseRow = styled.View<{ compact?: boolean }>(
+  ({ compact }: { compact?: boolean }) => ({
+    flexDirection: "row",
+    gap: compact ? 10 : 14,
+  }),
+);
 
 const PhaseRail = styled.View({
   alignItems: "center",
 });
 
-const PhaseDot = styled.View<{ gold?: boolean }>(
-  ({ gold }: { gold?: boolean }) => ({
-    width: 38,
-    height: 38,
-    borderRadius: 19,
+const PhaseDot = styled.View<{ gold?: boolean; compact?: boolean }>(
+  ({ gold, compact }: { gold?: boolean; compact?: boolean }) => ({
+    width: compact ? 32 : 38,
+    height: compact ? 32 : 38,
+    borderRadius: compact ? 16 : 19,
     alignItems: "center",
     justifyContent: "center",
     backgroundColor: gold
@@ -1624,12 +1669,14 @@ const PhaseLine = styled.View({
   backgroundColor: "rgba(0, 162, 255, 0.35)",
 });
 
-const PhaseBody = styled.View({
-  flex: 1,
-  paddingTop: 7,
-  paddingBottom: 16,
-  gap: 4,
-});
+const PhaseBody = styled.View<{ compact?: boolean }>(
+  ({ compact }: { compact?: boolean }) => ({
+    flex: 1,
+    paddingTop: compact ? 5 : 7,
+    paddingBottom: compact ? 10 : 16,
+    gap: compact ? 2 : 4,
+  }),
+);
 
 const PhaseHeader = styled.View({
   flexDirection: "row",
@@ -1637,10 +1684,10 @@ const PhaseHeader = styled.View({
   gap: 8,
 });
 
-const PhaseLabel = styled.Text<{ gold?: boolean }>(
-  ({ gold }: { gold?: boolean }) => ({
+const PhaseLabel = styled.Text<{ gold?: boolean; compact?: boolean }>(
+  ({ gold, compact }: { gold?: boolean; compact?: boolean }) => ({
     color: gold ? "#FFC800" : "#ffffff",
-    fontSize: 16,
+    fontSize: compact ? 14 : 16,
     fontWeight: "bold",
   }),
 );

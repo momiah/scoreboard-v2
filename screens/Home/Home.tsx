@@ -46,6 +46,7 @@ import HomeLadderSection from "../../components/Home/HomeLadderSection";
 import { LadderContext } from "../../context/LadderContext";
 import { GameVideo } from "@shared/types";
 import { useGameVideoFeed } from "@/hooks/useGameVideoFeed";
+import { isInVideoLoadWindow } from "@/helpers/videoLoadWindow";
 import LadderPreRegistrationBanner from "../../components/Home/LadderPreRegistrationBanner";
 import { backfillLadderPayoutStructure } from "@/devFunctions/backfillLadderPayoutStructure";
 import { useLikeVideo } from "@/hooks/useLikeVideo";
@@ -68,7 +69,8 @@ const Home = () => {
 
   const { fetchUpcomingLeagues, fetchUpcomingTournaments, fetchUpcomingClubs } =
     useContext(LeagueContext);
-  const { getTopUsers, currentUser } = useContext(UserContext);
+  const { getTopUsers, currentUser, authInitializing } =
+    useContext(UserContext);
   const { fetchUpcomingLadders } = useContext(LadderContext);
 
   // ─── Home State ─────────────────────────────────────────────────────────────
@@ -127,11 +129,24 @@ const Home = () => {
     initLikedVideos(likedByMap, currentUser.userId);
   }, [videos, currentUser]);
 
+  const activeVideoIndex = useMemo(
+    () => videos.findIndex((v) => v.gameId === activeVideoId),
+    [videos, activeVideoId],
+  );
+
+  const loadedVideoCount = useMemo(
+    () =>
+      videos.filter((_, index) => isInVideoLoadWindow(index, activeVideoIndex))
+        .length,
+    [videos, activeVideoIndex],
+  );
+
   const renderVideo = useCallback(
-    ({ item }: { item: GameVideo }) => (
+    ({ item, index }: { item: GameVideo; index: number }) => (
       <GameVideoCard
         video={item}
         isActive={item.gameId === activeVideoId && isScreenFocused}
+        shouldLoad={isInVideoLoadWindow(index, activeVideoIndex)}
         onLike={(docId) => handleLike(docId, currentUser?.userId ?? "")}
         isLiked={likedVideoIds.has(`${item.gameId}_${item.postedBy.userId}`)}
         initiallyLiked={
@@ -141,7 +156,14 @@ const Home = () => {
         currentUserId={currentUser?.userId}
       />
     ),
-    [activeVideoId, likedVideoIds, handleLike, isScreenFocused, currentUser],
+    [
+      activeVideoId,
+      activeVideoIndex,
+      likedVideoIds,
+      handleLike,
+      isScreenFocused,
+      currentUser,
+    ],
   );
 
   // ─── Home Data ───────────────────────────────────────────────────────────────
@@ -237,10 +259,10 @@ const Home = () => {
         ) : null}
 
         {currentUser ? (
-          <Text style={{ color: "white", marginVertical: 10 }}>
+          <Text style={{ color: "white", marginBottom: 10 }}>
             Hello, {currentUser?.firstName}
           </Text>
-        ) : (
+        ) : authInitializing ? null : (
           <TouchableOpacity
             testID="home-sign-in-link"
             onPress={() => navigateTo("Login")}
@@ -308,6 +330,7 @@ const Home = () => {
       }}
     >
       <FlatList
+        testID={`home-video-feed-loaded-${loadedVideoCount}`}
         data={videos}
         renderItem={renderVideo}
         keyExtractor={(item) => `${item.gameId}_${item.postedBy.userId}`}
@@ -403,9 +426,11 @@ const HeaderContainer = styled.View({
   backgroundColor: "rgb(3, 16, 31)",
 });
 
+// The logo image has transparent space above and below the wordmark, so a
+// shorter row keeps the Sign In / Hello line close under it.
 const Overview = styled.View({
   flexDirection: "row",
-  height: "100px",
+  height: "70px",
   width: "100%",
   justifyContent: "space-between",
   alignItems: "center",

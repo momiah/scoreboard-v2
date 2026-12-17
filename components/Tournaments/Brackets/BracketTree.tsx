@@ -49,7 +49,11 @@ interface BracketTreeProps {
   onGamePress: (game: Game) => void;
   scrollToGameId?: string;
   glowColor?: string;
+  gameTestID?: (game: Game) => string;
+  roundTabTestIDPrefix?: string;
 }
+
+const fixtureGameTestID = (game: Game): string => `fixture-game-${game.gameNumber}`;
 
 interface TreeRound {
   round: number;
@@ -193,7 +197,11 @@ const AnimatedBracketCard = ({
         testID={testID}
       />
       {isHighlighted && (
-        <GameGlow glowAnim={glowAnim as never} color={glowColor} />
+        <GameGlow
+          glowAnim={glowAnim as never}
+          color={glowColor}
+          testID={`fixture-game-${game.gameNumber}-glow`}
+        />
       )}
     </Animated.View>
   );
@@ -205,6 +213,8 @@ const BracketTree = ({
   onGamePress,
   scrollToGameId,
   glowColor = "#00A2FF",
+  gameTestID = fixtureGameTestID,
+  roundTabTestIDPrefix = "bracket-round",
 }: BracketTreeProps) => {
   const treeRounds: TreeRound[] = useMemo(
     () =>
@@ -443,7 +453,7 @@ const BracketTree = ({
             onTabPress={handleTabPress}
             scrollable
             fontSize={isSmallScreen ? 12 : 14}
-            testIDPrefix="bracket-round-tab"
+            testIDPrefix={roundTabTestIDPrefix}
           />
         </TabsWrapper>
       </HeaderRow>
@@ -524,7 +534,7 @@ const BracketTree = ({
                       isHighlighted={game.gameId === highlightedGameId}
                       glowAnim={glowAnim}
                       glowColor={glowColor}
-                      testID={`bracket-game-${game.gameId}`}
+                      testID={gameTestID(game)}
                     />
                   );
                 });
@@ -542,10 +552,14 @@ const BracketTree = ({
                   tournamentType={tournamentType}
                   shell={isShellGame(playoffGame)}
                   onPress={() => onGamePress(playoffGame)}
-                  testID={`bracket-game-${playoffGame.gameId}`}
+                  testID={gameTestID(playoffGame)}
                 />
                 {playoffGame.gameId === highlightedGameId && (
-                  <GameGlow glowAnim={glowAnim} color={glowColor} />
+                  <GameGlow
+                    glowAnim={glowAnim}
+                    color={glowColor}
+                    testID={`fixture-game-${playoffGame.gameNumber}-glow`}
+                  />
                 )}
               </PlayoffCardWrapper>
             </PlayoffSection>
@@ -562,7 +576,7 @@ const BracketTree = ({
                   tournamentType={tournamentType}
                   shell={isShellGame(game)}
                   onPress={() => onGamePress(game)}
-                  testID={`bracket-game-${game.gameId}`}
+                  testID={gameTestID(game)}
                 />
               </ListCardWrapper>
             ))}
@@ -578,7 +592,7 @@ const BracketTree = ({
                   tournamentType={tournamentType}
                   shell={isShellGame(playoffGame)}
                   onPress={() => onGamePress(playoffGame)}
-                  testID={`bracket-game-${playoffGame.gameId}`}
+                  testID={gameTestID(playoffGame)}
                 />
               </ListPlayoffSection>
             )}

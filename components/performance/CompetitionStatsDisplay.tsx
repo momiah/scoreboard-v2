@@ -72,6 +72,7 @@ const CompetitionStatsDisplay: React.FC<CompetitionStatsDisplayProps> = ({
 }) => {
   const images = getPlacementImages(competitionType);
   const iconSet = getPlacementIconSet(competitionType);
+  const prefix = testID ?? `${competitionType}-stats`;
 
   return (
     <View style={{ flexDirection: "column" }}>
@@ -81,8 +82,8 @@ const CompetitionStatsDisplay: React.FC<CompetitionStatsDisplayProps> = ({
             key={key}
             imageSource={images[index]}
             statValue={stats?.[key] ?? 0}
-            testID={testID && `${testID}-${key}`}
-            imageTestID={testID && `${testID}-${key}-${iconSet}`}
+            testID={`${prefix}-${key}`}
+            imageTestID={`${prefix}-${key}-${iconSet}`}
           />
         ))}
       </PrizeRow>

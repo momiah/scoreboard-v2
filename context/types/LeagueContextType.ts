@@ -20,6 +20,7 @@ import {
   TeamStats,
   GameVideo,
 } from "@shared";
+import type { ClubDetailsUpdate } from "../../helpers/clubs/updateClubDetails";
 
 interface PendingRequestCompetition {
   id: string;
@@ -165,9 +166,8 @@ export interface LeagueContextType {
   requestToJoinClub: (params: {
     clubId: string;
     currentUser: UserProfile;
-    ownerId: string;
   }) => Promise<boolean>;
-  updateClub: (club: Club) => Promise<void>;
+  updateClub: (clubId: string, fields: ClubDetailsUpdate) => Promise<void>;
   fetchClubParticipants: (clubId: string) => Promise<Player[]>;
   assignClubAdmin: (params: {
     clubId: string;
@@ -182,6 +182,10 @@ export interface LeagueContextType {
     userId: string;
     reason: string;
   }) => Promise<void>;
+  leaveClub: (params: {
+    clubId: string;
+    member: UserProfile;
+  }) => Promise<boolean>;
   deleteClub: (clubId: string) => Promise<void>;
   acceptClubJoinRequest: (params: {
     senderId: string;

@@ -50,7 +50,7 @@ const PerformanceRow = ({
       onPress={onPress ? () => onPress(entity) : undefined}
     >
       <TableCell>
-        <Rank>{rank > 0 ? `${rank}${getOrdinalSuffix(rank)}` : "-"}</Rank>
+        <Rank testID={`performance-rank-${entity.userId ?? entity.teamKey}`}>{rank > 0 ? `${rank}${getOrdinalSuffix(rank)}` : "-"}</Rank>
       </TableCell>
 
       <PlayerNameCell>

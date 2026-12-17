@@ -10,7 +10,7 @@ import {
 } from "@react-navigation/native";
 import styled from "styled-components/native";
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { formatCurrency } from "@shared";
+import { formatCurrency, getLadderEligibilityRule } from "@shared";
 import type { LadderPreRegistration } from "@shared/types";
 import PreRegistrationHeader from "../../../components/LadderPreRegistration/PreRegistrationHeader";
 import RegistrantAvatars from "../../../components/LadderPreRegistration/RegistrantAvatars";
@@ -130,7 +130,7 @@ const LadderPreRegistrationSignup: React.FC = () => {
           {registered ? (
             <RegisteredNotice testID="ladder-pre-registration-registered">
               <Ionicons
-                name="checkmark-circle"
+                name="checkmark-circle-outline"
                 size={16}
                 color={COLORS.success}
               />
@@ -159,6 +159,12 @@ const LadderPreRegistrationSignup: React.FC = () => {
               : "Free to enter. Pre-register at the end of the guide."}
           </CenteredMuted>
         )}
+
+        {getLadderEligibilityRule(option) ? (
+          <CenteredMuted testID="ladder-pre-registration-eligibility-rule">
+            {getLadderEligibilityRule(option)}
+          </CenteredMuted>
+        ) : null}
 
         <LinksRow>
           <TextLink

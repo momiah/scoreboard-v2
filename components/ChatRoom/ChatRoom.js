@@ -33,6 +33,10 @@ import { UserContext } from "../../context/UserContext";
 import { LeagueContext } from "../../context/LeagueContext";
 import { COMPETITION_TYPES } from "@shared";
 import moment from "moment";
+import { ccDefaultImage } from "../../mockImages";
+
+const avatarSource = (avatar) =>
+  typeof avatar === "string" && avatar ? { uri: avatar } : ccDefaultImage;
 
 const ChatRoom = ({
   competitionId,
@@ -323,16 +327,7 @@ const MessageContainer = styled.View(({ isCurrentUser }) => ({
   marginHorizontal: 10,
 }));
 
-const Avatar = ({ uri }) =>
-  uri ? <AvatarImage source={{ uri }} /> : <AvatarPlaceholder />;
-
-const AvatarPlaceholder = styled.View({
-  width: 28,
-  height: 28,
-  borderRadius: 14,
-  marginBottom: 5,
-  backgroundColor: "rgba(255, 255, 255, 0.08)",
-});
+const Avatar = ({ uri }) => <AvatarImage source={avatarSource(uri)} />;
 
 const AvatarImage = styled.Image({
   width: 28,

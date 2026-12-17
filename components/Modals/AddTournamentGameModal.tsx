@@ -3,9 +3,9 @@ import { Modal, ActivityIndicator, Dimensions, View } from "react-native";
 import styled from "styled-components/native";
 import { AntDesign } from "@expo/vector-icons";
 import { BlurView } from "expo-blur";
-import moment from "moment";
 import { validateBadmintonScores } from "../../helpers/validateBadmintonScores";
 import AddGameDetails from "../scoreboard/AddGame/AddGameDetails";
+import moment from "moment";
 import {
   GameTeam,
   Game,
@@ -19,6 +19,7 @@ import {
   LADDER_FROZEN_MESSAGE,
   LADDER_RESULTS_CLOSED_MESSAGE,
 } from "@shared/helpers";
+import { reportTournamentGame } from "../../helpers/Tournament/reportTournamentGame";
 import { UserContext } from "@/context/UserContext";
 import { PopupContext } from "@/context/PopupContext";
 import { notificationTypes, COMPETITION_TYPES } from "@shared";
@@ -198,52 +199,49 @@ const AddTournamentGameModal = ({
       return;
     }
 
-    const isCurrentUserTeam1 = [
-      team1.player1?.userId,
-      team1.player2?.userId,
-    ].includes(currentUser?.userId);
+    const notifyLadderOpponents = async (ladder: LadderGameContext) => {
+      const isCurrentUserTeam1 = [
+        team1.player1?.userId,
+        team1.player2?.userId,
+      ].includes(currentUser?.userId);
 
-    const opponentUserIds = isCurrentUserTeam1
-      ? [team2.player1?.userId, team2.player2?.userId].filter(Boolean)
-      : [team1.player1?.userId, team1.player2?.userId].filter(Boolean);
+      const opponentUserIds = isCurrentUserTeam1
+        ? [team2.player1?.userId, team2.player2?.userId].filter(Boolean)
+        : [team1.player1?.userId, team1.player2?.userId].filter(Boolean);
 
-    const requestForOpponentApprovals = (await Promise.all(
-      opponentUserIds.map(getUserById),
-    )) as Array<{ userId: string; [key: string]: unknown }>;
+      const requestForOpponentApprovals = (await Promise.all(
+        opponentUserIds.map(getUserById),
+      )) as Array<{ userId: string; [key: string]: unknown }>;
 
-    const name = formatDisplayName(currentUser);
-    for (const user of requestForOpponentApprovals) {
-      const recipient = {
-        recipientId: user.userId,
-        senderId: currentUser?.userId,
-      };
-      await sendNotification(
-        ladder
-          ? await buildNotification({
-              ...recipient,
-              key: "ladderMatch.scoreReported",
-              vars: { name, ladder: ladder.name },
-              type: notificationTypes.ACTION.ADD_GAME.LADDER,
-              data: {
-                ladderId: ladder.ladderId,
-                matchId: ladder.matchId,
-                gameId: game.gameId,
-              },
-            })
-          : await buildNotification({
-              ...recipient,
-              key: "competition.scoreReported",
-              vars: {
-                name,
-                competition: tournamentName,
-                competitionType: "tournament",
-              },
-              type: notificationTypes.ACTION.ADD_GAME.TOURNAMENT,
-              data: { tournamentId, gameId: game.gameId },
-            }),
-      );
-    }
+      const name = formatDisplayName(currentUser);
+      for (const user of requestForOpponentApprovals) {
+        const recipient = {
+          recipientId: user.userId,
+          senderId: currentUser?.userId,
+        };
+        await sendNotification(
+          await buildNotification({
+            ...recipient,
+            key: "ladderMatch.scoreReported",
+            vars: { name, ladder: ladder.name },
+            type: notificationTypes.ACTION.ADD_GAME.LADDER,
+            data: {
+              ladderId: ladder.ladderId,
+              matchId: ladder.matchId,
+              gameId: game.gameId,
+            },
+          }),
+        );
+      }
+    };
 
+    let reported: {
+      gameResult: Game;
+      gamescore: string;
+      date: string;
+      team1: GameTeam;
+      team2: GameTeam;
+    };
     try {
       if (ladder) {
         const outcome = await updateLadderGame({
@@ -264,11 +262,19 @@ const AddTournamentGameModal = ({
                     : "Failed to submit ladder game result.",
           );
         }
+        reported = { gameResult, gamescore, date, team1, team2 };
       } else {
-        await updateTournamentGame({
+        reported = await reportTournamentGame({
+          game,
+          score1,
+          score2,
+          tournamentType,
+          tournamentName,
           tournamentId,
-          gameId: game.gameId,
-          updatedGame: gameResult,
+          reporter: currentUser as UserProfile,
+          getUserById,
+          sendNotification,
+          updateTournamentGame,
         });
       }
     } catch (updateError: unknown) {
@@ -297,9 +303,10 @@ const AddTournamentGameModal = ({
       );
       return;
     }
+    if (ladder) await notifyLadderOpponents(ladder);
 
     if (onGameUpdated) {
-      onGameUpdated(gameResult);
+      onGameUpdated(reported.gameResult);
     }
 
     setLoading(false);

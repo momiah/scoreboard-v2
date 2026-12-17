@@ -1,11 +1,23 @@
-import React, { useState, useContext, useCallback, useEffect } from "react";
+import React, {
+  useState,
+  useContext,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+} from "react";
 import {
   View,
   TouchableOpacity,
   ActivityIndicator,
   Alert,
   Dimensions,
+  Keyboard,
+  NativeScrollEvent,
+  NativeSyntheticEvent,
   Platform,
+  ScrollView,
+  TextInput,
 } from "react-native";
 import styled from "styled-components/native";
 import Ionicons from "@expo/vector-icons/Ionicons";
@@ -15,6 +27,8 @@ import { PopupContext } from "../../../context/PopupContext";
 import moment from "moment";
 import { validateBadmintonScores } from "../../../helpers/validateBadmintonScores";
 import Popup from "../../../components/popup/Popup";
+import GamePlayerSearch from "../../../components/GamePlayerSearch";
+import { filterGamesByPlayers } from "../../../helpers/filterGamesByPlayers";
 import { calculateWin } from "../../../helpers/calculateWin";
 import {
   advanceBrackets,
@@ -45,10 +59,11 @@ import {
 } from "../../../helpers/scoreInputHelpers";
 import { isShellGame } from "@shared";
 
-import { doc, updateDoc, increment, onSnapshot } from "firebase/firestore";
+import { doc, increment, onSnapshot, writeBatch } from "firebase/firestore";
 import { db } from "../../../services/firebase.config";
 import { getUserById } from "../../../devFunctions/firebaseFunctions";
 import { getPlayerUserIds } from "../../../context/LeagueContext";
+import { useAndroidKeyboardHeight } from "../../../hooks/useAndroidKeyboardHeight";
 
 const { height: screenHeight } = Dimensions.get("window");
 const popupHeight = screenHeight * 0.3;
@@ -72,6 +87,7 @@ interface BulkScoreDisplayProps {
     team1Score: string,
     team2Score: string,
   ) => void;
+  onScoreFocus: () => void;
 }
 
 interface BulkGameItemProps {
@@ -82,9 +98,14 @@ interface BulkGameItemProps {
     team1Score: string,
     team2Score: string,
   ) => void;
+  onScoreFocus: () => void;
 }
 
-const BulkScoreDisplay = ({ game, onScoresChange }: BulkScoreDisplayProps) => {
+const BulkScoreDisplay = ({
+  game,
+  onScoresChange,
+  onScoreFocus,
+}: BulkScoreDisplayProps) => {
   const hasReportedScore =
     game.result && game.gamescore && game.gamescore !== "";
 
@@ -137,11 +158,13 @@ const BulkScoreDisplay = ({ game, onScoresChange }: BulkScoreDisplayProps) => {
         </StaticScoreContainer>
       ) : (
         <SingleScoreInput
+          testID={`bulk-score-${game.gameNumber}`}
           keyboardType="number-pad"
           placeholder="00-00"
           placeholderTextColor="#1d3a5f"
           value={scoreInput}
           onChangeText={handleScoreInputChange}
+          onFocus={onScoreFocus}
           maxLength={5}
         />
       )}
@@ -153,6 +176,7 @@ const BulkGameItem = ({
   game,
   tournamentType,
   onScoresChange,
+  onScoreFocus,
 }: BulkGameItemProps) => (
   <GameCard>
     <FixtureGameHeader game={game} />
@@ -162,7 +186,11 @@ const BulkGameItem = ({
         position="left"
         tournamentType={tournamentType}
       />
-      <BulkScoreDisplay game={game} onScoresChange={onScoresChange} />
+      <BulkScoreDisplay
+        game={game}
+        onScoresChange={onScoresChange}
+        onScoreFocus={onScoreFocus}
+      />
       <FixtureTeamColumn
         team={game?.team2}
         position="right"
@@ -285,6 +313,33 @@ const applyRoundRobinUpdates = async ({
 const BulkFixturesPublisher = () => {
   const navigation = useNavigation();
   const route = useRoute();
+  const keyboardHeight = useAndroidKeyboardHeight();
+  const scrollRef = useRef<ScrollView>(null);
+  const scrollOffsetY = useRef(0);
+
+  // Android doesn't lift the focused score above the number pad, so scroll it
+  // up by however much the keyboard covers it (once the keyboard padding has
+  // been laid out, or the scroll stops at the old end of the list).
+  const revealFocusedScore = useCallback(() => {
+    const keyboardTop = Keyboard.metrics()?.screenY;
+    const input = TextInput.State.currentlyFocusedInput();
+    if (Platform.OS !== "android" || !keyboardTop || !input) return;
+    input.measureInWindow((_x, y, _width, height) => {
+      const overlap = y + height + 80 - keyboardTop;
+      if (overlap > 0) {
+        scrollRef.current?.scrollTo({
+          y: scrollOffsetY.current + overlap,
+          animated: true,
+        });
+      }
+    });
+  }, []);
+
+  useEffect(() => {
+    if (keyboardHeight === 0) return;
+    const timer = setTimeout(revealFocusedScore, 150);
+    return () => clearTimeout(timer);
+  }, [keyboardHeight, revealFocusedScore]);
   const { tournamentId, tournamentById } =
     route.params as BulkFixturesPublisherParams;
   const { currentUser } = useContext(UserContext);
@@ -302,6 +357,8 @@ const BulkFixturesPublisher = () => {
   const [publishing, setPublishing] = useState<boolean>(false);
   const [liveTournament, setLiveTournament] =
     useState<Tournament>(tournamentById);
+  const [playerSearch, setPlayerSearch] = useState("");
+  const [secondPlayerSearch, setSecondPlayerSearch] = useState("");
 
   const isKnockout = liveTournament.tournamentMode === "Knockout";
 
@@ -392,7 +449,16 @@ const BulkFixturesPublisher = () => {
     [],
   );
 
-  const gamesByRound: Record<number, GameWithScores[]> = gamesWithScores.reduce(
+  const filteredGames = useMemo(
+    () =>
+      filterGamesByPlayers(gamesWithScores, [
+        playerSearch,
+        secondPlayerSearch,
+      ]),
+    [gamesWithScores, playerSearch, secondPlayerSearch],
+  );
+
+  const gamesByRound: Record<number, GameWithScores[]> = filteredGames.reduce(
     (rounds, game) => {
       const roundNumber = game.round;
       if (!rounds[roundNumber]) rounds[roundNumber] = [];
@@ -576,20 +642,22 @@ const BulkFixturesPublisher = () => {
                       isDoubles,
                     });
 
-                await updateDoc(tournamentRef, {
+                // One batch: the tournament write can complete the tournament,
+                // and the prize function's XP increments must not be
+                // overwritten by these whole-profileDetail writes landing later.
+                const batch = writeBatch(db);
+                usersToUpdate.forEach((user) =>
+                  batch.update(doc(db, "users", user.userId), {
+                    profileDetail: user.profileDetail,
+                  }),
+                );
+                batch.update(tournamentRef, {
                   fixtures: updatedFixtures,
                   tournamentParticipants: updatedParticipants,
                   ...(isDoubles && { tournamentTeams: updatedTeams }),
                   gamesCompleted: increment(successfulGames.length),
                 });
-
-                await Promise.all(
-                  usersToUpdate.map((user) =>
-                    updateDoc(doc(db, "users", user.userId), {
-                      profileDetail: user.profileDetail,
-                    }),
-                  ),
-                );
+                await batch.commit();
               }
 
               // ── Feedback ──
@@ -681,11 +749,23 @@ const BulkFixturesPublisher = () => {
       </Header>
 
       <SubHeader>
-        <SubHeaderText>
-          Enter scores for games you want to publish{"\n"}({totalCompletedCount}
-          /{gamesWithScores.length} completed)
+        <SubHeaderText numberOfLines={1} adjustsFontSizeToFit>
+          {`Enter scores for games you want to publish (${totalCompletedCount}/${gamesWithScores.length} completed)`}
         </SubHeaderText>
       </SubHeader>
+
+      {!loading && gamesWithScores.length > 0 && (
+        <SearchContainer>
+          <GamePlayerSearch
+            player={playerSearch}
+            secondPlayer={secondPlayerSearch}
+            onChangePlayer={setPlayerSearch}
+            onChangeSecondPlayer={setSecondPlayerSearch}
+            shownCount={filteredGames.length}
+            totalCount={gamesWithScores.length}
+          />
+        </SearchContainer>
+      )}
 
       {loading ? (
         <LoadingContainer>
@@ -693,7 +773,18 @@ const BulkFixturesPublisher = () => {
           <LoadingText>Loading fixtures...</LoadingText>
         </LoadingContainer>
       ) : (
-        <FixturesScrollContainer>
+        <FixturesScrollContainer
+          ref={scrollRef}
+          testID="bulk-scroll"
+          onScroll={(event: NativeSyntheticEvent<NativeScrollEvent>) => {
+            scrollOffsetY.current = event.nativeEvent.contentOffset.y;
+          }}
+          scrollEventThrottle={16}
+          keyboardDismissMode="on-drag"
+          keyboardShouldPersistTaps="handled"
+          automaticallyAdjustKeyboardInsets
+          contentContainerStyle={{ paddingBottom: keyboardHeight }}
+        >
           {Object.keys(gamesByRound).length > 0 ? (
             Object.entries(gamesByRound).map(([roundNumber, games]) => (
               <FixtureRoundContainer key={roundNumber}>
@@ -706,10 +797,13 @@ const BulkFixturesPublisher = () => {
                       tournamentById.tournamentType as CompetitionTypes
                     }
                     onScoresChange={handleScoresChange}
+                    onScoreFocus={revealFocusedScore}
                   />
                 ))}
               </FixtureRoundContainer>
             ))
+          ) : gamesWithScores.length > 0 ? (
+            <NoMatchText>No games match this search</NoMatchText>
           ) : (
             <NoFixturesText>
               No Fixtures have been generated yet - You can create new fixtures
@@ -721,6 +815,7 @@ const BulkFixturesPublisher = () => {
 
       <SubmitButtons>
         <SubmitButton
+          testID="bulk-submit"
           onPress={handleSubmitGames}
           disabled={gamesReadyToSubmit.length === 0 || publishing}
           style={{
@@ -762,12 +857,21 @@ const HeaderTitle = styled.Text({
   fontWeight: "bold",
 });
 
-const SubHeader = styled.View({ marginBottom: 20 });
+const SubHeader = styled.View({ marginBottom: 12, paddingHorizontal: 20 });
 
 const SubHeaderText = styled.Text({
   color: "#ccc",
+  fontSize: 12,
+  textAlign: "center",
+});
+
+const SearchContainer = styled.View({ paddingHorizontal: 20 });
+
+const NoMatchText = styled.Text({
+  color: "#888",
   fontSize: 14,
   textAlign: "center",
+  marginTop: 40,
 });
 
 const FixturesScrollContainer = styled.ScrollView({ flex: 1 });

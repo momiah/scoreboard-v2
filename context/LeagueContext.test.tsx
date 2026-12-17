@@ -32,6 +32,13 @@ jest.mock("firebase/firestore", () => ({
   writeBatch: jest.fn(),
 }));
 
+const mockApproveCompetitionGame = jest.fn();
+jest.mock("../helpers/approveCompetitionGame", () => ({
+  ...jest.requireActual("../helpers/approveCompetitionGame"),
+  approveCompetitionGame: (...args: unknown[]) =>
+    mockApproveCompetitionGame(...args),
+}));
+
 jest.mock("./UserContext", () => {
   const { createContext } = jest.requireActual("react");
   return { UserContext: createContext({}) };
@@ -166,158 +173,39 @@ beforeEach(() => {
   jest.spyOn(console, "log").mockImplementation(() => undefined);
 });
 
-describe.each([
-  ["league", leagueDoc],
-  ["tournament", tournamentDoc],
-] as const)("approveGame (%s)", (kind, makeDoc) => {
-  it("lets a player on the opposing side approve a singles game", async () => {
-    respondWith(makeDoc(singlesGame("a")));
-    const result = await renderLeague();
-
-    await approveAs(result, "b", kind);
-
-    expect(wroteApproval(kind)).toBe(true);
-  });
-
-  it("does not let the reporter approve their own singles game", async () => {
-    respondWith(makeDoc(singlesGame("a")));
-    const result = await renderLeague();
-
-    await approveAs(result, "a", kind);
-
-    expect(sendNotification).not.toHaveBeenCalled();
-    expect(wroteApproval(kind)).toBe(false);
-  });
-
-  it("does not let someone outside the game approve", async () => {
-    respondWith(makeDoc(singlesGame("a")));
-    const result = await renderLeague();
-
-    await approveAs(result, "stranger", kind);
-
-    expect(sendNotification).not.toHaveBeenCalled();
-    expect(wroteApproval(kind)).toBe(false);
-  });
-
-  it.each(["a", "a2"])(
-    "does not let the reporting team's player %s approve a doubles game",
-    async (userId) => {
-      respondWith(makeDoc(doublesGame("a")));
-      const result = await renderLeague();
-
-      await approveAs(result, userId, kind);
-
-      expect(sendNotification).not.toHaveBeenCalled();
-      expect(wroteApproval(kind)).toBe(false);
-    },
-  );
-
-  it.each(["b", "b2"])(
-    "lets the opposing team's player %s approve a doubles game",
-    async (userId) => {
-      respondWith(makeDoc(doublesGame("a")));
-      const result = await renderLeague();
-
-      await approveAs(result, userId, kind);
-
-      expect(wroteApproval(kind)).toBe(true);
-    },
-  );
-});
-
-describe("approveGame (league) write", () => {
-  it("records the opposing player's approval on the game", async () => {
-    respondWith(leagueDoc(doublesGame("a")));
-    const result = await renderLeague();
-
-    await approveAs(result, "b2", "league");
-
-    expect(mockUpdateDoc).toHaveBeenCalledTimes(1);
-    const [, update] = mockUpdateDoc.mock.calls[0];
-    expect(update.games[0]).toMatchObject({
-      numberOfApprovals: 1,
-      approvers: [{ userId: "b2", username: "b2" }],
-    });
-  });
-});
-
-describe("approval limit of two", () => {
-  const withApprover = (game: Game, userId: string) =>
-    ({
-      ...game,
-      numberOfApprovals: 1,
-      approvers: [{ userId, username: userId }],
-    }) as Game;
-
-  it("keeps a league game pending after the first approval", async () => {
-    respondWith(leagueDoc(doublesGame("a")));
-    const result = await renderLeague();
-
-    await approveAs(result, "b", "league");
-
-    const [, update] = mockUpdateDoc.mock.calls[0];
-    expect(update.games[0]).toMatchObject({
-      approvalStatus: "Pending",
-      numberOfApprovals: 1,
-    });
-    expect(mockRunTransaction).not.toHaveBeenCalled();
-  });
-
-  it("keeps a tournament game pending after the first approval without error", async () => {
-    respondWith(tournamentDoc(doublesGame("a")));
-    const result = await renderLeague();
-
-    await approveAs(result, "b", "tournament");
-
-    expect(console.error).not.toHaveBeenCalled();
-    expect(mockTransactionUpdate).toHaveBeenCalledTimes(1);
-    const [, update] = mockTransactionUpdate.mock.calls[0];
-    expect(update.fixtures[0].games[0]).toMatchObject({
-      approvalStatus: "Pending",
-      numberOfApprovals: 1,
-      approvers: [{ userId: "b" }],
-    });
-    expect(sendNotification).toHaveBeenCalledTimes(1);
-  });
-
-  it("approves a singles league game on one approval despite a limit of two", async () => {
-    respondWith(leagueDoc(singlesGame("a")));
-    const result = await renderLeague();
-
-    await approveAs(result, "b", "league");
-
-    const [, update] = mockUpdateDoc.mock.calls[0];
-    expect(update.games[0]).toMatchObject({
-      approvalStatus: "approved",
-      numberOfApprovals: 1,
-    });
-  });
-
-  it("approves a league game once the second opponent approves", async () => {
-    respondWith(leagueDoc(withApprover(doublesGame("a"), "b")));
-    const result = await renderLeague();
-
-    await approveAs(result, "b2", "league");
-
-    expect(mockRunTransaction).toHaveBeenCalled();
-    const [, update] = mockUpdateDoc.mock.calls[0];
-    expect(update.games[0]).toMatchObject({
-      approvalStatus: "approved",
-      numberOfApprovals: 2,
-    });
-  });
-
+describe("approveGame", () => {
   it.each(["league", "tournament"] as const)(
-    "does not count the same %s approver twice",
+    "approves a %s game through approveCompetitionGame and tells the reporter",
     async (kind) => {
-      const make = kind === "league" ? leagueDoc : tournamentDoc;
-      respondWith(make(withApprover(doublesGame("a"), "b")));
+      mockApproveCompetitionGame.mockResolvedValue({
+        status: "approved",
+        fullyApproved: true,
+        competitionName: "Test",
+        approverUsername: "b",
+      });
       const result = await renderLeague();
 
       await approveAs(result, "b", kind);
 
+      expect(mockApproveCompetitionGame).toHaveBeenCalledWith({
+        isLeague: kind === "league",
+        competitionId: "c1",
+        gameId: "g1",
+        approverId: "b",
+      });
+      expect(sendNotification).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it.each(["not-opponent", "already-approved", "not-pending"])(
+    "tells nobody when the approval is refused (%s)",
+    async (status) => {
+      mockApproveCompetitionGame.mockResolvedValue({ status });
+      const result = await renderLeague();
+
+      await approveAs(result, "a", "league");
+
       expect(sendNotification).not.toHaveBeenCalled();
-      expect(wroteApproval(kind)).toBe(false);
     },
   );
 });
