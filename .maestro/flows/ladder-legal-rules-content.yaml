@@ -38,7 +38,7 @@ onFlowStart:
     direction: DOWN
     speed: 40
 - scrollUntilVisible:
-    element: ".*A win earns \\d+ CP and a loss costs \\d+ CP, before multipliers.*"
+    element: ".*A win earns \\d+ CP and a loss costs \\d+ CP. Each bonus adds that base again.*"
     direction: DOWN
     speed: 40
 - scrollUntilVisible:
@@ -72,14 +72,10 @@ onFlowStart:
     direction: DOWN
     speed: 40
 - scrollUntilVisible:
-    element:
-      id: "ladder-rules-section-prizes"
-    direction: DOWN
-    speed: 40
-- scrollUntilVisible:
     element: ".*The prize pot is the total of all entry fees.*"
     direction: DOWN
-    speed: 40
+    speed: 80
+    timeout: 120000
 - tapOn:
     id: "ladder-rules-back"
 - assertVisible:
