@@ -10,7 +10,7 @@ appId: com.courtchamp
     commands:
       - tapOn: ".*Invite Players.*"
       - tapOn:
-          id: "invite-player-search"
+          id: "invite-search-input"
       - inputText: ${output.fullNames[output.inviteKeys[output.ii]]}
       - extendedWaitUntil:
           visible: ".*@ ${output.ids[output.inviteKeys[output.ii]]}.*"
@@ -30,7 +30,7 @@ appId: com.courtchamp
           visible: "Invite \\(1\\)"
           timeout: 10000
       - tapOn:
-          id: "invite-player-submit"
+          id: "invite-send"
       - extendedWaitUntil:
           visible: "Players invited successfully!"
           timeout: 60000

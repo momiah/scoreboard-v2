@@ -26,7 +26,7 @@ onFlowStart:
       id: "ladder-playoffs-bracket"
     timeout: 40000
 - tapOn:
-    id: "bracket-round-tab-1"
+    id: "bracket-round-1"
 - waitForAnimationToEnd
 - runFlow:
     file: ../utilities/playoffs/assert-bracket-game.yaml

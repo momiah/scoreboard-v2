@@ -77,7 +77,6 @@ const LadderPlayoffs: React.FC<LadderPlayoffsProps> = ({ ladder }) => {
           }}
           scrollToGameId={userTieId}
           gameTestID={(game) => `bracket-game-${game.gameId}`}
-          roundTabTestIDPrefix="bracket-round-tab"
         />
       </BracketContainer>
     );

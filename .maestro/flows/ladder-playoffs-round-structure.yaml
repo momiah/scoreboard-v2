@@ -29,21 +29,21 @@ onFlowStart:
 - assertVisible: ".*Quarter-Final.*"
 - assertVisible: ".*Semi-Final.*"
 - tapOn:
-    id: "bracket-round-tab-1"
+    id: "bracket-round-1"
 - runFlow:
     file: ../utilities/playoffs/assert-bracket-game.yaml
     env:
       GAME_ID: "bracket-game-r2-s0"
 - tapOn:
-    id: "bracket-round-tab-2"
+    id: "bracket-round-2"
 - assertVisible:
-    id: "bracket-round-tab-3"
+    id: "bracket-round-3"
 - runFlow:
     file: ../utilities/playoffs/assert-bracket-game.yaml
     env:
       GAME_ID: "bracket-game-r3-s0"
 - tapOn:
-    id: "bracket-round-tab-3"
+    id: "bracket-round-3"
 - runFlow:
     file: ../utilities/playoffs/assert-bracket-game.yaml
     env:

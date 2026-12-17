@@ -823,7 +823,7 @@ const InvitePlayer = () => {
           placeholderTextColor="#999"
           value={searchUser}
           onChangeText={handleSearch}
-          testID="invite-player-search"
+          testID="invite-search-input"
           autoCorrect={false}
           autoCapitalize="none"
           autoComplete="off"
@@ -951,7 +951,7 @@ const InvitePlayer = () => {
         <InviteButton
           onPress={handleSendInvite}
           disabled={isInviteDisabled}
-          testID="invite-player-submit"
+          testID="invite-send"
           style={{ opacity: isInviteDisabled ? 0.6 : 1 }}
         >
           {sendingInvite ? (
