@@ -29,19 +29,16 @@ import {
   deriveExtendedLadderDates,
   getDisqualification,
   getLadderPlayoffQualifiers,
-  getLadderSeasonCancelledNotification,
-  getLadderSeasonExtendedNotification,
+  getLadderSeasonCancelledVars,
+  getLadderSeasonExtendedVars,
   getLadderSeasonStartStep,
   getLadderSeasonStartUpdate,
-  getLadderSeasonStartedNotification,
+  getLadderSeasonStartedVars,
   isLadderSeasonStartDue,
   isLadderSeasonStarted,
   isLadderStandingsFinal,
 } from "courtchamps-shared/helpers";
-import type {
-  LadderNotificationCopy,
-  LadderPlayoffEntrant,
-} from "courtchamps-shared/helpers";
+import type { LadderPlayoffEntrant } from "courtchamps-shared/helpers";
 
 import { refundLadderEntryFees } from "./helpers/refundLadderEntryFees";
 import { finaliseLadderStandings } from "./helpers/finaliseLadderStandings";
@@ -80,7 +77,9 @@ const openLadderPlayoffTies = async (ladderRef: DocRef) => {
     .collection(LADDER_PLAYOFF_TIES_COLLECTION)
     .where("status", "==", LADDER_PLAYOFF_TIE_STATUS.SCHEDULED)
     .get();
-  return snapshot.docs.map((tieDoc) => toLadderPlayoffTie(tieDoc.id, tieDoc.data()));
+  return snapshot.docs.map((tieDoc) =>
+    toLadderPlayoffTie(tieDoc.id, tieDoc.data()),
+  );
 };
 
 const runPlayoffDeadlinesAndReminders = async (
@@ -103,13 +102,14 @@ const runPlayoffDeadlinesAndReminders = async (
         toLadderPlayoffTie(tieDoc.id, tieDoc.data()),
       );
       summary.playoffTiesSettled.push(
-        ...(await settleDisqualifiedLadderPlayoffTies({ db, ladder, ties, now })).map(
-          (tieId) => `${ladder.ladderId}/${tieId}`,
-        ),
+        ...(
+          await settleDisqualifiedLadderPlayoffTies({ db, ladder, ties, now })
+        ).map((tieId) => `${ladder.ladderId}/${tieId}`),
       );
       const openTies = await openLadderPlayoffTies(ladderDoc.ref);
       for (const tie of openTies) {
-        if (!tie.deadlineAt || now.getTime() < tie.deadlineAt.getTime()) continue;
+        if (!tie.deadlineAt || now.getTime() < tie.deadlineAt.getTime())
+          continue;
         const resolution = await resolveLadderPlayoffTie({
           db,
           ladderId: ladder.ladderId,
@@ -131,7 +131,10 @@ const runPlayoffDeadlinesAndReminders = async (
           summary.laddersPaid.push(ladder.ladderId);
         }
       }
-      if ((await completeAndPayLadder({ db, ladderId: ladder.ladderId, now })).paid) {
+      if (
+        (await completeAndPayLadder({ db, ladderId: ladder.ladderId, now }))
+          .paid
+      ) {
         summary.laddersPaid.push(ladder.ladderId);
         continue;
       }
@@ -140,12 +143,13 @@ const runPlayoffDeadlinesAndReminders = async (
           (matchId) => `${ladder.ladderId}/${matchId}`,
         ),
       );
-      summary.playoffHostNoticesSent += await sendLadderPlayoffHostOverdueNotices({
-        db,
-        ladder,
-        ties: openTies,
-        now,
-      });
+      summary.playoffHostNoticesSent +=
+        await sendLadderPlayoffHostOverdueNotices({
+          db,
+          ladder,
+          ties: openTies,
+          now,
+        });
       summary.playoffRemindersSent += await sendDueLadderPlayoffReminders({
         db,
         ladder,
@@ -196,7 +200,9 @@ const isPrePlayoff = (status: unknown): boolean =>
 
 const entrantsCollection = (ladderRef: DocRef, ladder: Ladder) =>
   ladderRef.collection(
-    ladder.ladderType === LADDER_TYPE.DOUBLES ? LADDER_TEAMS : LADDER_PARTICIPANTS,
+    ladder.ladderType === LADDER_TYPE.DOUBLES
+      ? LADDER_TEAMS
+      : LADDER_PARTICIPANTS,
   );
 
 const fetchUsers = async (
@@ -211,7 +217,8 @@ const fetchUsers = async (
       .map((userId) => db.collection(USERS).doc(userId));
     const snapshots = await db.getAll(...refs);
     snapshots.forEach((snapshot) => {
-      if (snapshot.exists) users.set(snapshot.id, snapshot.data() as UserProfile);
+      if (snapshot.exists)
+        users.set(snapshot.id, snapshot.data() as UserProfile);
     });
   }
   return users;
@@ -244,7 +251,7 @@ const loadEntrantPlayerIds = async (
   return snapshot.docs.flatMap((entrantDoc) => {
     const data = entrantDoc.data() as ScoreboardProfile & TeamStats;
     return ladder.ladderType === LADDER_TYPE.DOUBLES
-      ? data.playerIds ?? []
+      ? (data.playerIds ?? [])
       : [data.userId || entrantDoc.id];
   });
 };
@@ -360,11 +367,6 @@ const loadEntrants = async (
   };
 };
 
-const registrationClosedCancellation = (ladder: Ladder): LadderNotificationCopy => ({
-  title: "Ladder cancelled",
-  message: `${ladder.name} has been cancelled because not enough players signed up before registration closed. If you paid an entry fee, it will be refunded to you in full.`,
-});
-
 const sendCancellationNotifications = async ({
   ladderRef,
   ladder,
@@ -372,17 +374,23 @@ const sendCancellationNotifications = async ({
   ladderRef: DocRef;
   ladder: Ladder;
 }): Promise<void> => {
-  const { title, message } = ladder.seasonStartedAt
-    ? registrationClosedCancellation(ladder)
-    : getLadderSeasonCancelledNotification(ladder);
-  await notifyLadderPlayers({
+  const cancelled = {
     userIds: await loadEntrantPlayerIds(ladderRef, ladder),
     ladder,
     kind: "ladder-cancelled",
-    title,
-    message,
     tab: "Summary",
-  });
+  };
+  await (ladder.seasonStartedAt
+    ? notifyLadderPlayers({
+        ...cancelled,
+        key: "ladderSeason.registrationCancelled",
+        vars: { ladder: ladder.name },
+      })
+    : notifyLadderPlayers({
+        ...cancelled,
+        key: "ladderSeason.cancelled",
+        vars: getLadderSeasonCancelledVars(ladder),
+      }));
   await ladderRef.update({ cancellationNotificationsSentAt: new Date() });
 };
 
@@ -404,18 +412,23 @@ const sendSeasonNotifications = async ({
   notice: SeasonNotice;
   entrantCount: number;
 }): Promise<void> => {
-  const { title, message } =
-    notice === "started"
-      ? getLadderSeasonStartedNotification(ladder)
-      : getLadderSeasonExtendedNotification(ladder, entrantCount);
-  await notifyLadderPlayers({
+  const season = {
     userIds: await loadEntrantPlayerIds(ladderRef, ladder),
     ladder,
     kind: `season-${notice}`,
-    title,
-    message,
     tab: "Summary",
-  });
+  };
+  await (notice === "started"
+    ? notifyLadderPlayers({
+        ...season,
+        key: "ladderSeason.started",
+        vars: getLadderSeasonStartedVars(ladder),
+      })
+    : notifyLadderPlayers({
+        ...season,
+        key: "ladderSeason.extended",
+        vars: getLadderSeasonExtendedVars(ladder, entrantCount),
+      }));
   await ladderRef.update({ [SEASON_NOTICE_SENT_FIELD[notice]]: new Date() });
 };
 
@@ -426,7 +439,10 @@ const firstRoundTies = (
     .filter((tie) => tie.round === 1)
     .map((tie) => ({
       tieId: tie.tieId,
-      playerIds: [...(tie.side1?.playerIds ?? []), ...(tie.side2?.playerIds ?? [])],
+      playerIds: [
+        ...(tie.side1?.playerIds ?? []),
+        ...(tie.side2?.playerIds ?? []),
+      ],
     }));
 
 interface QualifierTie {
@@ -450,8 +466,8 @@ const sendPlayoffNotifications = async ({
       userIds: playerIds,
       ladder,
       kind: "playoffs-promotion",
-      title: "You made the playoffs!",
-      message: `Congratulations! You've made the playoffs for ${ladder.name}. You have ${LADDER_PLAYOFF_TIE_DAYS} days to play your next round.`,
+      key: "ladderPlayoffs.qualified",
+      vars: { ladder: ladder.name, tieDays: LADDER_PLAYOFF_TIE_DAYS },
       tab: "Playoffs",
       data: { tieId },
     });
@@ -460,8 +476,8 @@ const sendPlayoffNotifications = async ({
     userIds: eliminatedPlayerIds,
     ladder,
     kind: "playoffs-elimination",
-    title: "Playoffs have started",
-    message: `The playoffs in ${ladder.name} have started, and unfortunately you didn't make the cut this time. The ladder is now closed, so you can no longer post matches. Thank you for playing, and come back next season for another chance to win!`,
+    key: "ladderPlayoffs.notQualified",
+    vars: { ladder: ladder.name },
     tab: "Playoffs",
   });
   await ladderRef.update({ playoffNotificationsSentAt: new Date() });
@@ -553,7 +569,10 @@ const processSeasonStart = async ({
   const updated = await db.runTransaction(async (transaction) => {
     const fresh = await transaction.get(ladderRef);
     const data = fresh.data() as Ladder | undefined;
-    if (!data || getLadderSeasonStartStep(data, entrantCount, now.getTime()) !== step) {
+    if (
+      !data ||
+      getLadderSeasonStartStep(data, entrantCount, now.getTime()) !== step
+    ) {
       return null;
     }
     if (step === "start") {
@@ -656,7 +675,11 @@ const generatePlayoffs = async ({
   const outcome = await db.runTransaction(async (transaction) => {
     const fresh = await transaction.get(ladderRef);
     const data = fresh.data();
-    if (!fresh.exists || !isPrePlayoff(data?.status) || data?.playoffsGeneratedAt) {
+    if (
+      !fresh.exists ||
+      !isPrePlayoff(data?.status) ||
+      data?.playoffsGeneratedAt
+    ) {
       return null;
     }
     ties.forEach((tie) => {
@@ -713,9 +736,10 @@ const resumePlayoffNotifications = async ({
   const tiesSnapshot = await ladderRef
     .collection(LADDER_PLAYOFF_TIES_COLLECTION)
     .get();
-  const resumedTies = tiesSnapshot.docs.map(
-    (tieDoc) => ({ ...(tieDoc.data() as LadderPlayoffTie), tieId: tieDoc.id }),
-  );
+  const resumedTies = tiesSnapshot.docs.map((tieDoc) => ({
+    ...(tieDoc.data() as LadderPlayoffTie),
+    tieId: tieDoc.id,
+  }));
   const qualifierTies = firstRoundTies(resumedTies);
   const qualifierPlayerIds = new Set(
     qualifierTies.flatMap((tie) => tie.playerIds),
@@ -747,7 +771,8 @@ const resumeSeasonNotifications = async (db: Db, now: Date): Promise<void> => {
     const ladder = { ...(ladderDoc.data() as Ladder), ladderId: ladderDoc.id };
     const data = ladderDoc.data();
     const notice: SeasonNotice | null =
-      isRecent(data.seasonStartedAt, now) && !data.seasonStartNotificationsSentAt
+      isRecent(data.seasonStartedAt, now) &&
+      !data.seasonStartNotificationsSentAt
         ? "started"
         : !data.seasonStartedAt &&
             isRecent(data.seasonExtendedAt, now) &&
@@ -786,14 +811,21 @@ const resumePendingNotifications = async (db: Db, now: Date): Promise<void> => {
         isRecent(data.playoffsGeneratedAt, now) &&
         !data.playoffNotificationsSentAt
       ) {
-        await resumePlayoffNotifications({ db, ladderRef: ladderDoc.ref, ladder });
+        await resumePlayoffNotifications({
+          db,
+          ladderRef: ladderDoc.ref,
+          ladder,
+        });
       }
       if (
         ladder.status === LADDER_STATUS.CANCELLED &&
         isRecent(data.cancelledAt, now) &&
         !data.cancellationNotificationsSentAt
       ) {
-        await sendCancellationNotifications({ ladderRef: ladderDoc.ref, ladder });
+        await sendCancellationNotifications({
+          ladderRef: ladderDoc.ref,
+          ladder,
+        });
       }
     } catch (error) {
       console.log(
@@ -816,11 +848,16 @@ const payUnpaidCompletedLadders = async (
     .get();
   for (const ladderDoc of snapshot.docs) {
     try {
-      if ((await completeAndPayLadder({ db, ladderId: ladderDoc.id, now })).paid) {
+      if (
+        (await completeAndPayLadder({ db, ladderId: ladderDoc.id, now })).paid
+      ) {
         summary.laddersPaid.push(ladderDoc.id);
       }
     } catch (error) {
-      console.log(`❌ processLadderPhases payout failed for ${ladderDoc.id}:`, error);
+      console.log(
+        `❌ processLadderPhases payout failed for ${ladderDoc.id}:`,
+        error,
+      );
     }
   }
 };
@@ -877,7 +914,8 @@ export const runProcessLadderPhases = async (
         if (outcome === "started") {
           summary.seasonsStarted.push(ladder.ladderId);
         } else {
-          if (outcome === "extended") summary.seasonsExtended.push(ladder.ladderId);
+          if (outcome === "extended")
+            summary.seasonsExtended.push(ladder.ladderId);
           if (outcome === "cancelled") summary.cancelled.push(ladder.ladderId);
           continue;
         }
@@ -939,7 +977,10 @@ export const runProcessLadderPhases = async (
         }
       }
     } catch (error) {
-      console.log(`❌ processLadderPhases failed for ${ladder.ladderId}:`, error);
+      console.log(
+        `❌ processLadderPhases failed for ${ladder.ladderId}:`,
+        error,
+      );
     }
   }
 

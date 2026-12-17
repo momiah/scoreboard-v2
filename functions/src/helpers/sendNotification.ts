@@ -4,9 +4,10 @@ import { Notification } from "courtchamps-shared";
 const ALREADY_EXISTS = 6;
 
 export const sendNotification = async (
-  notification: Notification,
+  notification: Notification | null,
   options: { id?: string } = {},
 ): Promise<void> => {
+  if (!notification) return;
   try {
     const db = admin.firestore();
     const recipientId = notification.recipientId;

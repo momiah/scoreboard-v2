@@ -1,6 +1,6 @@
 import * as admin from "firebase-admin";
 
-import { notificationSchema, notificationTypes } from "courtchamps-shared";
+import { notificationTypes } from "courtchamps-shared";
 import {
   DISPUTES_COLLECTION,
   DISPUTE_ACTIVE_STAGES,
@@ -12,7 +12,12 @@ import {
   REPORT_REASONS,
   REPORT_STATUS,
 } from "courtchamps-shared/types";
-import type { Dispute, Ladder, LadderMatch, Report } from "courtchamps-shared/types";
+import type {
+  Dispute,
+  Ladder,
+  LadderMatch,
+  Report,
+} from "courtchamps-shared/types";
 import {
   LADDER_SYSTEM_ACTOR,
   decideLadderNoShowCloseOut,
@@ -24,6 +29,7 @@ import type { LadderWalkoverSide } from "courtchamps-shared/helpers";
 
 import { resolveDisputeAsSystem } from "../autoVoidLadderDisputes";
 import { notifyLadderPlayers } from "./notifyLadderPlayers";
+import { buildNotification } from "./buildNotification";
 import { sendNotification } from "./sendNotification";
 
 const LADDERS = "ladders";
@@ -69,22 +75,26 @@ const discardOpenDisputes = async (
     discarded += 1;
     await Promise.all(
       (dispute.participantIds ?? []).map((recipientId) =>
-        sendNotification({
-          ...notificationSchema,
+        buildNotification({
+          key: "ladderDispute.discarded",
+          vars: { ladder: ladder.name },
           createdAt: new Date(nowMs),
           recipientId,
           senderId: DISPUTE_SYSTEM_ACTOR,
-          message: `Your disputed game in ${ladder.name} wasn't decided before the standings became final for the playoffs, so it has been discarded and neither side gets its CP.`,
           type: notificationTypes.INFORMATION.LADDER_DISPUTE.TYPE,
           data: { disputeId: dispute.disputeId, ladderId: ladder.ladderId },
-        }),
+        }).then((notification) => sendNotification(notification)),
       ),
     );
   }
   return discarded;
 };
 
-const sideRef = (db: Db, ladderRef: DocRef, side: LadderWalkoverSide): DocRef =>
+const sideRef = (
+  db: Db,
+  ladderRef: DocRef,
+  side: LadderWalkoverSide,
+): DocRef =>
   side.kind === "ladderParticipant"
     ? ladderRef.collection(LADDER_PARTICIPANTS).doc(side.id)
     : side.kind === "ladderTeam"
@@ -109,7 +119,8 @@ const awardWalkover = async ({
   db.runTransaction(async (transaction) => {
     const reportRef = db.collection(REPORTS_COLLECTION).doc(report.reportId);
     const fresh = await transaction.get(reportRef);
-    if ((fresh.data() as Report | undefined)?.status !== REPORT_STATUS.PENDING) return false;
+    if ((fresh.data() as Report | undefined)?.status !== REPORT_STATUS.PENDING)
+      return false;
     const walkover = report.walkover;
     if (!walkover) return false;
 
@@ -119,19 +130,24 @@ const awardWalkover = async ({
     const countRefs = targetIds.map((userId) =>
       ladderRef.collection(LADDER_REPORT_COUNTS_COLLECTION).doc(userId),
     );
-    const userRefs = targetIds.map((userId) => db.collection(USERS).doc(userId));
+    const userRefs = targetIds.map((userId) =>
+      db.collection(USERS).doc(userId),
+    );
     const [matchSnap, sideSnaps, countSnaps, userSnaps] = await Promise.all([
       transaction.get(matchRef),
       Promise.all(sideRefs.map((ref) => transaction.get(ref))),
       Promise.all(countRefs.map((ref) => transaction.get(ref))),
       Promise.all(userRefs.map((ref) => transaction.get(ref))),
     ]);
-    if (matchSnap.data()?.matchStatus !== LADDER_MATCH_STATUS.ACCEPTED) return false;
+    if (matchSnap.data()?.matchStatus !== LADDER_MATCH_STATUS.ACCEPTED)
+      return false;
 
     const walkoverPlan = planLadderWalkover({
       walkover,
       sides,
-      sideData: sideSnaps.map((snap) => (snap.exists ? snap.data() : undefined)),
+      sideData: sideSnaps.map((snap) =>
+        snap.exists ? snap.data() : undefined,
+      ),
       match: matchSnap.data(),
       mode: "approve",
       now,
@@ -148,7 +164,10 @@ const awardWalkover = async ({
       if (update) transaction.update(sideRefs[index], update);
     });
     if (walkoverPlan.matchUpdate) {
-      transaction.update(matchRef, { ...walkoverPlan.matchUpdate, noShowReported: false });
+      transaction.update(matchRef, {
+        ...walkoverPlan.matchUpdate,
+        noShowReported: false,
+      });
     }
     strikes.countUpdates.forEach((update, index) =>
       transaction.set(countRefs[index], update, { merge: true }),
@@ -162,11 +181,14 @@ const awardWalkover = async ({
       resolvedBy: LADDER_SYSTEM_ACTOR,
     });
     others.forEach((other) =>
-      transaction.update(db.collection(REPORTS_COLLECTION).doc(other.reportId), {
-        status: REPORT_STATUS.REJECTED,
-        resolvedAt: now,
-        resolvedBy: LADDER_SYSTEM_ACTOR,
-      }),
+      transaction.update(
+        db.collection(REPORTS_COLLECTION).doc(other.reportId),
+        {
+          status: REPORT_STATUS.REJECTED,
+          resolvedAt: now,
+          resolvedBy: LADDER_SYSTEM_ACTOR,
+        },
+      ),
     );
     return true;
   });
@@ -202,10 +224,16 @@ const settleNoShowClaims = async (
     .get();
   const byMatch = new Map<string, Report[]>();
   snapshot.docs
-    .map((reportDoc) => ({ ...(reportDoc.data() as Report), reportId: reportDoc.id }))
+    .map((reportDoc) => ({
+      ...(reportDoc.data() as Report),
+      reportId: reportDoc.id,
+    }))
     .filter((report) => report.reason === REPORT_REASONS.NO_SHOW)
     .forEach((report) =>
-      byMatch.set(report.ladderMatchId, [...(byMatch.get(report.ladderMatchId) ?? []), report]),
+      byMatch.set(report.ladderMatchId, [
+        ...(byMatch.get(report.ladderMatchId) ?? []),
+        report,
+      ]),
     );
 
   let awarded = 0;
@@ -219,25 +247,46 @@ const settleNoShowClaims = async (
     const history = (
       await Promise.all(
         claimantIds.map((userId) =>
-          db.collection(REPORTS_COLLECTION).where("reportedBy", "==", userId).get(),
+          db
+            .collection(REPORTS_COLLECTION)
+            .where("reportedBy", "==", userId)
+            .get(),
         ),
       )
-    ).flatMap((result) => result.docs.map((reportDoc) => reportDoc.data() as Report));
+    ).flatMap((result) =>
+      result.docs.map((reportDoc) => reportDoc.data() as Report),
+    );
 
-    const decision = decideLadderNoShowCloseOut({ match, claims, claimantHistory: history });
+    const decision = decideLadderNoShowCloseOut({
+      match,
+      claims,
+      claimantHistory: history,
+    });
     const participants = match.participants ?? [];
     if ("report" in decision) {
-      const others = claims.filter((claim) => claim.reportId !== decision.report.reportId);
+      const others = claims.filter(
+        (claim) => claim.reportId !== decision.report.reportId,
+      );
       if (
-        await awardWalkover({ db, ladderRef, matchRef, report: decision.report, others, now })
+        await awardWalkover({
+          db,
+          ladderRef,
+          matchRef,
+          report: decision.report,
+          others,
+          now,
+        })
       ) {
         awarded += 1;
         await notifyLadderPlayers({
           userIds: participants,
           ladder,
           kind: `no-show-closed-${matchId}`,
-          title: "No-show settled",
-          message: `The no-show at ${match.court?.courtName ?? "your match"} in ${ladder.name} has been settled before the playoffs: the match goes to the side that turned up.`,
+          key: "ladderNoShow.settled",
+          vars: {
+            court: match.court?.courtName ?? "your match",
+            ladder: ladder.name,
+          },
           tab: "Summary",
         });
       }
@@ -249,8 +298,11 @@ const settleNoShowClaims = async (
       userIds: participants,
       ladder,
       kind: `no-show-closed-${matchId}`,
-      title: "No-show closed",
-      message: `The no-show claim at ${match.court?.courtName ?? "your match"} in ${ladder.name} couldn't be confirmed before the standings became final, so no walkover was awarded. Any approved games still count.`,
+      key: "ladderNoShow.closed",
+      vars: {
+        court: match.court?.courtName ?? "your match",
+        ladder: ladder.name,
+      },
       tab: "Summary",
     });
   }
@@ -271,9 +323,14 @@ const expireUnfinishedMatches = async (
     .map((matchDoc) => matchDoc.ref);
   for (let start = 0; start < refs.length; start += BATCH_LIMIT) {
     const batch = db.batch();
-    refs.slice(start, start + BATCH_LIMIT).forEach((ref) =>
-      batch.update(ref, { matchStatus: LADDER_MATCH_STATUS.EXPIRED, expiredAt: now }),
-    );
+    refs
+      .slice(start, start + BATCH_LIMIT)
+      .forEach((ref) =>
+        batch.update(ref, {
+          matchStatus: LADDER_MATCH_STATUS.EXPIRED,
+          expiredAt: now,
+        }),
+      );
     await batch.commit();
   }
   return refs.length;
@@ -296,8 +353,17 @@ export const finaliseLadderStandings = async ({
   now: Date;
 }): Promise<LadderStandingsSummary> => {
   const ladderRef = db.collection(LADDERS).doc(ladder.ladderId);
-  const disputesDiscarded = await discardOpenDisputes(db, ladder, now.getTime());
-  const { awarded, closed } = await settleNoShowClaims(db, ladderRef, ladder, now);
+  const disputesDiscarded = await discardOpenDisputes(
+    db,
+    ladder,
+    now.getTime(),
+  );
+  const { awarded, closed } = await settleNoShowClaims(
+    db,
+    ladderRef,
+    ladder,
+    now,
+  );
   const matchesExpired = await expireUnfinishedMatches(db, ladderRef, now);
   await ladderRef.update({ standingsFinalisedAt: now });
   return {

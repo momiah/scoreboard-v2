@@ -24,11 +24,7 @@ import {
   TeamColumn,
   ScoreDisplay,
 } from "../../../components/scoreboard/ScoreboardAtoms";
-import {
-  notificationSchema,
-  notificationTypes,
-  COLLECTION_NAMES,
-} from "@shared";
+import { notificationTypes, COLLECTION_NAMES } from "@shared";
 import { calculateWin } from "../../../helpers/calculateWin";
 import {
   Game,
@@ -37,6 +33,7 @@ import {
   League,
   CollectionName,
 } from "@shared/types";
+import { buildNotification } from "../../../helpers/notifications/buildNotification";
 
 const { height: screenHight } = Dimensions.get("window");
 const popupHeight = screenHight * 0.3; // 30% of screen height
@@ -230,19 +227,19 @@ const BulkGamePublisher = () => {
           continue;
         }
 
-        const payload = {
-          ...notificationSchema,
-          createdAt: new Date(),
+        const payload = await buildNotification({
+          key: "league.bulkPublished",
+          vars: {
+            games: `${data.count} game${data.count > 1 ? "s" : ""}`,
+            league: leagueName,
+          },
           recipientId: userData.userId,
           senderId: currentUser?.userId,
-          message: `An admin has bulk published ${data.count} game${
-            data.count > 1 ? "s" : ""
-          } with you playing in ${leagueName}`,
           type: notificationTypes.INFORMATION.LEAGUE.TYPE,
           data: {
             leagueId,
           },
-        };
+        });
 
         await sendNotification(payload);
         console.log(

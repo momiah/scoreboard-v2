@@ -115,6 +115,7 @@ import {
   mockPartnerArrangesLeg,
   mockPartnerRespondsToLeg,
   mockOpponentTieChat,
+  mockEditedPlayoffNotifications,
   mockPlayoffNotification,
   PLAYOFF_NOTIFICATION_KINDS,
   mockOpponentOffersPlayHere,
@@ -596,6 +597,12 @@ const PlayoffVariantButtons = ({
           run: () =>
             mockPlayoffNotification({ testUser: currentUser, ladderId, kind }),
         })),
+        {
+          id: `maestro-mock-po${suffix}-notify-edited-templates`,
+          label: `Mock PO Edited Notifications${suffix}`,
+          run: () =>
+            mockEditedPlayoffNotifications({ testUser: currentUser, ladderId }),
+        },
         {
           id: `maestro-mock-po${suffix}-opponent-chat`,
           label: `Mock Opp Tie Chat${suffix}`,

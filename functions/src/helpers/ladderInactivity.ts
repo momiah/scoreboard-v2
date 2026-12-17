@@ -6,10 +6,10 @@ import {
   LADDER_ELIGIBILITY_COLLECTION,
   getLadderEligibilityId,
   getInactiveLadderEntrants,
-  getLadderInactivityRemoval,
+  getLadderInactivityRemovalVars,
   getLadderInactivityRemovalMs,
   getLadderInactivityStep,
-  getLadderInactivityWarning,
+  getLadderInactivityWarningVars,
   markLadderInactivityWarningSent,
 } from "courtchamps-shared/helpers";
 import type { LadderEntrant } from "courtchamps-shared/helpers";
@@ -85,10 +85,15 @@ const removeEntrants = async ({
   entrants: LoadedEntrant[];
   now: Date;
 }): Promise<void> => {
-  const removedPlayerIds = new Set(entrants.flatMap(({ playerIds }) => playerIds));
+  const removedPlayerIds = new Set(
+    entrants.flatMap(({ playerIds }) => playerIds),
+  );
   const openMatches = await ladderRef
     .collection("ladderMatches")
-    .where("matchStatus", "in", [LADDER_MATCH_STATUS.POSTED, LADDER_MATCH_STATUS.ACCEPTED])
+    .where("matchStatus", "in", [
+      LADDER_MATCH_STATUS.POSTED,
+      LADDER_MATCH_STATUS.ACCEPTED,
+    ])
     .get();
 
   const writer = db.bulkWriter();
@@ -97,7 +102,9 @@ const removeEntrants = async ({
       const match = matchDoc.data() as LadderMatch;
       return (
         !match.playoffTieId &&
-        (match.participants ?? []).some((userId) => removedPlayerIds.has(userId))
+        (match.participants ?? []).some((userId) =>
+          removedPlayerIds.has(userId),
+        )
       );
     })
     .forEach((matchDoc) =>
@@ -157,13 +164,12 @@ export const processLadderInactivity = async ({
   const userIds = inactive.flatMap(({ playerIds }) => playerIds);
 
   if (step.kind === "warn") {
-    const { title, message } = getLadderInactivityWarning(ladder, step.daysLeft);
     await notifyLadderPlayers({
       userIds,
       ladder,
       kind: `inactivity-warning-${step.daysLeft}`,
-      title,
-      message,
+      key: "ladderSeason.inactivityWarning",
+      vars: getLadderInactivityWarningVars(ladder, step.daysLeft),
       tab: "Matchmaking",
     });
     await ladderRef.update({
@@ -177,23 +183,30 @@ export const processLadderInactivity = async ({
 
   await removeEntrants({ db, ladderRef, ladder, entrants: inactive, now });
   const remaining = await ladderRef
-    .collection(ladder.ladderType === LADDER_TYPE.DOUBLES ? "ladderTeams" : "ladderParticipants")
+    .collection(
+      ladder.ladderType === LADDER_TYPE.DOUBLES
+        ? "ladderTeams"
+        : "ladderParticipants",
+    )
     .count()
     .get();
   await ladderRef.update({
     inactivityRemovedAt: now,
     participantCount: remaining.data().count,
     ...(userIds.length
-      ? { inactivityRemovedUserIds: admin.firestore.FieldValue.arrayUnion(...userIds) }
+      ? {
+          inactivityRemovedUserIds: admin.firestore.FieldValue.arrayUnion(
+            ...userIds,
+          ),
+        }
       : {}),
   });
-  const { title, message } = getLadderInactivityRemoval(ladder);
   await notifyLadderPlayers({
     userIds,
     ladder,
     kind: "inactivity-removed",
-    title,
-    message,
+    key: "ladderSeason.inactivityRemoved",
+    vars: getLadderInactivityRemovalVars(ladder),
     tab: "Summary",
   });
   return { warned: 0, removed: inactive.length };

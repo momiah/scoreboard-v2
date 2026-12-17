@@ -9,7 +9,7 @@ import {
   ParamListBase,
 } from "@react-navigation/native";
 
-import { TEAM_STATUS, notificationTypes, notificationSchema } from "@shared";
+import { TEAM_STATUS, notificationTypes } from "@shared";
 import type { Ladder, TeamStats, TeamMember } from "@shared/types";
 import { LadderContext } from "../../context/LadderContext";
 import { UserContext } from "../../context/UserContext";
@@ -27,6 +27,7 @@ const AnimateNumber = AnimateNumberUntyped as React.ComponentType<{
 import ResultLog from "../performance/ResultLog";
 import MedalProgress from "../performance/MedalProgress";
 import TeamDetailsSkeleton from "../Skeletons/TeamDetailsSkeleton";
+import { buildNotification } from "../../helpers/notifications/buildNotification";
 
 interface TeamDetailsModalProps {
   // Modal mode (Leagues / Tournaments / tapping a team in standings)
@@ -100,7 +101,7 @@ const StatsBlock: React.FC<{ team: TeamStats; useMatchLog?: boolean }> = ({
     <>
       <ResultLog
         resultLog={
-          useMatchLog ? team.matchResultLog ?? team.resultLog : team.resultLog
+          useMatchLog ? (team.matchResultLog ?? team.resultLog) : team.resultLog
         }
       />
       <MatchMedals
@@ -262,15 +263,16 @@ const TeamDetailsModal: React.FC<TeamDetailsModalProps> = ({
       showBottomToast("Couldn't send request. Please try again.", "error");
       return;
     }
-    await sendNotification({
-      ...notificationSchema,
-      createdAt: new Date(),
-      recipientId: team.createdBy,
-      senderId: currentUser.userId,
-      message: `${formatDisplayName(currentUser)} wants to join your team`,
-      type: notificationTypes.ACTION.JOIN_REQUEST.TEAM,
-      data: { teamId: effectiveTeamId },
-    });
+    await sendNotification(
+      await buildNotification({
+        key: "ladderTeam.joinRequest",
+        vars: { name: formatDisplayName(currentUser) },
+        recipientId: team.createdBy,
+        senderId: currentUser.userId,
+        type: notificationTypes.ACTION.JOIN_REQUEST.TEAM,
+        data: { teamId: effectiveTeamId },
+      }),
+    );
     showBottomToast("Request sent", "success");
   };
 
@@ -706,5 +708,3 @@ const PendingTagText = styled.Text({
   fontSize: 11,
   fontWeight: "bold",
 });
-
-

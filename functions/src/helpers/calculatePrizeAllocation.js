@@ -1,5 +1,6 @@
 const admin = require("firebase-admin");
 const { notificationTypes } = require("courtchamps-shared");
+const { buildNotification } = require("./buildNotification");
 const { sendNotification } = require("./sendNotification");
 const { buildPrizeAwardUpdate } = require("./prizeAwards");
 
@@ -47,18 +48,21 @@ const calculatePrizeAllocation = async ({
         `+${prizeXP} XP -> user ${player.userId} (${player.displayName}) (${placementKey})`,
       );
 
-      await sendNotification({
-        createdAt: new Date(),
-        type: notificationTypes.INFORMATION.LEAGUE.TYPE,
-        message: `You have placed ${placementKey} in ${leagueName} and won ${prizeXP} CP!`,
-        isRead: false,
-        senderId: "system",
-        recipientId: player.userId,
-        data: {
-          leagueId: leagueId,
-        },
-        response: "",
-      });
+      await sendNotification(
+        await buildNotification({
+          key: "competition.placement",
+          vars: {
+            subject: "You have",
+            place: placementKey,
+            competition: leagueName,
+            cp: prizeXP,
+          },
+          senderId: "system",
+          type: notificationTypes.INFORMATION.LEAGUE.TYPE,
+          recipientId: player.userId,
+          data: { leagueId },
+        }),
+      );
     }
 
     await db.collection("leagues").doc(leagueId).update({
