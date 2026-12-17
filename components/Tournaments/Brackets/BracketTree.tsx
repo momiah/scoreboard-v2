@@ -193,7 +193,11 @@ const AnimatedBracketCard = ({
         testID={testID}
       />
       {isHighlighted && (
-        <GameGlow glowAnim={glowAnim as never} color={glowColor} />
+        <GameGlow
+          glowAnim={glowAnim as never}
+          color={glowColor}
+          testID={`fixture-game-${game.gameNumber}-glow`}
+        />
       )}
     </Animated.View>
   );
@@ -443,7 +447,7 @@ const BracketTree = ({
             onTabPress={handleTabPress}
             scrollable
             fontSize={isSmallScreen ? 12 : 14}
-            testIDPrefix="bracket-round-tab"
+            testIDPrefix="bracket-round"
           />
         </TabsWrapper>
       </HeaderRow>
@@ -545,7 +549,11 @@ const BracketTree = ({
                   testID={`bracket-game-${playoffGame.gameId}`}
                 />
                 {playoffGame.gameId === highlightedGameId && (
-                  <GameGlow glowAnim={glowAnim} color={glowColor} />
+                  <GameGlow
+                    glowAnim={glowAnim}
+                    color={glowColor}
+                    testID={`fixture-game-${playoffGame.gameNumber}-glow`}
+                  />
                 )}
               </PlayoffCardWrapper>
             </PlayoffSection>

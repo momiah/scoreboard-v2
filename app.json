@@ -3,8 +3,8 @@
     "name": "Court Champs",
     "slug": "court-champs",
     "scheme": "courtchamps",
-    "version": "3.0.8",
-    "runtimeVersion": "3.0.0",
+    "version": "3.1.1",
+    "runtimeVersion": "ios-3.1.0",
     "orientation": "default",
     "icon": "./assets/court-champ-logo-icon-w-bg.png",
     "userInterfaceStyle": "light",
@@ -17,7 +17,7 @@
     "ios": {
       "backgroundColor": "#00152B",
       "supportsTablet": true,
-      "buildNumber": "27",
+      "buildNumber": "29",
       "bundleIdentifier": "com.courtchamp",
       "associatedDomains": [
         "applinks:courtchamps.com"
@@ -57,6 +57,9 @@
       },
       "config": {
         "usesNonExemptEncryption": false
+      },
+      "entitlements": {
+        "com.apple.developer.devicecheck.appattest-environment": "production"
       }
     },
     "android": {

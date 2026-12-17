@@ -168,7 +168,6 @@ const GameScreen: React.FC = () => {
   );
 
   // ── Approval eligibility ──────────────────────────────────────────────────
-  const isReporter = liveGame?.reporter === currentUser?.userId;
   const approvalLimitReached =
     liveGame?.approvalStatus === notificationTypes.RESPONSE.APPROVED_GAME;
   const autoApproved = liveGame?.autoApproved ?? false;
@@ -180,8 +179,7 @@ const GameScreen: React.FC = () => {
     liveGame,
     currentUser?.userId,
   );
-  const showApproval =
-    isParticipant && !isReporter && canActAsApprover && liveGame !== null;
+  const showApproval = isParticipant && canActAsApprover && liveGame !== null;
   const hasApproved = !!liveGame?.approvers?.some(
     (approver) => approver.userId === currentUser?.userId,
   );

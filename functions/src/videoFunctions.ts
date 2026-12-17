@@ -359,8 +359,8 @@ export const updateGameVideoUrl = functions.https.onCall(
         buildNotification({
           key: "video.uploaded",
           vars: { name: postedBy.firstName, competition: competitionName },
-          senderId: postedBy.userId,
           recipientId: userId,
+          senderId: postedBy.userId,
           data: notificationData,
         }).then(sendNotification),
       ),

@@ -12,12 +12,11 @@ import {
   LADDER_PRE_REGISTRATION_STATUS,
   ccImageEndpoint,
   isLadderPreRegistrationDue,
-  notificationTypes,
 } from "courtchamps-shared";
 import { buildNotification } from "./helpers/buildNotification";
 import { sendNotification } from "./helpers/sendNotification";
+import { MAIL_COLLECTION, MAIL_SENDER_NAMES } from "./sendMail";
 
-const MAIL_COLLECTION = "mail";
 const LADDERS_COLLECTION = "ladders";
 const BATCH_SIZE = 50;
 
@@ -88,6 +87,7 @@ const notifyRegistrant = async (
 
   await db.collection(MAIL_COLLECTION).add({
     to: email,
+    fromName: MAIL_SENDER_NAMES.LADDERS,
     message: buildEmail(ladderName, userDoc.data()?.firstName),
   });
 };

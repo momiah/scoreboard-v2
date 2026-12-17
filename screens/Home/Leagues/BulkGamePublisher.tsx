@@ -1,4 +1,4 @@
-import React, { useState, useContext, useCallback } from "react";
+import React, { useState, useContext, useCallback, useMemo } from "react";
 import {
   View,
   TouchableOpacity,
@@ -19,11 +19,13 @@ import { generateUniqueGameId } from "../../../helpers/generateUniqueId";
 import { validateBadmintonScores } from "../../../helpers/validateBadmintonScores";
 import { bulkAddApprovedGames } from "../../../devFunctions/bulkAddApprovedGames";
 import Popup from "../../../components/popup/Popup";
+import GamePlayerSearch from "../../../components/GamePlayerSearch";
+import { filterGamesByPlayers } from "../../../helpers/filterGamesByPlayers";
 import {
   TeamColumn,
   ScoreDisplay,
 } from "../../../components/scoreboard/ScoreboardAtoms";
-import { notificationTypes, COLLECTION_NAMES } from "@shared";
+import { COLLECTION_NAMES } from "@shared";
 import { calculateWin } from "../../../helpers/calculateWin";
 import {
   Game,
@@ -62,6 +64,14 @@ const BulkGamePublisher = () => {
   const [publishing, setPublishing] = useState(false);
   const [expandedGameId, setExpandedGameId] = useState<string | null>(null);
   const [loadingPlayers, setLoadingPlayers] = useState(false);
+  const [playerSearch, setPlayerSearch] = useState("");
+  const [secondPlayerSearch, setSecondPlayerSearch] = useState("");
+
+  const filteredGames = useMemo(
+    () =>
+      filterGamesByPlayers(pendingGames, [playerSearch, secondPlayerSearch]),
+    [pendingGames, playerSearch, secondPlayerSearch],
+  );
 
   const leagueType = leagueById?.leagueType || "Doubles";
   const leagueName = leagueById?.leagueName || "";
@@ -226,21 +236,18 @@ const BulkGamePublisher = () => {
           continue;
         }
 
-        const payload = await buildNotification({
-          key: "league.bulkPublished",
-          vars: {
-            games: `${data.count} game${data.count > 1 ? "s" : ""}`,
-            league: leagueName,
-          },
-          recipientId: userData.userId,
-          senderId: currentUser?.userId,
-          type: notificationTypes.INFORMATION.LEAGUE.TYPE,
-          data: {
-            leagueId,
-          },
-        });
-
-        await sendNotification(payload);
+        await sendNotification(
+          await buildNotification({
+            key: "league.bulkPublished",
+            vars: {
+              games: `${data.count} game${data.count > 1 ? "s" : ""}`,
+              league: leagueName,
+            },
+            recipientId: userData.userId,
+            senderId: currentUser?.userId,
+            data: { leagueId },
+          }),
+        );
         console.log(
           `Notification sent to ${data.displayName} for ${data.count} games`,
         );
@@ -279,6 +286,8 @@ const BulkGamePublisher = () => {
                   `Successfully published ${result.totalSuccessful} games!`,
                 );
                 setPendingGames([]);
+                setPlayerSearch("");
+                setSecondPlayerSearch("");
                 await fetchCompetitionById({
                   competitionId: leagueId,
                   collectionName: COLLECTION_NAMES.leagues as CollectionName,
@@ -404,6 +413,7 @@ const BulkGamePublisher = () => {
       </Header>
 
       <AddGameButton
+        testID="bulk-league-add-game"
         onPress={handleAddGame}
         disabled={loadingPlayers || leagueEnded}
       >
@@ -429,13 +439,28 @@ const BulkGamePublisher = () => {
           </ErrorSubtext>
         </EmptyState>
       ) : (
-        <FlatList
-          data={pendingGames}
-          renderItem={renderGameItem}
-          keyExtractor={(item) => item.gameId}
-          showsVerticalScrollIndicator={false}
-          contentContainerStyle={{ paddingBottom: 100 }}
-        />
+        <>
+          <GamePlayerSearch
+            player={playerSearch}
+            secondPlayer={secondPlayerSearch}
+            onChangePlayer={setPlayerSearch}
+            onChangeSecondPlayer={setSecondPlayerSearch}
+            shownCount={filteredGames.length}
+            totalCount={pendingGames.length}
+          />
+          <FlatList
+            data={filteredGames}
+            renderItem={renderGameItem}
+            keyExtractor={(item) => item.gameId}
+            showsVerticalScrollIndicator={false}
+            keyboardShouldPersistTaps="handled"
+            keyboardDismissMode="on-drag"
+            contentContainerStyle={{ paddingBottom: 100 }}
+            ListEmptyComponent={
+              <NoMatchText>No games match this search</NoMatchText>
+            }
+          />
+        </>
       )}
 
       <PublishButtons>
@@ -444,6 +469,7 @@ const BulkGamePublisher = () => {
         </CancelButton>
 
         <PublishButton
+          testID="bulk-league-publish"
           onPress={handlePublishGames}
           disabled={pendingGames.length === 0 || publishing}
           style={{
@@ -463,7 +489,6 @@ const BulkGamePublisher = () => {
         modalVisible={modalVisible}
         setModalVisible={setModalVisible}
         leagueId={leagueId}
-        leagueGames={[...existingGames, ...pendingGames]}
         leagueType={leagueType}
         leagueName={leagueName}
         onGameAdded={handleAddGameToPending}
@@ -547,6 +572,13 @@ const ErrorSubtext = styled.Text({
   textAlign: "center",
   marginTop: 10,
   paddingHorizontal: 40,
+});
+
+const NoMatchText = styled.Text({
+  color: "#888",
+  fontSize: 14,
+  textAlign: "center",
+  marginTop: 40,
 });
 
 const EmptyState = styled.View({

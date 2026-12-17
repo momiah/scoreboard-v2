@@ -5,10 +5,116 @@ any security-rules work, and add a row whenever a feature adds a new client
 write. Cloud Functions use the Admin SDK and bypass rules, so only app and
 website (client SDK) writes belong here.
 
-The repo rule files do not reflect what is deployed: `scoreboard-v2/firestore.rules`
-denies everything and `courtchamps-website/firestore.rules` only covers
-`userRoles`, yet the writes below work in production. Check the deployed rules
-in the Firebase console before changing anything.
+`firestore.rules` in this repo is the source of truth, tested by
+`firestore-tests/` (see "Testing the rules" below). Rules must keep allowing
+every write made by the app builds still in the stores, not just the current
+code, so check old builds before tightening anything.
+
+## Live clients
+
+| Client | Code it runs |
+|---|---|
+| iOS 3.0.x (runtime `3.0.0`) | Latest production OTA for runtime 3.0.0 on iOS: `2bb92612` (31 Jul 2026) |
+| Android 3.0.0–3.0.7 (runtime `3.0.0`) | Latest production OTA for runtime 3.0.0 on Android: `8d7ca8e0` (30 Apr 2026) |
+| Android 3.0.8 (runtime `3.0.0`) | Embedded bundle, `b6c96bb9`; the 3.0.0 OTA above is older, so it is not applied |
+| Android 3.0.9 (runtime `3.0.1`) | Embedded bundle, `bf61d82c`; its last OTA predates the build |
+| iOS / Android 3.1.0 | `main` / `android-build` |
+| Website | `courtchamps-website` `main`; admin pages are gated by `userRoles/{uid}` |
+
+Find the code behind a runtime with `eas update:list --branch production --json`
+and `eas update:view <group> --json` (`gitCommitHash`). 3.0.x builds do not use
+`courtchamps-shared`; their copy lives in the app's `shared/` folder.
+
+## Who is who
+
+- **Staff**: a `userRoles/{uid}` doc with `role` `owner`, `admin` or
+  `moderator` (the website gives all three the same pages). Staff can read and
+  write everything. Maestro seeds and `devFunctions` backfills write other
+  players' data, so they must run as a staff account.
+- **Signed out**: the app opens on Home without signing in, and the website's
+  share pages are signed out. Browse data stays publicly readable (see below).
+- Cloud Functions use the Admin SDK and bypass rules.
+
+## Public reads (signed out)
+
+| Path | Reader | Why |
+|---|---|---|
+| `users/{userId}` | App (all builds) | Home's top players and All Players. 3.0.x sign-up queries `usernameLower` before the account exists (3.1.0 uses the `checkUsernameAvailable` callable). |
+| `leagues`, `tournaments` | App, website `JoinPage` and competition list | Browse and share pages. |
+| `clubs`, `clubs/*/participants`, `clubs/*/feed`, collection group `participants` | App | Browse; club stats query `participants` by `userId`. |
+| `courts`, `scoreboard` | App | Court picker; legacy games list. |
+| `gameVideos` and `comments` / `replies` | App feed, website `VideoPage` | Video feed and share page. |
+| `ladderPreRegistrations` and `registrants` | App banner, website share page | Lists and the "+N more" count. |
+| `ladders`, `ladderParticipants`, `ladderTeams`, `ladderMembers`, `ladderMatches`, `playoffTies`, `teams` | App, website | Ladder browsing and standings. |
+| Collection group `ladderMatches` | App | Double-booking check: a player's matches on one date across every ladder (`participants` array-contains-any, `matchDate` ==) before posting, accepting or rescheduling a match. |
+
+## Profiles, notifications and chats
+
+| Path | Writer | Operation | Fields / conditions |
+|---|---|---|---|
+| `users/{userId}` | That player | create | Sign-up: doc ID = own uid, `userId` = own uid. `profileDetail.leagueStats` / `tournamentStats` / `ladderStats` all 0 or absent, `cashWon` 0 or absent (3.0.x schemas have no `ladderStats` / `cashWon`). |
+| same | That player | update | Any field (profile edits, `pushTokens`), except the function-only stats below. |
+| same | Any signed-in player | update | Only `profileDetail` (game approval and bulk fixture publishing rewrite the whole map for every player in the game, from a fresh read) and `profileViews` (+1 when opening a profile). |
+| same | That player | delete | Account deletion, with their `notifications` and `chats`. |
+| `users/{userId}/notifications/{id}` | Any signed-in player | create | Invites, requests, results, welcome. |
+| same | That player | read, update, delete | `isRead`, `response`. Accepting or declining a request only updates the handler's own notification. |
+| `notificationTemplates/{key}` | Any signed-in player | read | The app reads an admin's edit to a notification's wording before sending it. Staff write them from the website admin panel. |
+| `users/{userId}/chats/{id}` | Any signed-in player | read, create, update | A sender reads and bumps each recipient's entry (`isRead`, `messageCount`, `lastMessage`). |
+| same | That player | delete | Account deletion. |
+
+Function-only on every profile: `profileDetail.cashWon`, `ladderStats`,
+`leagueStats` and `tournamentStats` must come back unchanged on any client
+update. No client code reads or writes them, and 3.0.x edits the fresh
+`profileDetail` in place, so they survive its rewrites.
+
+## Leagues, tournaments and clubs
+
+| Path | Writer | Operation | Fields / conditions |
+|---|---|---|---|
+| `leagues/{id}`, `tournaments/{id}`, `clubs/{id}` | Any signed-in player | create | `leagueOwner.userId` / `tournamentOwner.userId` / `clubOwner.userId` = own uid. |
+| same | Any signed-in player | update | Joining, invites, requests, game reports and approvals, fixtures, admins, and club detach (`clubId: null`) all write here. The owner's `userId` must not change. |
+| same | The owner | delete | Settings only shows Delete to the owner. |
+| `leagues/*/chat`, `tournaments/*/chat`, `clubs/*/chat` | Any signed-in player | read, create | Competition chat. Club owner deletes club chat when deleting the club. |
+| `clubs/{id}/participants/{uid}` | Any signed-in player | create, update, delete | Joining, admins adding/removing members, leaving, club deletion. |
+| `clubs/{id}/feed/{id}` | Any signed-in player | create, update | Club events. Club owner deletes. |
+
+## Videos, reports and support
+
+| Path | Writer | Operation | Fields / conditions |
+|---|---|---|---|
+| `gameVideos/{id}` | Any signed-in player | update | Only `likes`, `likedBy`, `commentCount`, `courtPositions`, `courtPositionsSetBy`, and `videoApproved: false` (deleting a game archives its video). Created and deleted by Cloud Functions. |
+| `gameVideos/{id}/comments/{id}` and `/replies/{id}` | Any signed-in player | create, update | Comment, reply, `commentId` / `replyId`, likes, `replyCount`. |
+| `savedVideos/{videoId}_{uid}` | That player | create, delete | `savedBy.userId` = own uid. |
+| `pendingVideoUploads/{id}` | That player | create, read, update, delete | `postedBy.userId` = own uid. |
+| `failedVideoUploads/{id}` | Any signed-in player | create | Diagnostics. |
+| `reportedVideos/{id}` | Any signed-in player | create, read | `reportedBy.userId` = own uid, `status: "pending"`. The poster reads all reports on their video. |
+| `videoReportAppeals/{id}` | That player | create, read | `appealedBy.userId` = own uid, `status: "pending"`. |
+| `feedback`, `account-support` | Any signed-in player | create | Profile menu forms. |
+
+## Ladder pre-registration
+
+| Path | Writer | Operation | Fields / conditions |
+|---|---|---|---|
+| `ladderPreRegistrations/{preRegistrationId}` | Anyone (app) | read | Only `status == "open"` documents are listed by the app (`where("status", "==", "open")`). |
+| same | Admin (website, and the app's dev-only launch button) | create, update, delete | Any field: the advertised ladder details (`name`, `description`, `image`, `region`, `city`, `countryCode`, `ladderType`, `genderType`, `entryFee`, `currencyType`, `maxPlayers`, and for free ladders the optional `eligibilityRadiusMiles`), `status` (`open` / `closed` / `launched`), `expectedOpensAt`, `ladderId`, created/updated fields. "Create ladder from this" sets `status: "launched"` and `ladderId` in the same batch that creates the ladder. |
+| `ladderPreRegistrations/{preRegistrationId}/registrants/{userId}` | That player (app) | create | Doc ID = own uid. Exactly `userId` = own uid, `username` and `profileImage` = own profile's, `createdAt` = server timestamp, `notifiedAt: null`. Only while the parent's `status` is `open`, and only when the player's `users/{uid}.location.countryCode` equals the parent's `countryCode` (`canPreRegisterForLadder`). No email: the documents are readable by other players. |
+| same | That player (app) | delete | Own doc only ("Leave the list"). |
+| same | Anyone (app, website) | read, count | The sign-up screen shows the latest 10 avatars and "+N more"; the website share page counts them signed out. |
+| same | Admin (website) | read | All registrants, to count and export them (emails are read from `users/{uid}`). |
+| `ladders/{ladderId}` | Admin (website ladder form, and the app's dev-only "Backfill ladder city" button) | create, update | `city`: the city shown on ladder cards with the country code, e.g. "London". |
+
+Players must not be able to: write a pre-registration document, set
+`notifiedAt` on any document (the `processLadderPreRegistrationLaunches` Cloud
+Function sets it when the linked ladder's registration opens), or write
+anyone else's registrant document.
+
+## Server and staff only
+
+`mail` (Trigger Email queue), `signupRateLimits`, `deletionTokens` (website delete-account functions), `userRoles` (players read
+their own), `noShowClaims`, `maestroBackups`, `ladders/*/playoffTies` (read
+only), `ladders/*/prizePayouts` (players read their own), `ladders/*/reportCounts`
+(read only), `ladderEligibility` (players read and delete their own), and any
+collection not listed here.
 
 ## Courts and court submissions
 
@@ -161,3 +267,61 @@ that name them.
 |---|---|---|---|
 | Website admin, Reports page | update `users/{uid}` | Admins only (`userRoles`) | `ladderBlockLiftedAt` only (lifts the ladder block: strikes upheld before it stop counting) |
 | Website admin, Reports page | approve a report on a ladder whose standings are final (including finished ladders) | Admins only | same writes as any approval (`reports`, `ladders/{ladderId}/reportCounts`, `users/{uid}.conduct`), but never a walkover |
+
+## Firebase Storage (`storage.rules`)
+
+Storage holds images only; game videos and thumbnails live on Cloudflare R2
+behind signed URLs from Cloud Functions. Upload paths have not changed since
+May 2026, so 3.0.x, 3.1.0 and the Android line all upload the same way.
+
+| Client | Path | Who |
+|---|---|---|
+| App sign-up, Edit Profile | create `ProfileImages/{uid}_{ms}.jpg` | The signed-in player, own uid only |
+| App league and tournament create/edit | create `LeagueImages/{leagueId}_{ms}.jpg` | Any signed-in player (uploads before the league exists) |
+| App club create/edit | create `ClubImages/{clubId}_{ms}.jpg` | Any signed-in player |
+| Website admin, ladder form | create `LadderImages/{prefix}-{name}` | Staff only (`userRoles`) |
+
+Uploads must be new files (no overwrites), `image/*`, and under 10 MB. Every
+image is publicly readable by exact path (signed-out screens show them);
+listing, overwriting and deleting are staff only. Staff can do anything.
+
+## Known gaps (not enforced by rules yet)
+
+- **Profiles are public, including email.** Guests and 3.0.x sign-up read
+  `users`. Fix: move private fields (email, phone, push tokens) to
+  `users/{uid}/private/profile` and drop public reads once 3.0.x is gone.
+- **Any signed-in player can rewrite competition and ladder results.** Leagues,
+  tournaments, clubs, `ladderParticipants` / `ladderTeams` stats, `ladderMatches`
+  and every player's `profileDetail.XP` are scored on the client, so rules can
+  only check who is signed in, not that the maths is honest. Fix: move scoring
+  into Cloud Functions (as ladder auto-approval already is).
+- **Ladder match and dispute fields** (cancellation, reschedule, extension,
+  playoff arranging, dispute stages) are checked by the app only; rules allow
+  any signed-in player. Playoff tie chat is not limited to the tie's players.
+- **Ladder registration window** (`registrationOpensAt` / `registrationClosesAt`)
+  is not checked by rules; status, `maxPlayers` and free-ladder eligibility are.
+- **Storage uploads are not tied to a competition.** Any signed-in player can
+  add an image to `LeagueImages` / `ClubImages`, because the app uploads before
+  the league or club exists. They cannot replace or delete existing images.
+- **iOS cannot detect fake GPS** for check-in (`recordLadderArrival`) or
+  eligibility: expo-location only reports `mocked` on Android. Needs a native
+  build.
+
+## Testing the rules
+
+`firestore-tests/rules.test.js` replays the writes above (3.0.x and 3.1.0
+shapes, ladder line) against the emulator, plus the abuses the rules must block.
+`firestore-tests/storage.test.js` does the same for `storage.rules` (it needs
+the Firestore emulator too, for the staff check).
+
+With Java 21+:
+
+```bash
+cd firestore-tests && npm install && npm run test:emulator
+```
+
+With Java 17, use firebase-tools 13 from the repo root:
+
+```bash
+JAVA_HOME=/opt/homebrew/opt/openjdk@17 npx firebase-tools@13.35.1 emulators:exec --only firestore,storage --project demo-courtchamps-rules "cd firestore-tests && node --test --test-concurrency=1 rules.test.js storage.test.js"
+```

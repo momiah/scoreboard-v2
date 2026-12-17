@@ -21,8 +21,10 @@ import { notifyOwnersToInvitePlayers } from "./notifyOwnersToInvitePlayers";
 import { transcodeVideo } from "./transcodeVideo";
 import { deleteVideo } from "./deleteVideo";
 import { onVideoReported } from "./onVideoReported";
+import { stripConfirmPassword } from "./stripConfirmPassword";
 import { sendTestNotification } from "./sendTestNotification";
 import { processLadderPreRegistrationLaunches } from "./processLadderPreRegistrationLaunches";
+import { sendMail, retryMail } from "./sendMail";
 import {
   generateR2UploadUrl,
   updateGameVideoUrl,
@@ -60,7 +62,10 @@ export {
   deleteVideo,
   onVideoReported,
   processLadderPreRegistrationLaunches,
+  sendMail,
+  retryMail,
   checkEmailAvailable,
   checkUsernameAvailable,
+  stripConfirmPassword,
   sendTestNotification,
 };

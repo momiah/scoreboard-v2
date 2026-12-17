@@ -81,21 +81,18 @@ const ProfilePerformance = ({ profile }) => {
         <CompetitionStatsDisplay
           stats={profileDetail.leagueStats}
           competitionType={COMPETITION_TYPES.LEAGUE}
-          testID="profile-league-victories"
         />
         <Divider />
         <Heading>Tournament Victories</Heading>
         <CompetitionStatsDisplay
           stats={profileDetail.tournamentStats}
           competitionType={COMPETITION_TYPES.TOURNAMENT}
-          testID="profile-tournament-victories"
         />
         <Divider />
         <Heading>Ladder Victories</Heading>
         <CompetitionStatsDisplay
           stats={profileDetail.ladderStats}
           competitionType={COMPETITION_TYPES.LADDER}
-          testID="profile-ladder-victories"
         />
         <PerformanceStats statData={statData} selectedPlayer={profileDetail} />
       </>

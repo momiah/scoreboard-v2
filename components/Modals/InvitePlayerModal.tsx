@@ -6,7 +6,6 @@ import {
   Keyboard,
   ActivityIndicator,
   TouchableWithoutFeedback,
-  Share,
   ScrollView,
 } from "react-native";
 import styled from "styled-components/native";
@@ -29,6 +28,7 @@ import moment from "moment";
 import { LeagueContext } from "../../context/LeagueContext";
 import { PopupContext } from "../../context/PopupContext";
 import Popup from "../popup/Popup";
+import { getCompetitionShareUrl, shareLink } from "../../helpers/shareLink";
 import {
   League,
   Tournament,
@@ -169,23 +169,23 @@ const InvitePlayerModal = ({
 
       // Send invites
       for (const user of inviteUsers) {
-        const payload = await buildNotification({
-          key: "competition.invite",
-          vars: { competition: competition.name },
-          recipientId: user.userId,
-          senderId: currentUserId,
-          type: notificationType,
-          data: {
-            [metaDataId]: competition.id,
-          },
-        });
-
-        await sendNotification(payload);
-        await updatePendingInvites(
+        const invited = await updatePendingInvites(
           competition.id,
           user.userId,
           collectionName as CollectionName,
         );
+        if (invited) {
+          await sendNotification(
+            await buildNotification({
+              key: "competition.invite",
+              vars: { competition: competition.name },
+              recipientId: user.userId,
+              senderId: currentUserId,
+              type: notificationType,
+              data: { [metaDataId]: competition.id },
+            }),
+          );
+        }
       }
 
       handleShowPopup("Players invited successfully!");
@@ -272,16 +272,10 @@ const InvitePlayerModal = ({
   const handleShare = async () => {
     const type =
       competitionType === COMPETITION_TYPES.LEAGUE ? "league" : "tournament";
-    const url = `https://courtchamps.com/join/${type}/${competition.id}`;
-
-    try {
-      await Share.share({
-        message: `You've been invited to join my ${competitionVariant} on Court Champs! 🏸\n\n${url}`,
-        url,
-      });
-    } catch (error) {
-      console.error("Error sharing:", error);
-    }
+    await shareLink(
+      `You've been invited to join my ${competitionVariant} on Court Champs! 🏸`,
+      getCompetitionShareUrl(type, competition.id),
+    );
   };
 
   const handleAddFromRecent = (players: UserProfile[]) => {

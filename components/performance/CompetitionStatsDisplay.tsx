@@ -19,14 +19,13 @@ interface PlacementStats {
 interface CompetitionStatsDisplayProps {
   stats: PlacementStats;
   competitionType: CompetitionType;
-  testID?: string;
 }
 
 interface TrophyItemProps {
   imageSource: number;
   statValue: number;
-  testID?: string;
-  imageTestID?: string;
+  testID: string;
+  imageTestID: string;
 }
 
 const TrophyItem: React.FC<TrophyItemProps> = ({
@@ -68,7 +67,6 @@ const STAT_KEYS: (keyof PlacementStats)[] = [
 const CompetitionStatsDisplay: React.FC<CompetitionStatsDisplayProps> = ({
   stats,
   competitionType,
-  testID,
 }) => {
   const images = getPlacementImages(competitionType);
   const iconSet = getPlacementIconSet(competitionType);
@@ -81,8 +79,8 @@ const CompetitionStatsDisplay: React.FC<CompetitionStatsDisplayProps> = ({
             key={key}
             imageSource={images[index]}
             statValue={stats?.[key] ?? 0}
-            testID={testID && `${testID}-${key}`}
-            imageTestID={testID && `${testID}-${key}-${iconSet}`}
+            testID={`${competitionType}-stats-${key}`}
+            imageTestID={`${competitionType}-stats-${key}-${iconSet}`}
           />
         ))}
       </PrizeRow>

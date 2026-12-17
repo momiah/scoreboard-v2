@@ -16,6 +16,8 @@ module.exports = {
     "/functions/",
     "/e2e/",
     "/.maestro/",
+    // Firestore rules tests run under node --test against the emulator (firestore-tests/package.json).
+    "/firestore-tests/",
     "/__tests__/.*/testUtils\\.tsx$",
   ],
 };

@@ -60,21 +60,17 @@ export const FixtureScoreDisplay = ({ game, testID }) => {
     <FixtureResultsContainer>
       <FixtureScoreContainer>
         {hasResult ? (
-          <FixtureScore>
+          <FixtureScore testID={testID && `${testID}-score`}>
             {game.team1.score} - {game.team2.score}
           </FixtureScore>
         ) : (
-          <FixtureScore>00-00</FixtureScore>
+          <FixtureScore testID={testID && `${testID}-score`}>-</FixtureScore>
         )}
       </FixtureScoreContainer>
       {statusLabel && (
         <FixtureStatusLabel
           status={approvalStatus}
-          testID={
-            approvalStatus === "disputed" && testID
-              ? `${testID}-disputed-pill`
-              : undefined
-          }
+          testID={testID && `${testID}-status`}
         >
           {statusLabel}
         </FixtureStatusLabel>
@@ -148,7 +144,13 @@ export const FixtureGameItem = ({
           <Ionicons name="lock-closed" size={12} color="#9fb8c8" />
         </LockedBadge>
       )}
-      {isHighlighted && <GameGlow glowAnim={glowAnim} color={glowColor} />}
+      {isHighlighted && (
+        <GameGlow
+          glowAnim={glowAnim}
+          color={glowColor}
+          testID={`fixture-game-${game.gameNumber}-glow`}
+        />
+      )}
     </FixtureGameOuter>
   );
 };
@@ -229,6 +231,7 @@ export const FixturesDisplay = ({
           {round.games?.map((game) => (
             <FixtureGameItem
               key={game.gameId}
+              testID={`fixture-game-${game.gameNumber}`}
               game={game}
               tournamentType={tournamentType}
               onPress={handleGamePress}

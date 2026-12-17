@@ -63,10 +63,10 @@ onFlowStart:
     id: "team-details-invite"
 - extendedWaitUntil:
     visible:
-      id: "invite-player-search"
+      id: "invite-search-input"
     timeout: 15000
 - tapOn:
-    id: "invite-player-search"
+    id: "invite-search-input"
 - inputText: "Invitee"
 - pressKey: Enter
 - extendedWaitUntil:
@@ -76,7 +76,7 @@ onFlowStart:
 - tapOn:
     id: "invite-player-suggestion-maestro-team-invitee"
 - tapOn:
-    id: "invite-player-submit"
+    id: "invite-send"
 - extendedWaitUntil:
     visible: "Invite sent"
     timeout: 20000

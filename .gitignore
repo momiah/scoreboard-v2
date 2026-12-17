@@ -41,3 +41,4 @@ yarn-error.*
 
 # Firebase emulator
 *-debug.log
+.maestro/scratch/
