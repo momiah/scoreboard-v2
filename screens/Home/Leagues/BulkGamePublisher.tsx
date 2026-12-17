@@ -26,7 +26,7 @@ import {
   TeamColumn,
   ScoreDisplay,
 } from "../../../components/scoreboard/ScoreboardAtoms";
-import { notificationTypes, COLLECTION_NAMES } from "@shared";
+import { COLLECTION_NAMES } from "@shared";
 import { calculateWin } from "../../../helpers/calculateWin";
 import {
   Game,
@@ -237,21 +237,18 @@ const BulkGamePublisher = () => {
           continue;
         }
 
-        const payload = await buildNotification({
-          key: "league.bulkPublished",
-          vars: {
-            games: `${data.count} game${data.count > 1 ? "s" : ""}`,
-            league: leagueName,
-          },
-          recipientId: userData.userId,
-          senderId: currentUser?.userId,
-          type: notificationTypes.INFORMATION.LEAGUE.TYPE,
-          data: {
-            leagueId,
-          },
-        });
-
-        await sendNotification(payload);
+        await sendNotification(
+          await buildNotification({
+            key: "league.bulkPublished",
+            vars: {
+              games: `${data.count} game${data.count > 1 ? "s" : ""}`,
+              league: leagueName,
+            },
+            recipientId: userData.userId,
+            senderId: currentUser?.userId,
+            data: { leagueId },
+          }),
+        );
         console.log(
           `Notification sent to ${data.displayName} for ${data.count} games`,
         );

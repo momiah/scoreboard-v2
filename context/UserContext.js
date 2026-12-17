@@ -155,8 +155,9 @@ const UserProvider = ({ children }) => {
 
   const loadMoreNotifications = useCallback(() => {
     if (hasMoreNotifications) {
-      setNotificationLimit((current) =>
-        Math.max(current, notifications.length) + NOTIFICATIONS_PAGE_SIZE,
+      setNotificationLimit(
+        (current) =>
+          Math.max(current, notifications.length) + NOTIFICATIONS_PAGE_SIZE,
       );
     }
   }, [hasMoreNotifications, notifications.length]);

@@ -5,7 +5,14 @@ import React, {
   useRef,
   useState,
 } from "react";
-import { View, Text, ScrollView, Dimensions, Linking } from "react-native";
+import {
+  View,
+  Text,
+  ScrollView,
+  Dimensions,
+  Linking,
+  Platform,
+} from "react-native";
 import { useFocusEffect } from "@react-navigation/native";
 import {
   useRoute,

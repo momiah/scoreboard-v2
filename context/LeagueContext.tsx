@@ -1221,19 +1221,21 @@ const LeagueProvider = ({ children }: { children: ReactNode }) => {
         }
       }
 
-      const payload = await buildNotification({
-        key: clubId ? "competition.clubJoinRequest" : "competition.joinRequest",
-        vars: { name: displayName, competitionType },
-        recipientId,
-        senderId: currentUser?.userId,
-        type: notificationType,
-        data: {
-          [paramKey]: competitionId,
-          ...(clubId ? { clubId, clubName } : {}),
-        },
-      });
-
-      await sendNotification(payload);
+      await sendNotification(
+        await buildNotification({
+          key: clubId
+            ? "competition.clubJoinRequest"
+            : "competition.joinRequest",
+          vars: { name: displayName, competitionType },
+          recipientId,
+          senderId: currentUser?.userId,
+          type: notificationType,
+          data: {
+            [paramKey]: competitionId,
+            ...(clubId ? { clubId, clubName } : {}),
+          },
+        }),
+      );
 
       AppEventsLogger.logEvent("RequestedToJoin", {
         competition_type: competitionType,
@@ -1892,10 +1894,7 @@ const LeagueProvider = ({ children }: { children: ReactNode }) => {
     await sendNotification(
       await buildNotification({
         key: "competition.removed",
-        vars: {
-          competition: competitionData?.[config.nameField],
-          reason,
-        },
+        vars: { competition: competitionData?.[config.nameField], reason },
         recipientId: userId,
         senderId: competitionData?.[config.ownerKey].userId,
         type: config.informationType,
@@ -2193,10 +2192,7 @@ const LeagueProvider = ({ children }: { children: ReactNode }) => {
           vars: { tournament: tournamentName },
           recipientId: userId,
           senderId: tournamentData?.tournamentOwner.userId,
-          type: notificationTypes.INFORMATION.TOURNAMENT.TYPE,
-          data: {
-            tournamentId,
-          },
+          data: { tournamentId },
         });
         if (payload) await sendPushNotification(payload);
       }

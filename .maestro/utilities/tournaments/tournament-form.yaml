@@ -24,7 +24,8 @@ appId: com.courtchamp
             - waitForAnimationToEnd
             - evalScript: ${output.np = output.np + 1}
 # hideKeyboard presses Back on Android, which leaves the app once the keyboard
-# has already closed, so Android taps the heading instead.
+# has already closed, so Android taps the name label instead (the heading can
+# scroll off under the keyboard).
 - runFlow:
     when:
       platform: iOS
@@ -35,7 +36,7 @@ appId: com.courtchamp
     when:
       platform: Android
     commands:
-      - tapOn: "Create Tournament"
+      - tapOn: "Tournament Name.*"
 # Hiding the keyboard can land on the court row and open the picker already
 - runFlow:
     when:

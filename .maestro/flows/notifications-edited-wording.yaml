@@ -1,0 +1,40 @@
+appId: com.courtchamp
+onFlowStart:
+  - runFlow: ../login.yaml
+---
+# An admin's edited wording is what the player receives, and a notification
+# an admin has switched off is never sent. The edits stay in the app's memory.
+- runFlow:
+    file: ../utilities/harness.yaml
+    env:
+      BUTTON: "maestro-notifications-seed-templates"
+- runFlow: ../utilities/clubs/home-top.yaml
+- copyTextFrom:
+    id: "maestro-expected-editedInvite"
+- evalScript: ${output.edited = maestro.copiedText}
+- copyTextFrom:
+    id: "maestro-expected-defaultEditedInvite"
+- evalScript: ${output.defaultWording = maestro.copiedText}
+- copyTextFrom:
+    id: "maestro-expected-mutedClub"
+- evalScript: ${output.muted = maestro.copiedText}
+
+- tapOn:
+    id: "tab-competitions"
+- extendedWaitUntil:
+    visible:
+      id: "competitions-notifications"
+    timeout: 20000
+- tapOn:
+    id: "competitions-notifications"
+- extendedWaitUntil:
+    visible: ".*${output.edited}.*"
+    timeout: 20000
+- assertNotVisible: ".*${output.defaultWording}.*"
+- assertNotVisible: ".*${output.muted}.*"
+- runFlow: ../utilities/clubs/back.yaml
+
+- runFlow:
+    file: ../utilities/harness.yaml
+    env:
+      BUTTON: "maestro-notifications-cleanup"

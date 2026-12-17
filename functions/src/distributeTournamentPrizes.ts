@@ -250,9 +250,9 @@ const tournamentPrizeNotification = ({
     competition: tournamentName,
     cp: prizeXP,
   },
+  recipientId: userId,
   senderId: "system",
   type: notificationTypes.INFORMATION.TOURNAMENT.TYPE,
-  recipientId: userId,
   data: { tournamentId },
 });
 

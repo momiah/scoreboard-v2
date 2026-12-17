@@ -12,7 +12,6 @@ import {
   LADDER_PRE_REGISTRATION_STATUS,
   ccImageEndpoint,
   isLadderPreRegistrationDue,
-  notificationTypes,
 } from "courtchamps-shared";
 import { buildNotification } from "./helpers/buildNotification";
 import { sendNotification } from "./helpers/sendNotification";
