@@ -5,21 +5,42 @@ import { AntDesign } from "@expo/vector-icons";
 import { BlurView } from "expo-blur";
 import { validateBadmintonScores } from "../../helpers/validateBadmintonScores";
 import AddGameDetails from "../scoreboard/AddGame/AddGameDetails";
+import moment from "moment";
 import {
   GameTeam,
   Game,
+  GameResult,
   UserProfile,
   Teams,
   Player,
 } from "@shared/types";
+import { calculateWin } from "../../helpers/calculateWin";
+import {
+  LADDER_FROZEN_MESSAGE,
+  LADDER_RESULTS_CLOSED_MESSAGE,
+} from "@shared/helpers";
 import { reportTournamentGame } from "../../helpers/Tournament/reportTournamentGame";
 import { UserContext } from "@/context/UserContext";
 import { PopupContext } from "@/context/PopupContext";
-import { COMPETITION_TYPES } from "@shared";
+import { notificationTypes, COMPETITION_TYPES } from "@shared";
+import { formatDisplayName } from "@/helpers/formatDisplayName";
 import { LeagueContext } from "@/context/LeagueContext";
+import { LadderContext } from "@/context/LadderContext";
 import VideoUploadModal from "./VideoUploadModal";
+import { buildNotification } from "../../helpers/notifications/buildNotification";
 
 const { width: screenWidth } = Dimensions.get("window");
+
+/**
+ * When supplied, the modal publishes into a ladder match's shell game (via
+ * `updateLadderGame`) instead of a tournament fixture. `tournamentId`/
+ * `tournamentName` are ignored in that case.
+ */
+export type LadderGameContext = {
+  ladderId: string;
+  matchId: string;
+  name: string;
+};
 
 type AddTournamentGameModalProps = {
   visible: boolean;
@@ -30,6 +51,18 @@ type AddTournamentGameModalProps = {
   currentUser: UserProfile | null;
   tournamentName: string;
   tournamentId: string;
+  ladder?: LadderGameContext | null;
+  /**
+   * Capture-only mode: when supplied, the entered scores are returned via this
+   * callback and nothing is persisted or notified. Used by the dispute flow to
+   * collect corrected scores without touching the live match.
+   */
+  onCapture?: (capturedGame: Game) => void;
+  /**
+   * Extra validation run after the badminton-score check; return an error string
+   * to block submission (e.g. the dispute flow rejects the original score).
+   */
+  validateScores?: (team1Score: number, team2Score: number) => string | null;
 };
 
 const AddTournamentGameModal = ({
@@ -41,9 +74,13 @@ const AddTournamentGameModal = ({
   currentUser,
   tournamentName,
   tournamentId,
+  ladder = null,
+  onCapture,
+  validateScores,
 }: AddTournamentGameModalProps) => {
   const { getUserById, sendNotification } = useContext(UserContext);
   const { updateTournamentGame } = useContext(LeagueContext);
+  const { updateLadderGame } = useContext(LadderContext);
   const { showBottomToast } = useContext(PopupContext);
   const [team1Score, setTeam1Score] = useState("");
   const [team2Score, setTeam2Score] = useState("");
@@ -108,45 +145,175 @@ const AddTournamentGameModal = ({
       return;
     }
 
+    const extraError = validateScores?.(score1, score2);
+    if (extraError) {
+      setErrorText(extraError);
+      return;
+    }
+
     setLoading(true);
 
-    let reported;
+    const team1: GameTeam = {
+      player1: game?.team1?.player1 ?? null,
+      player2: game?.team1?.player2 ?? null,
+      score: score1,
+    };
+
+    const team2: GameTeam = {
+      player1: game?.team2?.player1 ?? null,
+      player2: game?.team2?.player2 ?? null,
+      score: score2,
+    };
+
+    const result = calculateWin(team1, team2, tournamentType) as GameResult;
+    const gamescore = `${score1}-${score2}`;
+    const date = moment().format("DD-MM-YYYY");
+
+    const gameResult: Game = {
+      gameId: game.gameId,
+      gamescore,
+      date,
+      reportedAt: new Date(),
+      reportedTime: moment().format("HH:mm"),
+      team1,
+      team2,
+      result,
+      numberOfApprovals: 0,
+      numberOfDeclines: 0,
+      approvalStatus: "Pending",
+      reporter: currentUser?.userId || "",
+      court: game?.court,
+      gameNumber: game?.gameNumber,
+      createdAt: game?.createdAt,
+      createdTime: game?.createdTime,
+      approvers: game?.approvers || [],
+    };
+
+    // Capture-only: hand the corrected game back and stop — no notifications,
+    // no writes to the live match (the dispute owns persistence on resolution).
+    if (onCapture) {
+      onCapture(gameResult);
+      setLoading(false);
+      resetForm();
+      onClose();
+      return;
+    }
+
+    const notifyLadderOpponents = async (ladder: LadderGameContext) => {
+      const isCurrentUserTeam1 = [
+        team1.player1?.userId,
+        team1.player2?.userId,
+      ].includes(currentUser?.userId);
+
+      const opponentUserIds = isCurrentUserTeam1
+        ? [team2.player1?.userId, team2.player2?.userId].filter(Boolean)
+        : [team1.player1?.userId, team1.player2?.userId].filter(Boolean);
+
+      const requestForOpponentApprovals = (await Promise.all(
+        opponentUserIds.map(getUserById),
+      )) as Array<{ userId: string; [key: string]: unknown }>;
+
+      const name = formatDisplayName(currentUser);
+      for (const user of requestForOpponentApprovals) {
+        const recipient = {
+          recipientId: user.userId,
+          senderId: currentUser?.userId,
+        };
+        await sendNotification(
+          await buildNotification({
+            ...recipient,
+            key: "ladderMatch.scoreReported",
+            vars: { name, ladder: ladder.name },
+            type: notificationTypes.ACTION.ADD_GAME.LADDER,
+            data: {
+              ladderId: ladder.ladderId,
+              matchId: ladder.matchId,
+              gameId: game.gameId,
+            },
+          }),
+        );
+      }
+    };
+
+    let reported: {
+      gameResult: Game;
+      gamescore: string;
+      date: string;
+      team1: GameTeam;
+      team2: GameTeam;
+    };
     try {
-      reported = await reportTournamentGame({
-        game,
-        score1,
-        score2,
-        tournamentType,
-        tournamentName,
-        tournamentId,
-        reporter: currentUser as UserProfile,
-        getUserById,
-        sendNotification,
-        updateTournamentGame,
-      });
+      if (ladder) {
+        const outcome = await updateLadderGame({
+          ladderId: ladder.ladderId,
+          matchId: ladder.matchId,
+          updatedGame: gameResult,
+        });
+        if (!outcome.success) {
+          throw new Error(
+            outcome.reason === "unavailable"
+              ? "already been reported"
+              : outcome.reason === "match_decided"
+                ? "match already decided"
+                : outcome.reason === "frozen"
+                  ? LADDER_FROZEN_MESSAGE
+                  : outcome.reason === "results_closed"
+                    ? LADDER_RESULTS_CLOSED_MESSAGE
+                    : "Failed to submit ladder game result.",
+          );
+        }
+        reported = { gameResult, gamescore, date, team1, team2 };
+      } else {
+        reported = await reportTournamentGame({
+          game,
+          score1,
+          score2,
+          tournamentType,
+          tournamentName,
+          tournamentId,
+          reporter: currentUser as UserProfile,
+          getUserById,
+          sendNotification,
+          updateTournamentGame,
+        });
+      }
     } catch (updateError: unknown) {
       const errorMessage =
         updateError instanceof Error ? updateError.message : "";
       const alreadyReported =
         errorMessage.includes("already been reported") ||
         errorMessage.includes("already been processed");
+      const matchDecided = errorMessage.includes("match already decided");
+      const frozen = errorMessage.includes(LADDER_FROZEN_MESSAGE);
+      const resultsClosed = errorMessage.includes(
+        LADDER_RESULTS_CLOSED_MESSAGE,
+      );
 
       setLoading(false);
       setErrorText(
         alreadyReported
           ? "This game has already been reported. Please refresh to see the latest status."
-          : "Failed to submit game result. Please try again.",
+          : matchDecided
+            ? "This match is already decided — no further games can be reported."
+            : frozen
+              ? `${LADDER_FROZEN_MESSAGE}.`
+              : resultsClosed
+                ? `${LADDER_RESULTS_CLOSED_MESSAGE}.`
+                : "Failed to submit game result. Please try again.",
       );
       return;
     }
-    const { gameResult, gamescore, date, team1, team2 } = reported;
+    if (ladder) await notifyLadderOpponents(ladder);
 
     if (onGameUpdated) {
-      onGameUpdated(gameResult);
+      onGameUpdated(reported.gameResult);
     }
 
     setLoading(false);
     resetForm();
+
+    // Both flows follow submit with an optional video upload; the modal is
+    // pointed at the ladder match subcollection or the tournament below.
     setSubmittedGame({
       gameId: game.gameId,
       gamescore,
@@ -240,12 +407,20 @@ const AddTournamentGameModal = ({
           onClose={() => {
             setSubmittedGame(null);
             onClose();
-            showBottomToast("Game published!", "success");
+            showBottomToast(
+              ladder
+                ? "Score sent to your opponent for approval"
+                : "Game published!",
+              "success",
+            );
           }}
           gameId={submittedGame.gameId}
-          competitionId={tournamentId}
-          competitionName={tournamentName}
-          competitionType={COMPETITION_TYPES.TOURNAMENT}
+          competitionId={ladder ? ladder.ladderId : tournamentId}
+          competitionName={ladder ? ladder.name : tournamentName}
+          competitionType={
+            ladder ? COMPETITION_TYPES.LADDER : COMPETITION_TYPES.TOURNAMENT
+          }
+          matchId={ladder ? ladder.matchId : undefined}
           gamescore={submittedGame.gamescore}
           date={submittedGame.date}
           teams={submittedGame.teams}

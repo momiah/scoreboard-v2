@@ -25,7 +25,6 @@ import {
 import { collection, query, getDocs } from "firebase/firestore";
 import { UserContext } from "../context/UserContext";
 import {
-  notificationSchema,
   notificationTypes,
   COMPETITION_TYPES,
   COLLECTION_NAMES,
@@ -33,6 +32,7 @@ import {
 
 import moment from "moment";
 import { LeagueContext } from "../context/LeagueContext";
+import { LadderContext } from "../context/LadderContext";
 import { PopupContext } from "../context/PopupContext";
 import Popup from "../components/popup/Popup";
 import {
@@ -43,6 +43,8 @@ import {
   UserProfile,
   CollectionName,
   Club,
+  TeamMember,
+  Ladder,
 } from "@shared/types";
 import { normalizeCompetitionData } from "@/helpers/normalizeCompetitionData";
 import RecentPlayersModal from "../components/Modals/RecentPlayersModal";
@@ -54,6 +56,7 @@ import {
   ParamListBase,
 } from "@react-navigation/native";
 import { formatDisplayName } from "@/helpers/formatDisplayName";
+import { buildNotification } from "../helpers/notifications/buildNotification";
 
 // The screen supports two entry contexts:
 //   • Competition context → invite/add players to a league or tournament.
@@ -70,14 +73,33 @@ type ClubRouteParams = {
   competitionType?: undefined;
 };
 
+type TeamRouteParams = {
+  team: true;
+  teamId: string;
+  ladder?: Ladder;
+  competitionDetails?: undefined;
+  competitionType?: undefined;
+  club?: undefined;
+};
+
 type RouteParams = {
-  InvitePlayer: CompetitionRouteParams | ClubRouteParams;
+  InvitePlayer: CompetitionRouteParams | ClubRouteParams | TeamRouteParams;
 };
 
 const InvitePlayer = () => {
   const navigation = useNavigation<NavigationProp<ParamListBase>>();
   const route = useRoute<RouteProp<RouteParams, "InvitePlayer">>();
   const { competitionDetails, competitionType } = route.params;
+
+  // Team context: inviting one partner to form a doubles team (pending until
+  // they accept).
+  const isTeamContext = (route.params as TeamRouteParams).team === true;
+  const teamId = isTeamContext
+    ? (route.params as TeamRouteParams).teamId
+    : null;
+  const teamLadder = isTeamContext
+    ? ((route.params as TeamRouteParams).ladder ?? null)
+    : null;
 
   // Club context: inviting NEW people to join a club (a genuine invite).
   const club = route.params.club ?? null;
@@ -93,7 +115,7 @@ const InvitePlayer = () => {
 
   // Whether the Search / Recent Players tabs (and Recent Players modal) show.
   // Only a plain, non-club competition offers Recent Players.
-  const showTabs = !isClubCompetition && !isClubContext;
+  const showTabs = !isClubCompetition && !isClubContext && !isTeamContext;
   // No back button when opened from a Club.
   const showBackButton = !isClubContext;
 
@@ -111,15 +133,20 @@ const InvitePlayer = () => {
   const [clubMembersLoading, setClubMembersLoading] = useState(false);
   const [clubMembersError, setClubMembersError] = useState(false);
 
-  const { sendNotification } = useContext(UserContext);
+  const { sendNotification, currentUser } = useContext(UserContext);
   const { updatePendingInvites, addPlayersToCompetition } =
     useContext(LeagueContext);
+  const { addTeamPartner, fetchLadderMemberIds } = useContext(LadderContext);
+  const [ladderMemberIds, setLadderMemberIds] = useState<Set<string>>(
+    new Set(),
+  );
   const {
     handleShowPopup,
     setPopupMessage,
     popupMessage,
     setShowPopup,
     showPopup,
+    showBottomToast,
   } = useContext(PopupContext);
 
   useEffect(() => {
@@ -127,6 +154,19 @@ const InvitePlayer = () => {
       if (id) setCurrentUserId(id);
     });
   }, []);
+
+  // Team context opened from a ladder join: load who is already in the ladder
+  // so a partner already participating can't be invited into the team.
+  useEffect(() => {
+    if (!isTeamContext || !teamLadder?.ladderId) return;
+    let active = true;
+    fetchLadderMemberIds(teamLadder.ladderId).then((ids) => {
+      if (active) setLadderMemberIds(new Set(ids));
+    });
+    return () => {
+      active = false;
+    };
+  }, [isTeamContext, teamLadder?.ladderId, fetchLadderMemberIds]);
 
   // Fetch club members on mount whenever a club is involved:
   //   • club competition → members become the "add" checkbox list.
@@ -170,13 +210,14 @@ const InvitePlayer = () => {
     [clubMembers],
   );
 
-  // Competition is null in club context (no competition to normalize).
-  const competition = isClubContext
-    ? null
-    : (normalizeCompetitionData({
-        rawData: competitionDetails as League | Tournament,
-        competitionType: competitionType as CompetitionType,
-      }) as NormalizedCompetition);
+  // Competition is null in club and team contexts (no competition to normalize).
+  const competition =
+    isClubContext || isTeamContext
+      ? null
+      : (normalizeCompetitionData({
+          rawData: competitionDetails as League | Tournament,
+          competitionType: competitionType as CompetitionType,
+        }) as NormalizedCompetition);
 
   const collectionName = (
     competitionType === COMPETITION_TYPES.LEAGUE
@@ -185,6 +226,9 @@ const InvitePlayer = () => {
   ) as CollectionName;
 
   const hasUserConflict = (userId: string) => {
+    if (isTeamContext) {
+      return userId === currentUser?.userId || ladderMemberIds.has(userId);
+    }
     if (isClubContext) {
       const isMember = clubParticipantIds.has(userId);
       const isPendingInvite = (club.pendingInvites ?? []).some(
@@ -213,7 +257,7 @@ const InvitePlayer = () => {
     (competitionDetails as Tournament).fixturesGenerated;
 
   const competitionEnded =
-    !isClubContext && competition!.endDate
+    !isClubContext && !isTeamContext && competition!.endDate
       ? moment(competition!.endDate, "DD-MM-YYYY").isBefore(moment())
       : false;
 
@@ -223,6 +267,22 @@ const InvitePlayer = () => {
   const hasConflicts = conflictedUsers.length > 0;
 
   const getBlockingError = (): string => {
+    // Team context: a doubles team is exactly two players (you + one partner).
+    if (isTeamContext) {
+      if (inviteUsers.length > 1) {
+        return "Cannot invite more than one player for your doubles team.";
+      }
+      if (hasConflicts) {
+        const selfConflict = conflictedUsers.some(
+          (u) => u.userId === currentUser?.userId,
+        );
+        return selfConflict
+          ? "You're already on this team."
+          : "This user is already a participant in the ladder";
+      }
+      return "";
+    }
+
     // Club context: the only blocker is trying to invite people who are
     // already members / already have a pending invite or request.
     if (isClubContext) {
@@ -287,6 +347,53 @@ const InvitePlayer = () => {
         return;
       }
 
+      // Team context: invite the one partner into the existing (owned) team.
+      if (isTeamContext) {
+        if (inviteUsers.length > 1) {
+          setValidationError(
+            "Cannot invite more than one player for your doubles team.",
+          );
+          setSendingInvite(false);
+          return;
+        }
+        if (!currentUser?.userId || !teamId) {
+          setValidationError("You need to be signed in to invite a partner.");
+          setSendingInvite(false);
+          return;
+        }
+
+        const partner = inviteUsers[0];
+        const partnerMember: TeamMember = {
+          userId: partner.userId,
+          username: partner.username,
+          firstName: partner.firstName,
+          lastName: partner.lastName,
+          displayName: formatDisplayName(partner),
+          profileImage: partner.profileImage,
+        };
+
+        const added = await addTeamPartner(teamId, partnerMember);
+        if (!added) {
+          setValidationError("Couldn't send the invite. Please try again.");
+          return;
+        }
+
+        await sendNotification(
+          await buildNotification({
+            key: "ladderTeam.invite",
+            vars: { name: formatDisplayName(currentUser) },
+            recipientId: partner.userId,
+            senderId: currentUser.userId,
+            type: notificationTypes.ACTION.INVITE.TEAM,
+            data: { teamId },
+          }),
+        );
+
+        showBottomToast("Invite sent", "success");
+        navigation.goBack();
+        return;
+      }
+
       // Club context: send genuine club invites (invite/accept step).
       if (isClubContext) {
         for (const user of inviteUsers) {
@@ -346,18 +453,16 @@ const InvitePlayer = () => {
               : "tournamentId";
 
           for (const uid of addedIds) {
-            const payload = {
-              ...notificationSchema,
-              createdAt: new Date(),
-              recipientId: uid,
-              senderId: currentUserId,
-              message: `You've been added to ${competition!.name}`,
-              type: infoType,
-              data: {
-                [metaDataId]: competition!.id,
-              },
-            };
-            await sendNotification(payload);
+            await sendNotification(
+              await buildNotification({
+                key: "competition.added",
+                vars: { competition: competition!.name },
+                recipientId: uid,
+                senderId: currentUserId,
+                type: infoType,
+                data: { [metaDataId]: competition!.id },
+              }),
+            );
           }
         } catch (notifyError) {
           console.error("Players added but notification failed:", notifyError);
@@ -381,24 +486,23 @@ const InvitePlayer = () => {
           : "tournamentId";
 
       for (const user of inviteUsers) {
-        const payload = {
-          ...notificationSchema,
-          createdAt: new Date(),
-          recipientId: user.userId,
-          senderId: currentUserId,
-          message: `You've been invited to join ${competition!.name}`,
-          type: notificationType,
-          data: {
-            [metaDataId]: competition!.id,
-          },
-        };
-
         const invited = await updatePendingInvites(
           competition!.id,
           user.userId,
           collectionName as CollectionName,
         );
-        if (invited) await sendNotification(payload);
+        if (invited) {
+          await sendNotification(
+            await buildNotification({
+              key: "competition.invite",
+              vars: { competition: competition!.name },
+              recipientId: user.userId,
+              senderId: currentUserId,
+              type: notificationType,
+              data: { [metaDataId]: competition!.id },
+            }),
+          );
+        }
       }
 
       handleShowPopup("Players invited successfully!");
@@ -539,9 +643,10 @@ const InvitePlayer = () => {
       getCompetitionShareUrl(type, competition!.id),
     );
   };
-  const numberOfPlayers = isClubContext
-    ? ""
-    : `${competition!.participants?.length || 0} / ${competition!.maxPlayers}`;
+  const numberOfPlayers =
+    isClubContext || isTeamContext
+      ? ""
+      : `${competition!.participants?.length || 0} / ${competition!.maxPlayers}`;
   const competitionVariant =
     competitionType === COMPETITION_TYPES.LEAGUE ? "League" : "Tournament";
 
@@ -637,45 +742,53 @@ const InvitePlayer = () => {
       <FixedSection>
         <LeagueDetailsContainer>
           <LeagueName>
-            {isClubContext ? club.clubName : competition!.name}
+            {isTeamContext
+              ? "Create a Team"
+              : isClubContext
+                ? club.clubName
+                : competition!.name}
           </LeagueName>
           <LeagueLocation>
-            {isClubContext
-              ? `${club.clubLocation.city}, ${club.clubLocation.country}`
-              : `${competition!.location.courtName}, ${competition!.location.city}`}
+            {isTeamContext
+              ? "Invite a partner to form your doubles team"
+              : isClubContext
+                ? `${club.clubLocation.city}, ${club.clubLocation.country}`
+                : `${competition!.location.courtName}, ${competition!.location.city}`}
           </LeagueLocation>
-          <View
-            style={{
-              flexDirection: "row",
-              gap: 5,
-              marginTop: 10,
-              alignItems: "center",
-            }}
-          >
-            {isClubContext ? (
-              <Tag name="Club" color="#FAB234" bold />
-            ) : (
-              <>
-                <Tag
-                  name={numberOfPlayers}
-                  color={"rgba(0, 0, 0, 0.7)"}
-                  iconColor={"#00A2FF"}
-                  iconSize={15}
-                  icon={"person"}
-                  iconPosition={"right"}
-                  bold
-                />
-                <Tag name={competition!.type} />
-                <Tag name={competition!.prizeType} />
-              </>
-            )}
-            <ShareButton testID="invite-share" onPress={handleShare}>
-              <AntDesign name="share-alt" size={13} color="#00A2FF" />
-              <ShareButtonText>
-                Share {isClubContext ? "Club" : competitionVariant}
-              </ShareButtonText>
-            </ShareButton>
-          </View>
+          {!isTeamContext && (
+            <View
+              style={{
+                flexDirection: "row",
+                gap: 5,
+                marginTop: 10,
+                alignItems: "center",
+              }}
+            >
+              {isClubContext ? (
+                <Tag name="Club" color="#FAB234" bold />
+              ) : (
+                <>
+                  <Tag
+                    name={numberOfPlayers}
+                    color={"rgba(0, 0, 0, 0.7)"}
+                    iconColor={"#00A2FF"}
+                    iconSize={15}
+                    icon={"person"}
+                    iconPosition={"right"}
+                    bold
+                  />
+                  <Tag name={competition!.type} />
+                  <Tag name={competition!.prizeType} />
+                </>
+              )}
+              <ShareButton testID="invite-share" onPress={handleShare}>
+                <AntDesign name="share-alt" size={13} color="#00A2FF" />
+                <ShareButtonText>
+                  Share {isClubContext ? "Club" : competitionVariant}
+                </ShareButtonText>
+              </ShareButton>
+            </View>
+          )}
         </LeagueDetailsContainer>
 
         {/* Tabs: only a plain (non-club) competition offers Recent Players */}
@@ -701,7 +814,6 @@ const InvitePlayer = () => {
 
         {/* Search input: always shown */}
         <Input
-          testID="invite-search-input"
           placeholder={
             isClubCompetition
               ? "Filter club members…"
@@ -710,6 +822,7 @@ const InvitePlayer = () => {
           placeholderTextColor="#999"
           value={searchUser}
           onChangeText={handleSearch}
+          testID="invite-search-input"
           autoCorrect={false}
           autoCapitalize="none"
           autoComplete="off"
@@ -772,6 +885,7 @@ const InvitePlayer = () => {
                           !isAlreadySelected && handleSelectUser(item)
                         }
                         disabled={isAlreadySelected}
+                        testID={`invite-player-suggestion-${item.userId}`}
                         style={{
                           backgroundColor: isAlreadySelected
                             ? "#444"
@@ -834,9 +948,9 @@ const InvitePlayer = () => {
 
       <BottomBar>
         <InviteButton
-          testID="invite-send"
           onPress={handleSendInvite}
           disabled={isInviteDisabled}
+          testID="invite-send"
           style={{ opacity: isInviteDisabled ? 0.6 : 1 }}
         >
           {sendingInvite ? (

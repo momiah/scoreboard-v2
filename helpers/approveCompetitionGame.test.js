@@ -126,3 +126,32 @@ describe("approveCompetitionGame guards", () => {
     expect(fakeDb.writes).toEqual([]);
   });
 });
+
+describe("approveCompetitionGame approval limit", () => {
+  it("approves a singles game on one approval even with a limit of two", async () => {
+    seedLeague({
+      ...league({
+        ids: ["a", "b"],
+        games: [leagueGame({ gameId: "g1", team1: ["a"], team2: ["b"], score: [21, 15] })],
+      }),
+      approvalLimit: 2,
+    });
+
+    expect(await approve("g1", "b")).toMatchObject({ status: "approved", fullyApproved: true });
+    expect(fakeDb.read("leagues/L1").games[0].approvalStatus).toBe("approved");
+  });
+
+  it("keeps a doubles game pending after the first of two approvals", async () => {
+    seedLeague({
+      ...league({
+        ids: ["a", "b", "c", "d"],
+        leagueType: "Doubles",
+        games: [leagueGame({ gameId: "g1", team1: ["a", "b"], team2: ["c", "d"], score: [21, 15] })],
+      }),
+      approvalLimit: 2,
+    });
+
+    expect(await approve("g1", "c")).toMatchObject({ status: "approved", fullyApproved: false });
+    expect(fakeDb.read("leagues/L1").games[0].approvalStatus).not.toBe("approved");
+  });
+});

@@ -72,16 +72,33 @@ describe("openPushNotification", () => {
     }
   });
 
-  it("opens Notifications for an app notice or a screen that is not above Competitions", () => {
+  it("opens Notifications for an app notice", () => {
     expect(
       pushTarget({ type: notificationTypes.INFORMATION.APP.TYPE }).params
         .screen,
     ).toBe("Notifications");
+  });
+
+  it("opens a ladder notice on its ladder, and a playoff tie notice on the tie", () => {
     expect(
       pushTarget({
         type: notificationTypes.INFORMATION.LADDER.TYPE,
         ladderId: "x",
-      }).params.screen,
-    ).toBe("Notifications");
+      }).params,
+    ).toMatchObject({
+      screen: "Ladder",
+      params: { ladderId: "x", tab: "Schedule" },
+    });
+    expect(
+      pushTarget({
+        type: notificationTypes.INFORMATION.LADDER.TYPE,
+        ladderId: "x",
+        tieId: "r1-s0",
+        tab: "Playoffs",
+      }).params,
+    ).toMatchObject({
+      screen: "PlayoffMatchDetails",
+      params: { ladderId: "x", tieId: "r1-s0" },
+    });
   });
 });

@@ -17,6 +17,7 @@ import { useNotificationsOfTypes } from "../../../hooks/useNotificationsOfTypes"
 import NotificationRow from "../../../components/Notification/NotificationRow";
 import JoinRequestModal from "../../../components/Modals/JoinRequestModal";
 import { Notification } from "@shared";
+import StatusBarSpacer from "../../../components/StatusBarSpacer";
 
 const ClubPendingRequests = () => {
   const { currentUser } = useContext(UserContext);
@@ -105,6 +106,7 @@ const ClubPendingRequests = () => {
 
   return (
     <Container>
+      <StatusBarSpacer />
       <HeaderRow>
         <BackButton onPress={() => navigation.goBack()}>
           <Ionicons name="chevron-back" size={24} color="white" />

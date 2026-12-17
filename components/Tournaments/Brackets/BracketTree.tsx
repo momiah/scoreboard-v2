@@ -39,7 +39,7 @@ const CONNECTOR_STROKE = "rgba(255, 255, 255, 0.25)";
 const CONNECTOR_STROKE_WIDTH = 1;
 const FALLBACK_CARD_HEIGHT = 210;
 const CARD_GAP = 16;
-const SCROLL_TO_TOP_OFFSET = 40;
+const SCROLL_TO_TOP_OFFSET = 12;
 
 type BracketViewMode = "tree" | "list";
 
@@ -49,7 +49,11 @@ interface BracketTreeProps {
   onGamePress: (game: Game) => void;
   scrollToGameId?: string;
   glowColor?: string;
+  gameTestID?: (game: Game) => string;
+  roundTabTestIDPrefix?: string;
 }
+
+const fixtureGameTestID = (game: Game): string => `fixture-game-${game.gameNumber}`;
 
 interface TreeRound {
   round: number;
@@ -147,6 +151,7 @@ interface CardProps {
   isHighlighted: boolean;
   glowAnim: unknown;
   glowColor: string;
+  testID?: string;
 }
 
 const AnimatedBracketCard = ({
@@ -165,6 +170,7 @@ const AnimatedBracketCard = ({
   isHighlighted,
   glowAnim,
   glowColor,
+  testID,
 }: CardProps) => {
   const animatedStyle = useAnimatedStyle(() => {
     "worklet";
@@ -188,6 +194,7 @@ const AnimatedBracketCard = ({
         tournamentType={tournamentType}
         shell={isShellGame(game)}
         onPress={onPress}
+        testID={testID}
       />
       {isHighlighted && (
         <GameGlow
@@ -206,6 +213,8 @@ const BracketTree = ({
   onGamePress,
   scrollToGameId,
   glowColor = "#00A2FF",
+  gameTestID = fixtureGameTestID,
+  roundTabTestIDPrefix = "bracket-round",
 }: BracketTreeProps) => {
   const treeRounds: TreeRound[] = useMemo(
     () =>
@@ -415,6 +424,7 @@ const BracketTree = ({
       <HeaderRow>
         <ViewToggleGroup>
           <ViewToggleButton
+            testID="bracket-view-tree"
             isActive={viewMode === "tree"}
             onPress={() => handleViewModePress("tree")}
           >
@@ -425,6 +435,7 @@ const BracketTree = ({
             />
           </ViewToggleButton>
           <ViewToggleButton
+            testID="bracket-view-list"
             isActive={viewMode === "list"}
             onPress={() => handleViewModePress("list")}
           >
@@ -442,7 +453,7 @@ const BracketTree = ({
             onTabPress={handleTabPress}
             scrollable
             fontSize={isSmallScreen ? 12 : 14}
-            testIDPrefix="bracket-round"
+            testIDPrefix={roundTabTestIDPrefix}
           />
         </TabsWrapper>
       </HeaderRow>
@@ -466,18 +477,24 @@ const BracketTree = ({
           >
             <TreeCanvas style={{ width: canvasWidth, height: canvasHeight }}>
               <ConnectorLayer pointerEvents="none">
-                <Svg width={canvasWidth} height={canvasHeight}>
-                  {treeRounds.slice(0, -1).map((round, roundIndex) => {
-                    const pageOffsetX = roundIndex * PAGE_STRIDE;
-                    const fromX =
-                      pageOffsetX +
-                      COLUMN_GUTTER / 2 +
-                      (COLUMN_WIDTH - COLUMN_GUTTER);
-                    const toX =
-                      (roundIndex + 1) * PAGE_STRIDE + COLUMN_GUTTER / 2;
-                    return round.games.map((_, gameIndex) => {
-                      const targetIndex = Math.floor(gameIndex / 2);
-                      return (
+                {treeRounds.slice(0, -1).map((round, roundIndex) => {
+                  const fromX =
+                    roundIndex * PAGE_STRIDE +
+                    COLUMN_GUTTER / 2 +
+                    (COLUMN_WIDTH - COLUMN_GUTTER);
+                  const toX =
+                    (roundIndex + 1) * PAGE_STRIDE + COLUMN_GUTTER / 2;
+                  const svgLeft = fromX - CONNECTOR_STROKE_WIDTH;
+                  const svgWidth = toX - fromX + CONNECTOR_STROKE_WIDTH * 2;
+                  return (
+                    <Svg
+                      key={roundIndex}
+                      style={{ position: "absolute", top: 0, left: svgLeft }}
+                      width={svgWidth}
+                      height={canvasHeight}
+                      viewBox={`${svgLeft} 0 ${svgWidth} ${canvasHeight}`}
+                    >
+                      {round.games.map((_, gameIndex) => (
                         <AnimatedConnector
                           key={`${roundIndex}-${gameIndex}`}
                           fromXValue={fromX}
@@ -485,14 +502,14 @@ const BracketTree = ({
                           fromRound={roundIndex}
                           fromGame={gameIndex}
                           toRound={roundIndex + 1}
-                          toGame={targetIndex}
+                          toGame={Math.floor(gameIndex / 2)}
                           layoutsByActive={layoutsByActive}
                           scrollX={scrollX}
                         />
-                      );
-                    });
-                  })}
-                </Svg>
+                      ))}
+                    </Svg>
+                  );
+                })}
               </ConnectorLayer>
 
               {treeRounds.map((round, roundIndex) => {
@@ -517,6 +534,7 @@ const BracketTree = ({
                       isHighlighted={game.gameId === highlightedGameId}
                       glowAnim={glowAnim}
                       glowColor={glowColor}
+                      testID={gameTestID(game)}
                     />
                   );
                 });
@@ -534,6 +552,7 @@ const BracketTree = ({
                   tournamentType={tournamentType}
                   shell={isShellGame(playoffGame)}
                   onPress={() => onGamePress(playoffGame)}
+                  testID={gameTestID(playoffGame)}
                 />
                 {playoffGame.gameId === highlightedGameId && (
                   <GameGlow
@@ -557,6 +576,7 @@ const BracketTree = ({
                   tournamentType={tournamentType}
                   shell={isShellGame(game)}
                   onPress={() => onGamePress(game)}
+                  testID={gameTestID(game)}
                 />
               </ListCardWrapper>
             ))}
@@ -572,6 +592,7 @@ const BracketTree = ({
                   tournamentType={tournamentType}
                   shell={isShellGame(playoffGame)}
                   onPress={() => onGamePress(playoffGame)}
+                  testID={gameTestID(playoffGame)}
                 />
               </ListPlayoffSection>
             )}

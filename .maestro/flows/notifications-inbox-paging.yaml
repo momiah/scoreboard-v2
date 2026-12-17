@@ -19,15 +19,15 @@ onFlowStart:
     id: "tab-competitions"
 - extendedWaitUntil:
     visible:
-      id: "competitions-notifications"
+      id: "competitions-notifications-button"
     timeout: 20000
 - assertVisible:
-    id: "competitions-notifications"
+    id: "competitions-notifications-button"
     text: ".*${output.badge}.*"
 
 # The list opens on the newest notifications; the older invite loads on scroll
 - tapOn:
-    id: "competitions-notifications"
+    id: "competitions-notifications-button"
 - extendedWaitUntil:
     visible: ".*${output.newest}(\\D.*)?"
     timeout: 20000

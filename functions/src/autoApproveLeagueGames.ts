@@ -22,7 +22,7 @@ export const autoApproveLeagueGames = onSchedule(
 
       const dueLeagueRefs = leaguesSnapshot.docs
         .filter((doc) =>
-          ((doc.data() as League).games || []).some(isDueForAutoApproval),
+          ((doc.data() as League).games || []).some((game) => isDueForAutoApproval(game)),
         )
         .map((doc) => doc.ref);
 
@@ -49,7 +49,7 @@ export const processLeague = async (
       if (!league || league.prizesDistributed) return 0;
 
       const games: Game[] = league.games || [];
-      const dueGames = games.filter(isDueForAutoApproval);
+      const dueGames = games.filter((game) => isDueForAutoApproval(game));
       if (!dueGames.length) return 0;
 
       const playerIds = [...new Set(dueGames.flatMap(getGamePlayerIds))];

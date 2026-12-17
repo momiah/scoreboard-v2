@@ -9,7 +9,7 @@ onFlowStart:
 - runFlow:
     file: ../utilities/harness.yaml
     env:
-      BUTTON: "maestro-seed-prereg-launch"
+      BUTTON: "maestro-seed-prereg-launch-notification"
 - evalScript: ${output.launched = false; output.tries = 0}
 - repeat:
     while:

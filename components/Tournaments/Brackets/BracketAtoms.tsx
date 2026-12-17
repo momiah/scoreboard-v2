@@ -68,12 +68,14 @@ export const BracketGameCard = ({
   tournamentType,
   shell,
   onPress,
+  testID,
 }: {
   game: Game;
   label?: string | null;
   tournamentType: string;
   shell: boolean;
   onPress: () => void;
+  testID?: string;
 }) => {
   const status = game?.approvalStatus;
   const statusKey = typeof status === "string" ? status.toLowerCase() : null;
@@ -88,7 +90,7 @@ export const BracketGameCard = ({
 
   return (
     <CardPressable
-      testID={`fixture-game-${game.gameNumber}`}
+      testID={testID}
       shell={shell}
       disabled={shell}
       onPress={onPress}

@@ -20,6 +20,7 @@ import {
   calculatePlayerPerformance,
   canRespondToGame,
   calculateTeamPerformance,
+  getEffectiveApprovalLimit,
   getGamePlayerIds,
   getOrderedApprovedGames,
   isLeagueGamePending,
@@ -120,7 +121,8 @@ export const approveCompetitionGame = ({
       ],
     };
     const fullyApproved =
-      updatedGame.numberOfApprovals >= (data.approvalLimit || 1);
+      updatedGame.numberOfApprovals >=
+      getEffectiveApprovalLimit(game, data.approvalLimit);
     if (fullyApproved) {
       updatedGame.approvalStatus = notificationTypes.RESPONSE.APPROVED_GAME;
     }

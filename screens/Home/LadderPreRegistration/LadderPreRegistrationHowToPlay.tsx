@@ -9,14 +9,22 @@ import {
 } from "@react-navigation/native";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { Country } from "country-state-city";
-import { LADDER_PLAYOFF_SIZES, canPreRegisterForLadder } from "@shared";
+import {
+  LADDER_PLAYOFF_SIZES,
+  LADDER_PRE_REGISTRATION_STATUS,
+  canPreRegisterForLadder,
+} from "@shared";
 import type { UserProfile } from "@shared/types";
 import { UserContext } from "../../../context/UserContext";
 import HowToPlayFlow, {
   HowToPlayButton,
   HowToPlayButtonText,
 } from "../../../components/ladder/HowToPlayFlow";
-import { useLadderPreRegistrations } from "../../../hooks/useLadderPreRegistrations";
+import {
+  getLaunchedLadderId,
+  useLadderPreRegistration,
+  useLadderPreRegistrations,
+} from "../../../hooks/useLadderPreRegistrations";
 import { sharePreRegistration } from "../../../helpers/ladderPreRegistrationDisplay";
 
 type HowToPlayRoute = RouteProp<
@@ -29,15 +37,17 @@ const LARGEST_LADDER = Math.max(...LADDER_PLAYOFF_SIZES);
 const LadderPreRegistrationHowToPlay: React.FC = () => {
   const navigation = useNavigation<NavigationProp<ParamListBase>>();
   const { params } = useRoute<HowToPlayRoute>();
-  const { isSignedIn, preRegistrations, registeredIds, preRegister } =
+  const { isSignedIn, registeredIds, preRegister } =
     useLadderPreRegistrations();
   const { currentUser } = useContext(UserContext) as {
     currentUser: UserProfile | null;
   };
   const [submitting, setSubmitting] = useState(false);
-  const preRegistration = preRegistrations.find(
-    (candidate) => candidate.preRegistrationId === params?.preRegistrationId,
+  const { preRegistration } = useLadderPreRegistration(
+    params?.preRegistrationId,
   );
+  const open = preRegistration?.status === LADDER_PRE_REGISTRATION_STATUS.OPEN;
+  const launchedLadderId = getLaunchedLadderId(preRegistration);
   const maxPlayers = preRegistration?.maxPlayers ?? LARGEST_LADDER;
   const registered = preRegistration
     ? registeredIds.has(preRegistration.preRegistrationId)
@@ -53,7 +63,7 @@ const LadderPreRegistrationHowToPlay: React.FC = () => {
     : "";
 
   const handlePreRegister = async () => {
-    if (!preRegistration) return;
+    if (!preRegistration || !open) return;
     if (!isSignedIn) {
       navigation.navigate("Login");
       return;
@@ -79,6 +89,29 @@ const LadderPreRegistrationHowToPlay: React.FC = () => {
       testID="pre-registration-how-to-play-done"
     >
       <HowToPlayButtonText>Got it</HowToPlayButtonText>
+    </HowToPlayButton>
+  ) : launchedLadderId ? (
+    <HowToPlayButton
+      primary
+      onPress={() =>
+        navigation.navigate("Ladder", { ladderId: launchedLadderId })
+      }
+      testID="pre-registration-how-to-play-join"
+    >
+      <HowToPlayButtonText>Join Now</HowToPlayButtonText>
+    </HowToPlayButton>
+  ) : !open ? (
+    <HowToPlayButton
+      disabled
+      activeOpacity={1}
+      testID="pre-registration-how-to-play-closed"
+      style={{
+        backgroundColor: "#16181B",
+        borderWidth: 2,
+        borderColor: "#272727ff",
+      }}
+    >
+      <HowToPlayButtonText>Pre-registration closed</HowToPlayButtonText>
     </HowToPlayButton>
   ) : registered ? (
     <HowToPlayButton

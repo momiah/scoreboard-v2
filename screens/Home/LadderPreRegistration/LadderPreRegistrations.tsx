@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useContext, useEffect, useState } from "react";
 import { ScrollView, TouchableOpacity } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { socialMediaPlatforms, ICON_MAP } from "@shared";
@@ -9,7 +9,10 @@ import {
   ParamListBase,
 } from "@react-navigation/native";
 import styled from "styled-components/native";
-import type { LadderPreRegistration } from "@shared/types";
+import { LADDER_STATUS } from "@shared";
+import type { Ladder, LadderPreRegistration, UserProfile } from "@shared/types";
+import { LadderContext } from "../../../context/LadderContext";
+import { UserContext } from "../../../context/UserContext";
 import LineTabs from "../../../components/LineTabs";
 import LadderTicket, {
   LadderTicketSkeleton,
@@ -19,11 +22,17 @@ import { useLadderPreRegistrations } from "../../../hooks/useLadderPreRegistrati
 import { handleSocialPress } from "../../../helpers/handleSocialPress";
 import {
   LADDER_PRE_REGISTRATION_COLORS as COLORS,
-  getPlatformFeeRateFootnote,
+  getPlatformFeeFootnote,
   isCashLadder,
 } from "../../../helpers/ladderPreRegistrationDisplay";
 
 type LadderTab = "cash" | "community";
+
+const RUNNING_STATUSES: string[] = [
+  LADDER_STATUS.REGISTRATION_OPEN,
+  LADDER_STATUS.REGISTRATION_CLOSED,
+  LADDER_STATUS.PLAYOFFS,
+];
 
 const TABS: { key: LadderTab; label: string }[] = [
   { key: "cash", label: "Cash" },
@@ -34,13 +43,74 @@ const LadderPreRegistrations: React.FC = () => {
   const navigation = useNavigation<NavigationProp<ParamListBase>>();
   const { loading, preRegistrations, registeredIds } =
     useLadderPreRegistrations();
+  const {
+    upcomingLadders,
+    upcomingLaddersLoading,
+    fetchUpcomingLadders,
+    checkLadderMembership,
+  } = useContext(LadderContext);
+  const { currentUser } = useContext(UserContext) as {
+    currentUser: UserProfile | null;
+  };
+  const userId = currentUser?.userId;
   const [activeTab, setActiveTab] = useState<LadderTab>("cash");
+  const [joinedIds, setJoinedIds] = useState<Set<string>>(new Set());
 
-  const visible = preRegistrations.filter((preRegistration) =>
-    activeTab === "cash"
-      ? isCashLadder(preRegistration)
-      : !isCashLadder(preRegistration),
+  useEffect(() => {
+    fetchUpcomingLadders();
+  }, [fetchUpcomingLadders]);
+
+  const runningLadders = upcomingLadders.filter((ladder) =>
+    RUNNING_STATUSES.includes(ladder.status),
   );
+  const runningLadderIds = runningLadders
+    .map((ladder) => ladder.ladderId)
+    .join(",");
+
+  useEffect(() => {
+    if (!userId || !runningLadderIds) {
+      setJoinedIds(new Set());
+      return;
+    }
+    let cancelled = false;
+    const ids = runningLadderIds.split(",");
+    Promise.all(ids.map((id) => checkLadderMembership(id, userId))).then(
+      (joined) => {
+        if (!cancelled) setJoinedIds(new Set(ids.filter((_, i) => joined[i])));
+      },
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [userId, runningLadderIds, checkLadderMembership]);
+
+  const inTab = (ladder: { entryFee: number; currencyType?: string }) =>
+    activeTab === "cash" ? isCashLadder(ladder) : !isCashLadder(ladder);
+  const visibleLadders = runningLadders.filter(inTab);
+  const visible = preRegistrations.filter(inTab);
+  const nothingOpen = visibleLadders.length === 0 && visible.length === 0;
+
+  const renderLiveLadder = (ladder: Ladder) => {
+    const joined = joinedIds.has(ladder.ladderId);
+    return (
+      <LadderTicket
+        key={ladder.ladderId}
+        testID={`ladder-option-${ladder.ladderId}`}
+        ladder={ladder}
+        actionLabel={
+          joined
+            ? "You're in"
+            : ladder.status === LADDER_STATUS.REGISTRATION_OPEN
+              ? "Join"
+              : "View"
+        }
+        actionDone={joined}
+        onPress={() =>
+          navigation.navigate("Ladder", { ladderId: ladder.ladderId })
+        }
+      />
+    );
+  };
 
   const renderLadder = (preRegistration: LadderPreRegistration) => {
     const registered = registeredIds.has(preRegistration.preRegistrationId);
@@ -64,15 +134,21 @@ const LadderPreRegistrations: React.FC = () => {
     <SafeAreaView style={{ flex: 1, backgroundColor: COLORS.screen }}>
       <PreRegistrationHeader title="Ladders" />
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 40 }}>
-        <LineTabs tabs={TABS} activeTab={activeTab} onTabPress={setActiveTab} />
+        <LineTabs
+          tabs={TABS}
+          activeTab={activeTab}
+          onTabPress={setActiveTab}
+          testIDPrefix="ladders-tab"
+        />
 
         <TabContent>
-          {loading ? (
+          {loading ||
+          (upcomingLaddersLoading && upcomingLadders.length === 0) ? (
             <>
               <LadderTicketSkeleton />
               <LadderTicketSkeleton />
             </>
-          ) : visible.length === 0 && activeTab === "community" ? (
+          ) : nothingOpen && activeTab === "community" ? (
             <CommunityEmpty testID="ladder-pre-registration-community-empty">
               <EmptyText style={{ marginTop: 0 }}>
                 There are no free Community Ladders yet. Follow us to be updated
@@ -97,18 +173,23 @@ const LadderPreRegistrations: React.FC = () => {
                 ))}
               </FollowIcons>
             </CommunityEmpty>
-          ) : visible.length === 0 ? (
+          ) : nothingOpen ? (
             <EmptyText>
-              No {activeTab === "cash" ? "Cash" : "Community"} Ladders are open
-              for pre-registration right now. Check back soon.
+              No {activeTab === "cash" ? "Cash" : "Community"} Ladders right
+              now. Check back soon.
             </EmptyText>
           ) : (
-            visible.map(renderLadder)
+            <>
+              {visibleLadders.map(renderLiveLadder)}
+              {visible.map(renderLadder)}
+            </>
           )}
         </TabContent>
 
-        {activeTab === "cash" && visible[0] ? (
-          <Footnote>{`18+ only. ${getPlatformFeeRateFootnote()}`}</Footnote>
+        {activeTab === "cash" && (visibleLadders[0] ?? visible[0]) ? (
+          <Footnote>
+            {`18+ only. ${getPlatformFeeFootnote(visibleLadders[0] ?? visible[0])}`}
+          </Footnote>
         ) : null}
       </ScrollView>
     </SafeAreaView>

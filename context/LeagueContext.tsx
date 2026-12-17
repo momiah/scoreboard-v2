@@ -32,6 +32,7 @@ import { addPendingInvite } from "../helpers/addPendingInvite";
 import { LeagueContextType } from "./types/LeagueContextType";
 
 import { generateCourtId } from "../helpers/generateCourtId";
+import { canApproveReportedGame } from "@shared/helpers";
 import { clubFeed } from "../helpers/clubFeed";
 import { updateClubDetails } from "../helpers/clubs/updateClubDetails";
 import { AppEventsLogger } from "react-native-fbsdk-next";
@@ -42,7 +43,6 @@ import {
   COMPETITION_TYPES,
   COLLECTION_NAMES,
   CompetitionType,
-  notificationSchema,
   CollectionName,
   PlayingTime,
   Court,
@@ -77,6 +77,8 @@ import {
 
 import { formatDisplayName } from "@/helpers/formatDisplayName";
 import { getCompetitionConfig } from "@/helpers/getCompetitionConfig";
+import { assertGameTransition } from "@/helpers/assertGameTransition";
+import { buildNotification } from "../helpers/notifications/buildNotification";
 import {
   CompetitionClosedReason,
   competitionClosedMessage,
@@ -89,8 +91,6 @@ import {
 } from "@/helpers/approveCompetitionGame";
 import { deleteClubAndDetach } from "../helpers/clubs/deleteClubAndDetach";
 import {
-  clubJoinResponseMessage,
-  clubLeftMessage,
   clubNotification,
   getClubName,
   notifyClubMembersOfCompetition,
@@ -628,13 +628,13 @@ const LeagueProvider = ({ children }: { children: ReactNode }) => {
     }
   };
 
-  const getCourts = async () => {
+  const getCourts = useCallback(async () => {
     const snapshot = await getDocs(collection(db, "courts"));
     return snapshot.docs.map((doc) => ({
-      courtId: doc.id,
       ...doc.data(),
+      courtId: doc.id,
     })) as unknown as Court[];
-  };
+  }, []);
 
   const addCourt = async (courtData: Court) => {
     try {
@@ -1018,15 +1018,13 @@ const LeagueProvider = ({ children }: { children: ReactNode }) => {
         getClubAdminIds(club)
           .filter((adminId) => adminId !== currentUser.userId)
           .map((adminId) =>
-            sendNotification({
-              ...notificationSchema,
-              createdAt: new Date(),
+            buildNotification({
+              key: "club.joinRequest",
+              vars: { name: displayName },
               recipientId: adminId,
               senderId: currentUser.userId,
-              message: `${displayName} has requested to join your club!`,
-              type: notificationTypes.ACTION.JOIN_REQUEST.CLUB,
               data: { clubId },
-            }),
+            }).then(sendNotification),
           ),
       );
       return true;
@@ -1050,11 +1048,12 @@ const LeagueProvider = ({ children }: { children: ReactNode }) => {
     const clubName = await getClubName(clubId);
     if (!clubName) return;
     await sendNotification(
-      clubNotification({
+      await clubNotification({
         clubId,
         recipientId: requesterId,
         senderId: responderId,
-        message: clubJoinResponseMessage(clubName, accepted),
+        key: accepted ? "club.joinAccepted" : "club.joinDeclined",
+        vars: { club: clubName },
       }),
     );
   };
@@ -1222,24 +1221,21 @@ const LeagueProvider = ({ children }: { children: ReactNode }) => {
         }
       }
 
-      const message = clubId
-        ? `${displayName} has requested to join a ${competitionType} in your club!`
-        : `${displayName} has requested to join your ${competitionType}!`;
-
-      const payload = {
-        ...notificationSchema,
-        createdAt: new Date(),
-        recipientId,
-        senderId: currentUser?.userId,
-        message,
-        type: notificationType,
-        data: {
-          [paramKey]: competitionId,
-          ...(clubId ? { clubId, clubName } : {}),
-        },
-      };
-
-      await sendNotification(payload);
+      await sendNotification(
+        await buildNotification({
+          key: clubId
+            ? "competition.clubJoinRequest"
+            : "competition.joinRequest",
+          vars: { name: displayName, competitionType },
+          recipientId,
+          senderId: currentUser?.userId,
+          type: notificationType,
+          data: {
+            [paramKey]: competitionId,
+            ...(clubId ? { clubId, clubName } : {}),
+          },
+        }),
+      );
 
       AppEventsLogger.logEvent("RequestedToJoin", {
         competition_type: competitionType,
@@ -1381,16 +1377,18 @@ const LeagueProvider = ({ children }: { children: ReactNode }) => {
       }
       if (!joined) return;
 
-      await sendNotification({
-        ...notificationSchema,
-        createdAt: new Date(),
-        recipientId: senderId,
-        senderId: userId,
-        message: `Your request to join ${competitionName} has been accepted!`,
-        type: notificationTypes.INFORMATION[isLeague ? "LEAGUE" : "TOURNAMENT"]
-          .TYPE,
-        data: { [isLeague ? "leagueId" : "tournamentId"]: competitionId },
-      });
+      await sendNotification(
+        await buildNotification({
+          key: "competition.joinAccepted",
+          vars: { competition: competitionName },
+          recipientId: senderId,
+          senderId: userId,
+          type: notificationTypes.INFORMATION[
+            isLeague ? "LEAGUE" : "TOURNAMENT"
+          ].TYPE,
+          data: { [isLeague ? "leagueId" : "tournamentId"]: competitionId },
+        }),
+      );
 
       // If competition belongs to a club, also post a club feed event
       const competitionSnap = await getDoc(competitionRef);
@@ -1499,20 +1497,24 @@ const LeagueProvider = ({ children }: { children: ReactNode }) => {
         return;
       }
 
-      await sendNotification({
-        ...notificationSchema,
-        createdAt: new Date(),
-        recipientId: senderId,
-        senderId: userId,
-        message: `${outcome.approverUsername} has approved your game on ${outcome.competitionName}!`,
-        type: notificationTypes.INFORMATION[
-          config.isLeague ? "LEAGUE" : "TOURNAMENT"
-        ].TYPE,
-        data: {
-          [config.paramKey]: competitionId,
-          gameId,
-        },
-      });
+      await sendNotification(
+        await buildNotification({
+          key: "competition.gameApproved",
+          vars: {
+            name: outcome.approverUsername,
+            competition: outcome.competitionName,
+          },
+          recipientId: senderId,
+          senderId: userId,
+          type: notificationTypes.INFORMATION[
+            config.isLeague ? "LEAGUE" : "TOURNAMENT"
+          ].TYPE,
+          data: {
+            [config.paramKey]: competitionId,
+            gameId,
+          },
+        }),
+      );
 
       AppEventsLogger.logEvent("ApprovedGame", {
         competition_type: config.isLeague ? "league" : "tournament",
@@ -1565,6 +1567,11 @@ const LeagueProvider = ({ children }: { children: ReactNode }) => {
       const currentUserData = await getUserById(userId);
       if (!currentUserData) {
         console.error("User not found");
+        return;
+      }
+
+      if (!canApproveReportedGame(game, userId)) {
+        console.error("Only a player on the opposing side can decline a game");
         return;
       }
 
@@ -1675,22 +1682,24 @@ const LeagueProvider = ({ children }: { children: ReactNode }) => {
         );
       }
 
-      await sendNotification({
-        ...notificationSchema,
-        createdAt: new Date(),
-        recipientId: senderId,
-        senderId: userId,
-        message: `${currentUserData.username} has declined your game on ${
-          competitionData[config.nameKey]
-        }!`,
-        type: notificationTypes.INFORMATION[
-          isTournament ? "TOURNAMENT" : "LEAGUE"
-        ].TYPE,
-        data: {
-          [config.paramKey]: competitionId,
-          gameId,
-        },
-      });
+      await sendNotification(
+        await buildNotification({
+          key: "competition.gameDeclined",
+          vars: {
+            name: currentUserData.username,
+            competition: competitionData[config.nameKey],
+          },
+          recipientId: senderId,
+          senderId: userId,
+          type: notificationTypes.INFORMATION[
+            isTournament ? "TOURNAMENT" : "LEAGUE"
+          ].TYPE,
+          data: {
+            [config.paramKey]: competitionId,
+            gameId,
+          },
+        }),
+      );
 
       console.log("Game declined successfully!");
 
@@ -1707,6 +1716,7 @@ const LeagueProvider = ({ children }: { children: ReactNode }) => {
     message,
     competitionId,
     competitionType = COMPETITION_TYPES.LEAGUE,
+    chatPath,
   }: {
     message: {
       text: string;
@@ -1715,15 +1725,18 @@ const LeagueProvider = ({ children }: { children: ReactNode }) => {
     };
     competitionId: string;
     competitionType?: string;
+    chatPath?: string[];
   }) => {
     const collectionRef =
       competitionType === COMPETITION_TYPES.TOURNAMENT
         ? "tournaments"
         : "leagues";
     try {
-      const messageRef = doc(
-        collection(db, collectionRef, competitionId, "chat"),
-      );
+      const chatCollection =
+        chatPath && chatPath.length > 0
+          ? collection(db, chatPath[0], ...chatPath.slice(1))
+          : collection(db, collectionRef, competitionId, "chat");
+      const messageRef = doc(chatCollection);
       const messageToSend = {
         _id: messageRef.id,
         text: message.text,
@@ -1878,15 +1891,16 @@ const LeagueProvider = ({ children }: { children: ReactNode }) => {
       participantIds: arrayRemove(userId),
       removedParticipants,
     });
-    await sendNotification({
-      ...notificationSchema,
-      createdAt: new Date(),
-      recipientId: userId,
-      senderId: competitionData?.[config.ownerKey].userId,
-      message: `You have been removed from ${competitionData?.[config.nameField]} for the following reason: ${reason}`,
-      type: config.informationType,
-      data: { [config.paramKey]: competitionId },
-    });
+    await sendNotification(
+      await buildNotification({
+        key: "competition.removed",
+        vars: { competition: competitionData?.[config.nameField], reason },
+        recipientId: userId,
+        senderId: competitionData?.[config.ownerKey].userId,
+        type: config.informationType,
+        data: { [config.paramKey]: competitionId },
+      }),
+    );
   };
 
   // ---------------------------------------------------------------------------
@@ -1945,15 +1959,15 @@ const LeagueProvider = ({ children }: { children: ReactNode }) => {
     const club = await removeClubMembership({ clubId, userId });
     if (!club) return;
 
-    await sendNotification({
-      ...notificationSchema,
-      createdAt: new Date(),
-      recipientId: userId,
-      senderId: club.clubOwner?.userId,
-      message: `You have been removed from ${club.clubName} for the following reason: ${reason}`,
-      type: notificationTypes.INFORMATION.APP.TYPE,
-      data: { clubId },
-    });
+    await sendNotification(
+      await buildNotification({
+        key: "club.removed",
+        vars: { club: club.clubName, reason },
+        recipientId: userId,
+        senderId: club.clubOwner?.userId,
+        data: { clubId },
+      }),
+    );
   };
 
   const leaveClub = async ({
@@ -1969,14 +1983,15 @@ const LeagueProvider = ({ children }: { children: ReactNode }) => {
     const ownerId = club.clubOwner?.userId;
     if (ownerId) {
       await sendNotification(
-        clubNotification({
+        await clubNotification({
           clubId,
           recipientId: ownerId,
           senderId: member.userId,
-          message: clubLeftMessage(
-            formatDisplayName(member),
-            club.clubName ?? "",
-          ),
+          key: "club.memberLeft",
+          vars: {
+            name: formatDisplayName(member),
+            club: club.clubName ?? "",
+          },
         }),
       );
     }
@@ -2172,18 +2187,14 @@ const LeagueProvider = ({ children }: { children: ReactNode }) => {
         const userId = participant.userId;
         if (userId === currentUser.userId) continue;
 
-        const payload = {
-          ...notificationSchema,
-          createdAt: new Date(),
+        const payload = await buildNotification({
+          key: "tournament.fixturesGenerated",
+          vars: { tournament: tournamentName },
           recipientId: userId,
           senderId: tournamentData?.tournamentOwner.userId,
-          message: `Game fixtures generated for ${tournamentName}! Check out your upcoming matches.`,
-          type: notificationTypes.INFORMATION.TOURNAMENT.TYPE,
-          data: {
-            tournamentId,
-          },
-        };
-        await sendPushNotification(payload);
+          data: { tournamentId },
+        });
+        if (payload) await sendPushNotification(payload);
       }
 
       console.log("Fixtures successfully written to database");
@@ -2205,11 +2216,13 @@ const LeagueProvider = ({ children }: { children: ReactNode }) => {
     gameId,
     updatedGame,
     removeGame = false,
+    partialApproval = false,
   }: {
     tournamentId: string;
     gameId: string;
     updatedGame: Game;
     removeGame?: boolean;
+    partialApproval?: boolean;
   }) => {
     try {
       const tournamentRef = doc(db, "tournaments", tournamentId);
@@ -2249,25 +2262,12 @@ const LeagueProvider = ({ children }: { children: ReactNode }) => {
             games: round.games.filter((game: Game) => game.gameId !== gameId),
           }));
         } else {
-          const newStatus = updatedGame.approvalStatus;
-
-          if (
-            (newStatus === "Pending" || newStatus === "pending") &&
-            currentGame.approvalStatus !== "Scheduled"
-          ) {
-            throw new Error(
-              "This game has already been reported. Please refresh to see the latest status.",
-            );
-          }
-
-          if (
-            (newStatus === "approved" || newStatus === "declined") &&
-            currentGame.approvalStatus !== "Pending" &&
-            currentGame.approvalStatus !== "pending" &&
-            currentGame.approvalStatus !== "Scheduled"
-          ) {
-            throw new Error("This game has already been processed.");
-          }
+          assertGameTransition(
+            currentGame.approvalStatus,
+            partialApproval
+              ? notificationTypes.RESPONSE.APPROVED_GAME
+              : updatedGame.approvalStatus,
+          );
 
           updatedFixtures = fixtures.map((round: Fixtures) => ({
             ...round,

@@ -20,7 +20,6 @@ import { BlurView } from "expo-blur";
 import { LinearGradient } from "expo-linear-gradient";
 import { UserContext } from "../../context/UserContext";
 import {
-  notificationSchema,
   notificationTypes,
   COMPETITION_TYPES,
   COLLECTION_NAMES,
@@ -40,6 +39,7 @@ import {
 } from "@shared/types";
 import { normalizeCompetitionData } from "@/helpers/normalizeCompetitionData";
 import RecentPlayersModal from "../Modals/RecentPlayersModal";
+import { buildNotification } from "../../helpers/notifications/buildNotification";
 
 type InvitePlayerModalProps = {
   modalVisible: boolean;
@@ -169,24 +169,23 @@ const InvitePlayerModal = ({
 
       // Send invites
       for (const user of inviteUsers) {
-        const payload = {
-          ...notificationSchema,
-          createdAt: new Date(),
-          recipientId: user.userId,
-          senderId: currentUserId,
-          message: `You've been invited to join ${competition.name}`,
-          type: notificationType,
-          data: {
-            [metaDataId]: competition.id,
-          },
-        };
-
         const invited = await updatePendingInvites(
           competition.id,
           user.userId,
           collectionName as CollectionName,
         );
-        if (invited) await sendNotification(payload);
+        if (invited) {
+          await sendNotification(
+            await buildNotification({
+              key: "competition.invite",
+              vars: { competition: competition.name },
+              recipientId: user.userId,
+              senderId: currentUserId,
+              type: notificationType,
+              data: { [metaDataId]: competition.id },
+            }),
+          );
+        }
       }
 
       handleShowPopup("Players invited successfully!");

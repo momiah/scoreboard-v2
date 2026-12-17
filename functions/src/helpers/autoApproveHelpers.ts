@@ -19,8 +19,13 @@ export const toMomentTimezone = (
 
 export { getGamePlayerIds } from "courtchamps-shared/helpers";
 
-export const isDueForAutoApproval = (game: Game): boolean => {
-  const gameCreatedAt = toMomentTimezone(game.createdAt);
+export const isDueForAutoApproval = (
+  game: Game,
+  reportedAt?: admin.firestore.Timestamp | Date | string | null,
+): boolean => {
+  const startedAt = reportedAt ?? game.createdAt;
+  if (!startedAt) return false;
+  const gameCreatedAt = toMomentTimezone(startedAt);
   if (!gameCreatedAt.isValid()) return false;
   const hoursSinceCreation = moment
     .tz(TIMEZONE)

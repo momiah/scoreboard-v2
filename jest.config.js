@@ -1,7 +1,7 @@
 /** Jest config: jest-expo preset so React Native components can be rendered. */
 module.exports = {
   preset: "jest-expo",
-  setupFiles: ["<rootDir>/jest.setup.js"],
+  setupFiles: ["<rootDir>/test/jest.setup.js", "<rootDir>/jest.setup.js"],
   moduleNameMapper: {
     "^@shared$": "<rootDir>/node_modules/courtchamps-shared/dist",
     "^@shared/(.*)$": "<rootDir>/node_modules/courtchamps-shared/dist/$1",
@@ -14,6 +14,8 @@ module.exports = {
   testPathIgnorePatterns: [
     "/node_modules/",
     "/functions/",
+    "/e2e/",
+    "/.maestro/",
     "/__tests__/.*/testUtils\\.tsx$",
   ],
 };

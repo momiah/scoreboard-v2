@@ -40,7 +40,7 @@ const PreRegistrationButtons = ({ currentUser }: HarnessSectionProps) => (
       run={restoreLivePreRegistrations}
     />
     <SeedButton
-      id="maestro-seed-prereg-launch"
+      id="maestro-seed-prereg-launch-notification"
       label="Seed Pre-reg Launch"
       run={() => seedPreRegistrationLaunch({ testUser: currentUser })}
     />

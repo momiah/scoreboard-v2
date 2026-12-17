@@ -1,0 +1,35 @@
+appId: com.courtchamp
+onFlowStart:
+  - runFlow: ../login.yaml
+---
+- runFlow:
+    file: ../utilities/playoffs/harness.yaml
+    env:
+      BUTTON: "maestro-seed-ladder-playoff-videos"
+- runFlow:
+    file: ../utilities/playoffs/open-playoffs-tab.yaml
+    env:
+      NOTIFICATION: ".*open Maestro Playoffs 256 on Playoffs.*"
+- runFlow:
+    file: ../utilities/playoffs/open-bracket-tie.yaml
+    env:
+      TIE: "r1-s1"
+      SCROLL: "no"
+- tapOn:
+    id: "playoff-match-tab-Videos"
+- extendedWaitUntil:
+    visible:
+      id: "game-video-r1-s1-leg1-g1_.*"
+    timeout: 15000
+- repeat:
+    while:
+      notVisible:
+        id: "game-video-r1-s1-leg1-g2_.*"
+    times: 4
+    commands:
+      - swipe:
+          start: 50%, 85%
+          end: 50%, 50%
+          duration: 400
+- assertVisible:
+    id: "game-video-r1-s1-leg1-g2_.*"

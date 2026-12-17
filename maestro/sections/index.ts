@@ -1,4 +1,5 @@
 import core from "./core";
+import ladders from "./ladders";
 import clubs from "./clubs";
 import preRegistration from "./preRegistration";
 import signup from "./signup";
@@ -9,6 +10,7 @@ import type { HarnessSection } from "./types";
 
 export const HARNESS_SECTIONS: HarnessSection[] = [
   core,
+  ladders,
   tournaments,
   leagues,
   clubs,

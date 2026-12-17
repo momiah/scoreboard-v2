@@ -8,10 +8,10 @@ appId: com.courtchamp
     times: 3
     while:
       notVisible:
-        id: "competitions-notifications"
+        id: "competitions-notifications-button"
     commands:
       - tapOn:
           id: "tab-competitions"
       - waitForAnimationToEnd
 - assertVisible:
-    id: "competitions-notifications"
+    id: "competitions-notifications-button"

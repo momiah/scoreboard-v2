@@ -1,8 +1,10 @@
 import moment from "moment";
 import { calculateWin } from "../calculateWin";
 import { formatDisplayName } from "../formatDisplayName";
-import { notificationSchema, notificationTypes } from "@shared";
+import { notificationTypes } from "@shared";
+import type { Notification } from "@shared";
 import { Game, GameResult, GameTeam, UserProfile } from "@shared/types";
+import { buildNotification } from "../notifications/buildNotification";
 
 type ReportTournamentGameArgs = {
   game: Game;
@@ -13,7 +15,7 @@ type ReportTournamentGameArgs = {
   tournamentId: string;
   reporter: UserProfile;
   getUserById: (userId: string) => Promise<unknown>;
-  sendNotification: (payload: Record<string, unknown>) => Promise<unknown>;
+  sendNotification: (payload: Notification | null) => Promise<unknown>;
   updateTournamentGame: (args: {
     tournamentId: string;
     gameId: string;
@@ -70,9 +72,10 @@ export const reportTournamentGame = async ({
     approvers: game?.approvers || [],
   };
 
-  const isReporterTeam1 = [team1.player1?.userId, team1.player2?.userId].includes(
-    reporter?.userId,
-  );
+  const isReporterTeam1 = [
+    team1.player1?.userId,
+    team1.player2?.userId,
+  ].includes(reporter?.userId);
 
   const opponentUserIds = isReporterTeam1
     ? [team2.player1?.userId, team2.player2?.userId].filter(Boolean)
@@ -89,15 +92,20 @@ export const reportTournamentGame = async ({
   )) as Array<{ userId: string; [key: string]: unknown }>;
 
   for (const user of requestForOpponentApprovals) {
-    await sendNotification({
-      ...notificationSchema,
-      createdAt: new Date(),
-      recipientId: user.userId,
-      senderId: reporter?.userId,
-      message: `${formatDisplayName(reporter)} has just reported a score in ${tournamentName} tournament`,
-      type: notificationTypes.ACTION.ADD_GAME.TOURNAMENT,
-      data: { tournamentId, gameId: game.gameId },
-    });
+    await sendNotification(
+      await buildNotification({
+        key: "competition.scoreReported",
+        vars: {
+          name: formatDisplayName(reporter),
+          competition: tournamentName,
+          competitionType: "tournament",
+        },
+        recipientId: user.userId,
+        senderId: reporter?.userId,
+        type: notificationTypes.ACTION.ADD_GAME.TOURNAMENT,
+        data: { tournamentId, gameId: game.gameId },
+      }),
+    );
   }
 
   return { gameResult, gamescore, date, team1, team2 };

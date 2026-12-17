@@ -13,9 +13,8 @@ import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import { AntDesign } from "@expo/vector-icons";
 
 import {
-  LADDER_SEASON_PHASE,
-  LadderSeasonPhaseKey,
-  getLadderSeasonPhases,
+  BOUNTY_XP,
+  LONG_DISTANCE_XP_MULTIPLIERS,
   DECISIVE_WIN_MARGIN,
   DECISIVE_WIN_XP_MULTIPLIER,
   getWinStreakXpMultiplier,
@@ -33,7 +32,10 @@ import {
   ccImageEndpoint,
   socialMediaPlatforms,
   ICON_MAP,
+  LADDER_SEASON_PHASE,
+  getLadderSeasonPhases,
 } from "@shared";
+import type { LadderSeasonPhaseKey } from "@shared";
 import { handleSocialPress } from "../../helpers/handleSocialPress";
 import { medalIcons } from "@/rankingMedals";
 import { ladders } from "@/mockImages";
@@ -63,6 +65,7 @@ import {
 } from "./howToPlayConfig";
 import { formatCurrency } from "../../helpers/formatCurrency";
 import { ladderEntrantNoun } from "../../helpers/ladderEntrantNoun";
+import { fillUpStartTarget } from "../../helpers/ladderPhases";
 import {
   getLadderPrizeTable,
   type LadderPrizeRow,
@@ -84,7 +87,8 @@ export type HowToPlayLadder = Pick<
   | "participantCount"
   | "playoffBracketSize"
   | "playoffEntrantCount"
->;
+> &
+  Partial<Pick<Ladder, "startAtEntrants">>;
 
 const SCORING_DETAIL_PAGES = ["cp-boosters", "upsets"];
 
@@ -136,7 +140,7 @@ const HowToPlayFlow: React.FC<HowToPlayFlowProps> = ({
           ladder?.payoutStructure ?? PAYOUT_STRUCTURE.LINEAR,
         )}
         isPaid={(ladder?.entryFee ?? 0) > 0}
-        showSocialFollow={config.showSocialFollow}
+        follow={config.follow}
       />
     ),
   };
@@ -396,6 +400,7 @@ const HowToPlayFlow: React.FC<HowToPlayFlowProps> = ({
               playoffSpots={playoffSpots}
               maxPlayers={maxPlayers}
               isPaid={(ladder?.entryFee ?? 0) > 0}
+              startAtEntrants={fillUpStartTarget(ladder)}
             />
           ),
         },
@@ -1030,26 +1035,30 @@ const seasonPhases = (
   noun: "player" | "team",
   playoffSpots: number,
   isPaid: boolean,
+  startAtEntrants?: number,
 ): SeasonPhase[] =>
-  getLadderSeasonPhases({ noun, playoffSpots, isPaid }).map((phase) => {
-    const completed = phase.key === LADDER_SEASON_PHASE.COMPLETED;
-    return {
-      icon: PHASE_ICONS[phase.key],
-      label: phase.label,
-      length: phase.length,
-      text: phase.text,
-      ...(completed ? { image: ladders[0], gold: true } : {}),
-    };
-  });
+  getLadderSeasonPhases({ noun, playoffSpots, isPaid, startAtEntrants }).map(
+    (phase) => {
+      const completed = phase.key === LADDER_SEASON_PHASE.COMPLETED;
+      return {
+        icon: PHASE_ICONS[phase.key],
+        label: phase.label,
+        length: phase.length,
+        text: phase.text,
+        ...(completed ? { image: ladders[0], gold: true } : {}),
+      };
+    },
+  );
 
 const SeasonPage: React.FC<{
   noun: "player" | "team";
   playoffSpots: number;
   maxPlayers: number;
   isPaid: boolean;
-}> = ({ noun, playoffSpots, maxPlayers, isPaid }) => {
+  startAtEntrants?: number;
+}> = ({ noun, playoffSpots, maxPlayers, isPaid, startAtEntrants }) => {
   const compact = useCompactScreen();
-  const phases = seasonPhases(noun, playoffSpots, isPaid);
+  const phases = seasonPhases(noun, playoffSpots, isPaid, startAtEntrants);
   return (
     <ScrollView
       contentContainerStyle={{
@@ -1239,8 +1248,8 @@ const FinalsPage: React.FC<{
   onInvite?: () => void;
   prizePlaces: number;
   isPaid: boolean;
-  showSocialFollow: boolean;
-}> = ({ onReadRules, onInvite, prizePlaces, isPaid, showSocialFollow }) => {
+  follow: { title: string; text: string };
+}> = ({ onReadRules, onInvite, prizePlaces, isPaid, follow }) => {
   const compact = useCompactScreen();
   const [viewportHeight, setViewportHeight] = useState(0);
   const [contentHeight, setContentHeight] = useState(0);
@@ -1342,41 +1351,30 @@ const FinalsPage: React.FC<{
           ) : null}
         </FinalsActions>
       </Reveal>
-      {showSocialFollow ? (
-        <Reveal order={8} style={{ alignSelf: "stretch" }}>
-          <FollowCard testID="how-to-play-follow-us">
-            <FollowTitle>Don&apos;t miss the launch</FollowTitle>
-            <FootNote>
-              Follow us to hear first when ladders open near you.
-            </FootNote>
-            <FollowIcons>
-              {socialMediaPlatforms.map((platform) => (
-                <TouchableOpacity
-                  key={platform}
-                  onPress={() => handleSocialPress(platform)}
-                  hitSlop={8}
-                  testID={`how-to-play-follow-${platform.toLowerCase()}`}
-                  accessibilityRole="link"
-                  accessibilityLabel={`Follow Court Champs on ${platform}`}
-                >
-                  <Ionicons
-                    name={ICON_MAP[platform as keyof typeof ICON_MAP]}
-                    size={followIconSize}
-                    color="#00A2FF"
-                  />
-                </TouchableOpacity>
-              ))}
-            </FollowIcons>
-          </FollowCard>
-        </Reveal>
-      ) : (
-        <Reveal order={8}>
-          <FootNote>
-            You can also open the rules anytime from the ladder page&apos;s
-            menu.
-          </FootNote>
-        </Reveal>
-      )}
+      <Reveal order={8} style={{ alignSelf: "stretch" }}>
+        <FollowCard testID="how-to-play-follow-us">
+          <FollowTitle>{follow.title}</FollowTitle>
+          <FootNote>{follow.text}</FootNote>
+          <FollowIcons>
+            {socialMediaPlatforms.map((platform) => (
+              <TouchableOpacity
+                key={platform}
+                onPress={() => handleSocialPress(platform)}
+                hitSlop={8}
+                testID={`how-to-play-follow-${platform.toLowerCase()}`}
+                accessibilityRole="link"
+                accessibilityLabel={`Follow Court Champs on ${platform}`}
+              >
+                <Ionicons
+                  name={ICON_MAP[platform as keyof typeof ICON_MAP]}
+                  size={followIconSize}
+                  color="#00A2FF"
+                />
+              </TouchableOpacity>
+            ))}
+          </FollowIcons>
+        </FollowCard>
+      </Reveal>
     </ScrollView>
   );
 };
@@ -1402,6 +1400,12 @@ const winStreakMedal = (streak: number): MedalGuideEntry => ({
   boost: `${getWinStreakXpMultiplier(streak)}×`,
 });
 
+const [LONGEST_DISTANCE] = LONG_DISTANCE_XP_MULTIPLIERS;
+const SHORTEST_DISTANCE =
+  LONG_DISTANCE_XP_MULTIPLIERS[LONG_DISTANCE_XP_MULTIPLIERS.length - 1];
+const [BIGGEST_BOUNTY] = BOUNTY_XP;
+const SMALLEST_BOUNTY = BOUNTY_XP[BOUNTY_XP.length - 1];
+
 const MEDAL_GUIDE: MedalGuideEntry[] = [
   ...WIN_STREAK_MEDALS.map(({ streak }) => winStreakMedal(streak)),
   {
@@ -1409,6 +1413,18 @@ const MEDAL_GUIDE: MedalGuideEntry[] = [
     name: "Assassin",
     how: `Win a game with a ${DECISIVE_WIN_LEAD}`,
     boost: `${DECISIVE_WIN_XP_MULTIPLIER}×`,
+  },
+  {
+    medal: medalIcons.long_distance,
+    name: "Ranger",
+    how: "Travel further to play opponents",
+    boost: `${SHORTEST_DISTANCE.multiplier}–${LONGEST_DISTANCE.multiplier}×`,
+  },
+  {
+    medal: medalIcons.bounty,
+    name: "Bounty",
+    how: "End a match win streak",
+    boost: `${SMALLEST_BOUNTY.xp}–${BIGGEST_BOUNTY.xp}`,
   },
 ];
 
@@ -1430,11 +1446,11 @@ const AchievementMedalsPage: React.FC = () => {
       </Reveal>
       <Reveal order={1}>
         <PageText>
-          Earn bonus CP with medals for win streaks, big wins and long-distance
-          wins.
+          Earn bonus CP for win streaks, big wins, long-distance wins and
+          bounties.
         </PageText>
       </Reveal>
-      <BeatList>
+      <BeatList size="small">
         {MEDAL_GUIDE.map((entry, index) => (
           <Reveal key={entry.name} order={2 + index} from="right">
             <MedalRow>
@@ -1444,7 +1460,9 @@ const AchievementMedalsPage: React.FC = () => {
                 <MedalHow>{entry.how}</MedalHow>
               </MedalInfo>
               <Boost>
-                <BoostValue>{entry.boost}</BoostValue>
+                <BoostValue numberOfLines={1} adjustsFontSizeToFit>
+                  {entry.boost}
+                </BoostValue>
                 <BoostUnit>CP</BoostUnit>
               </Boost>
             </MedalRow>
@@ -1465,7 +1483,7 @@ const MedalRow = styled.View({
   flexDirection: "row",
   alignItems: "center",
   gap: 12,
-  paddingVertical: 7,
+  paddingVertical: 5,
   paddingHorizontal: 12,
   borderRadius: 12,
   backgroundColor: "rgba(255, 255, 255, 0.04)",
@@ -1474,8 +1492,8 @@ const MedalRow = styled.View({
 });
 
 const MedalImage = styled.Image({
-  width: 42,
-  height: 42,
+  width: 36,
+  height: 36,
 });
 
 const MedalInfo = styled.View({
@@ -1498,14 +1516,17 @@ const Boost = styled.View({
   width: 70,
   marginRight: -12,
   alignItems: "center",
-  paddingVertical: 6,
+  paddingVertical: 2,
   borderLeftWidth: 1,
   borderLeftColor: "rgba(255, 255, 255, 0.08)",
 });
 
 const BoostValue = styled.Text({
+  alignSelf: "stretch",
+  paddingHorizontal: 4,
+  textAlign: "center",
   color: "#FFC800",
-  fontSize: 22,
+  fontSize: 19,
   fontWeight: "bold",
 });
 

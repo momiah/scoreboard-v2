@@ -24,9 +24,20 @@ export const FixturePlayerCell = ({ position, player }) => (
 
 export const FixtureTeamColumn = ({ team, position, tournamentType }) => (
   <FixtureTeamContainer>
-    <FixturePlayerCell position={position} player={team?.player1} />
-    {tournamentType === "Doubles" && team?.player2 && (
-      <FixturePlayerCell position={position} player={team?.player2} />
+    {team?.teamName ? (
+      // Doubles ladders name their teams, so a single team-name cell replaces
+      // the two player cells. Leagues/tournaments never set teamName.
+      <FixturePlayerCell
+        position={position}
+        player={{ displayName: team.teamName }}
+      />
+    ) : (
+      <>
+        <FixturePlayerCell position={position} player={team?.player1} />
+        {tournamentType === "Doubles" && (
+          <FixturePlayerCell position={position} player={team?.player2} />
+        )}
+      </>
     )}
   </FixtureTeamContainer>
 );
@@ -39,9 +50,11 @@ export const FixtureScoreDisplay = ({ game, testID }) => {
   const statusLabel =
     approvalStatus === "Scheduled"
       ? "Scheduled"
-      : approvalStatus === "pending" || approvalStatus === "Pending"
-        ? "Pending Approval"
-        : null;
+      : approvalStatus === "disputed"
+        ? "Disputed"
+        : approvalStatus === "pending" || approvalStatus === "Pending"
+          ? "Pending Approval"
+          : null;
 
   return (
     <FixtureResultsContainer>
@@ -51,13 +64,18 @@ export const FixtureScoreDisplay = ({ game, testID }) => {
             {game.team1.score} - {game.team2.score}
           </FixtureScore>
         ) : (
-          <FixtureScore testID={testID && `${testID}-score`}>-</FixtureScore>
+          <FixtureScore testID={testID && `${testID}-score`}>00-00</FixtureScore>
         )}
       </FixtureScoreContainer>
       {statusLabel && (
         <FixtureStatusLabel
           status={approvalStatus}
-          testID={testID && `${testID}-status`}
+          testID={
+            testID &&
+            (approvalStatus === "disputed"
+              ? `${testID}-disputed-pill`
+              : `${testID}-status`)
+          }
         >
           {statusLabel}
         </FixtureStatusLabel>
@@ -81,7 +99,9 @@ export const FixtureScoreDisplay = ({ game, testID }) => {
 export const FixtureGameHeader = ({ game }) => (
   <FixtureGameHeaderContainer>
     <Tag name={`Game ${game.gameNumber}`} bold color="#00A2FF" />
-    <Tag name={`Court ${game.court}`} bold color="#005322ff" />
+    {(game.court ?? "") !== "" && (
+      <Tag name={`Court ${game.court}`} bold color="#005322ff" />
+    )}
   </FixtureGameHeaderContainer>
 );
 
@@ -93,20 +113,20 @@ export const FixtureGameItem = ({
   glowAnim,
   isHighlighted,
   glowColor,
+  locked = false,
   testID,
+  footer,
 }) => {
+  const dimmed =
+    game.approvalStatus === "pending" ||
+    game.approvalStatus === "Pending" ||
+    game.approvalStatus === "disputed";
   return (
     <FixtureGameOuter ref={innerRef}>
       <FixtureGameContainer
         testID={testID}
         onPress={() => onPress(game)}
-        style={{
-          opacity:
-            game.approvalStatus === "pending" ||
-            game.approvalStatus === "Pending"
-              ? 0.6
-              : 1,
-        }}
+        style={{ opacity: locked ? 0.4 : dimmed ? 0.6 : 1 }}
       >
         <FixtureGameHeader game={game} />
         <FixtureTeamVsContainer>
@@ -122,8 +142,14 @@ export const FixtureGameItem = ({
             tournamentType={tournamentType}
           />
         </FixtureTeamVsContainer>
+        {footer}
       </FixtureGameContainer>
-      {isHighlighted && (
+      {locked && (
+        <LockedBadge>
+          <Ionicons name="lock-closed" size={12} color="#9fb8c8" />
+        </LockedBadge>
+      )}
+            {isHighlighted && (
         <GameGlow
           glowAnim={glowAnim}
           color={glowColor}
@@ -333,6 +359,12 @@ const FixtureGameContainer = styled.TouchableOpacity({
   borderColor: "rgb(9, 33, 62)",
   borderRadius: 8,
   backgroundColor: "rgb(3, 16, 31)",
+});
+
+const LockedBadge = styled.View({
+  position: "absolute",
+  top: 8,
+  right: 8,
 });
 
 const VideoIndicator = styled.View({

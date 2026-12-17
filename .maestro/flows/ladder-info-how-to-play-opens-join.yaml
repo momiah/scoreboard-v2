@@ -1,0 +1,66 @@
+appId: com.courtchamp
+onFlowStart:
+  - runFlow: ../login.yaml
+---
+- runFlow:
+    file: ../utilities/playoffs/harness.yaml
+    env:
+      BUTTON: "maestro-seed-join-singles-open"
+- tapOn:
+    id: "tab-competitions"
+- runFlow:
+    when:
+      notVisible:
+        id: "competitions-notifications-button"
+    commands:
+      - tapOn:
+          id: "tab-competitions"
+- tapOn:
+    id: "competitions-notifications-button"
+- extendedWaitUntil:
+    visible: ".*open Maestro Join Singles on Summary.*"
+    timeout: 15000
+- tapOn: ".*open Maestro Join Singles on Summary.*"
+- tapOn: ".*How to Play.*"
+- extendedWaitUntil:
+    visible:
+      id: "how-to-play-dots"
+    timeout: 15000
+- assertVisible:
+    id: "how-to-play-next"
+- tapOn:
+    id: "how-to-play-next"
+- extendedWaitUntil:
+    visible: "Matchmaking, Made Simple"
+    timeout: 10000
+- assertVisible: ".*What.s a ladder\\?.*"
+- assertVisible: ".*What.s Matchmaking\\?.*"
+- assertVisible: ".*Head over to the Match Making tab.*"
+- repeat:
+    while:
+      visible:
+        id: "how-to-play-next"
+    times: 12
+    commands:
+      - tapOn:
+          id: "how-to-play-next"
+      - waitForAnimationToEnd:
+          timeout: 1000
+- assertVisible:
+    id: "how-to-play-join"
+- assertVisible: "Winning the Final"
+- assertVisible:
+    id: "how-to-play-invite-players"
+- assertVisible: "Keep up with the ladder"
+- assertVisible: ".*highlights, results and news of the next season.*"
+- assertNotVisible: "Don.t miss the launch"
+- assertVisible:
+    id: "how-to-play-follow-instagram"
+- assertVisible:
+    id: "how-to-play-follow-tiktok"
+- tapOn:
+    id: "how-to-play-join"
+- extendedWaitUntil:
+    visible:
+      id: "join-ladder-modal"
+    timeout: 10000
