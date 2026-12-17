@@ -1,10 +1,10 @@
 import React from "react";
 import { View } from "react-native";
 import styled from "styled-components/native";
-import { trophies, medals } from "../../mockImages";
 import { useImageLoader } from "../../utils/imageLoader";
 import { CircleSkeleton, TextSkeleton } from "../Skeletons/SkeletonComponents";
 import { COMPETITION_TYPES } from "@shared";
+import { getPlacementIconSet, getPlacementImages } from "../../helpers/placementImages";
 
 type CompetitionType =
   (typeof COMPETITION_TYPES)[keyof typeof COMPETITION_TYPES];
@@ -25,12 +25,14 @@ interface TrophyItemProps {
   imageSource: number;
   statValue: number;
   testID: string;
+  imageTestID: string;
 }
 
 const TrophyItem: React.FC<TrophyItemProps> = ({
   imageSource,
   statValue,
   testID,
+  imageTestID,
 }) => {
   const { imageLoaded, handleImageLoad, handleImageError } = useImageLoader();
 
@@ -38,6 +40,7 @@ const TrophyItem: React.FC<TrophyItemProps> = ({
     <PrizeView>
       <CircleSkeleton show={!imageLoaded} size={60}>
         <PrizeImage
+          testID={imageTestID}
           source={imageSource}
           onLoad={handleImageLoad}
           onError={handleImageError}
@@ -65,8 +68,8 @@ const CompetitionStatsDisplay: React.FC<CompetitionStatsDisplayProps> = ({
   stats,
   competitionType,
 }) => {
-  const images =
-    competitionType === COMPETITION_TYPES.LEAGUE ? trophies : medals;
+  const images = getPlacementImages(competitionType);
+  const iconSet = getPlacementIconSet(competitionType);
 
   return (
     <View style={{ flexDirection: "column" }}>
@@ -77,6 +80,7 @@ const CompetitionStatsDisplay: React.FC<CompetitionStatsDisplayProps> = ({
             imageSource={images[index]}
             statValue={stats?.[key] ?? 0}
             testID={`${competitionType}-stats-${key}`}
+            imageTestID={`${competitionType}-stats-${key}-${iconSet}`}
           />
         ))}
       </PrizeRow>

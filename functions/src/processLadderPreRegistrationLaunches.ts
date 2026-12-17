@@ -13,8 +13,8 @@ import {
   ccImageEndpoint,
   isLadderPreRegistrationDue,
 } from "courtchamps-shared";
-import { sendNotification } from "./helpers/sendNotification";
 import { buildNotification } from "./helpers/buildNotification";
+import { sendNotification } from "./helpers/sendNotification";
 import { MAIL_COLLECTION, MAIL_SENDER_NAMES } from "./sendMail";
 
 const LADDERS_COLLECTION = "ladders";

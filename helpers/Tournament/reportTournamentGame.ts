@@ -23,18 +23,22 @@ type ReportTournamentGameArgs = {
   }) => Promise<unknown>;
 };
 
-export const reportTournamentGame = async ({
+type BuildTournamentGameResultArgs = {
+  game: Game;
+  score1: number;
+  score2: number;
+  tournamentType: string;
+  reporter: UserProfile;
+};
+
+/** The reported game, scored, and the opponents who approve it. */
+export const buildTournamentGameResult = ({
   game,
   score1,
   score2,
   tournamentType,
-  tournamentName,
-  tournamentId,
   reporter,
-  getUserById,
-  sendNotification,
-  updateTournamentGame,
-}: ReportTournamentGameArgs) => {
+}: BuildTournamentGameResultArgs) => {
   const team1: GameTeam = {
     player1: game?.team1?.player1 ?? null,
     player2: game?.team1?.player2 ?? null,
@@ -77,9 +81,35 @@ export const reportTournamentGame = async ({
     team1.player2?.userId,
   ].includes(reporter?.userId);
 
-  const opponentUserIds = isReporterTeam1
-    ? [team2.player1?.userId, team2.player2?.userId].filter(Boolean)
-    : [team1.player1?.userId, team1.player2?.userId].filter(Boolean);
+  const opponentUserIds = (
+    isReporterTeam1
+      ? [team2.player1?.userId, team2.player2?.userId]
+      : [team1.player1?.userId, team1.player2?.userId]
+  ).filter(Boolean) as string[];
+
+  return { gameResult, gamescore, date, team1, team2, opponentUserIds };
+};
+
+export const reportTournamentGame = async ({
+  game,
+  score1,
+  score2,
+  tournamentType,
+  tournamentName,
+  tournamentId,
+  reporter,
+  getUserById,
+  sendNotification,
+  updateTournamentGame,
+}: ReportTournamentGameArgs) => {
+  const { gameResult, gamescore, date, team1, team2, opponentUserIds } =
+    buildTournamentGameResult({
+      game,
+      score1,
+      score2,
+      tournamentType,
+      reporter,
+    });
 
   await updateTournamentGame({
     tournamentId,
@@ -88,7 +118,7 @@ export const reportTournamentGame = async ({
   });
 
   const requestForOpponentApprovals = (await Promise.all(
-    opponentUserIds.map((userId) => getUserById(userId as string)),
+    opponentUserIds.map((userId) => getUserById(userId)),
   )) as Array<{ userId: string; [key: string]: unknown }>;
 
   for (const user of requestForOpponentApprovals) {

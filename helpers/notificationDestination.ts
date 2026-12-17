@@ -1,5 +1,6 @@
 import { CommonActions } from "@react-navigation/native";
 import { notificationTypes } from "@shared";
+import { getPlayoffTieRoute } from "./playoffTieRoute";
 
 type NotificationData = Record<string, unknown> | undefined;
 
@@ -26,6 +27,20 @@ const routeParams = (
       const clubId = value("clubId");
       return clubId ? { clubId } : null;
     }
+    case "Ladder": {
+      const ladderId = value("ladderId");
+      return ladderId
+        ? {
+            ladderId,
+            tab: value("tab") || "Schedule",
+            highlightMatchId: value("matchId"),
+          }
+        : null;
+    }
+    case "GameDisputeScreen": {
+      const disputeId = value("disputeId");
+      return disputeId ? { disputeId, ladderId: value("ladderId") } : null;
+    }
     case "UserProfile": {
       const userId = value("userId");
       return userId ? { userId, tab: value("tab") } : null;
@@ -41,6 +56,8 @@ const routeParams = (
             date: data?.date,
             team1: data?.team1,
             team2: data?.team2,
+            ladderId: data?.ladderId,
+            matchId: data?.matchId,
           }
         : null;
     default:
@@ -56,6 +73,9 @@ export const getNotificationDestination = (
     (entry) => entry.TYPE === type,
   );
   if (!infoEntry) return null;
+  const tieRoute =
+    infoEntry.ROUTE === "Ladder" ? getPlayoffTieRoute(data) : null;
+  if (tieRoute) return { route: tieRoute.name, params: tieRoute.params };
   const params = routeParams(infoEntry.ROUTE, data);
   return params ? { route: infoEntry.ROUTE, params } : null;
 };
@@ -66,6 +86,9 @@ const PUSH_ROUTES = [
   "Club",
   "UserProfile",
   "GameScreen",
+  "Ladder",
+  "PlayoffMatchDetails",
+  "GameDisputeScreen",
 ];
 
 type Dispatcher = {
@@ -74,7 +97,8 @@ type Dispatcher = {
 
 /**
  * Opens what a tapped push notification is about: an information
- * notification opens its competition, club, profile or game; anything that
+ * notification opens its competition, ladder, playoff tie, club, profile or
+ * game; anything that
  * needs an answer (invites, join requests, games to approve) opens the
  * Notifications screen. Both sit above the Competitions list.
  */

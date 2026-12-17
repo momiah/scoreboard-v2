@@ -19,12 +19,20 @@ export const toMomentTimezone = (
 
 export { getGamePlayerIds } from "courtchamps-shared/helpers";
 
-// Counted from the report: a tournament game is created with its fixtures,
-// long before anyone reports it.
-export const isDueForAutoApproval = (game: Game): boolean => {
-  const reportedAt = toMomentTimezone(game.reportedAt ?? game.createdAt);
-  if (!reportedAt.isValid()) return false;
-  const hoursSinceReport = moment.tz(TIMEZONE).diff(reportedAt, "hours", true);
+// Counted from the report (a tournament game is created with its fixtures,
+// long before anyone reports it); a ladder passes the time its game was
+// reported on the match.
+export const isDueForAutoApproval = (
+  game: Game,
+  reportedAt?: admin.firestore.Timestamp | Date | string | null,
+): boolean => {
+  const startedAt = reportedAt ?? game.reportedAt ?? game.createdAt;
+  if (!startedAt) return false;
+  const reportedMoment = toMomentTimezone(startedAt);
+  if (!reportedMoment.isValid()) return false;
+  const hoursSinceReport = moment
+    .tz(TIMEZONE)
+    .diff(reportedMoment, "hours", true);
   return (
     game.approvalStatus?.toLowerCase() === "pending" &&
     hoursSinceReport >= LEAGUE_AUTO_APPROVE_HOURS &&

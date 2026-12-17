@@ -61,6 +61,7 @@ const AddLeagueModal = ({
   // Court state
   const [courtsList, setCourtsList] = useState([]);
   const [courtData, setCourtData] = useState([]);
+  const [courtsLoading, setCourtsLoading] = useState(true);
   const [showSearchCourtModal, setShowSearchCourtModal] = useState(false);
   const [selectedLocation, setSelectedLocation] = useState({});
 
@@ -87,12 +88,18 @@ const AddLeagueModal = ({
   // Load courts on component mount
   useEffect(() => {
     const loadCourts = async () => {
-      const courtData = await getCourts();
+      try {
+        const courtData = await getCourts();
 
-      const formattedCourts = formatCourtDetailsForList(courtData);
+        const formattedCourts = formatCourtDetailsForList(courtData);
 
-      setCourtData(courtData);
-      setCourtsList(formattedCourts);
+        setCourtData(courtData);
+        setCourtsList(formattedCourts);
+      } catch (error) {
+        console.error("Error loading courts:", error);
+      } finally {
+        setCourtsLoading(false);
+      }
     };
     loadCourts();
   }, []);
@@ -348,6 +355,7 @@ const AddLeagueModal = ({
             setCourtData(courtData);
             setCourtsList(formatCourtDetailsForList(courtData));
           }}
+          loading={courtsLoading}
         />
       )}
     </Modal>

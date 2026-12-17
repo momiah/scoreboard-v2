@@ -9,10 +9,11 @@ import {
   isKnockoutComplete,
 } from "courtchamps-shared/helpers";
 import { ScoreboardProfile, Tournament } from "courtchamps-shared/types";
-import { sendNotification } from "./helpers/sendNotification";
 import { buildNotification } from "./helpers/buildNotification";
+import { sendNotification } from "./helpers/sendNotification";
 import { writeClubCompetitionWon } from "./helpers/clubFeed";
 import { notificationTypes } from "courtchamps-shared";
+import { buildPrizeAwardUpdate } from "./helpers/prizeAwards";
 
 const PLACEMENT_SUFFIX = ["st", "nd", "rd", "th"] as const;
 
@@ -117,11 +118,14 @@ const distributeForTournament = async (
         continue;
       }
 
-      tx.update(db.collection("users").doc(userId), {
-        "profileDetail.XP": admin.firestore.FieldValue.increment(prizeXP),
-        [`profileDetail.tournamentStats.${placementKey}`]:
-          admin.firestore.FieldValue.increment(1),
-      });
+      tx.update(
+        db.collection("users").doc(userId),
+        buildPrizeAwardUpdate({
+          cp: prizeXP,
+          statsField: "tournamentStats",
+          place: placementIndex + 1,
+        }),
+      );
 
       notifications.push(
         tournamentPrizeNotification({

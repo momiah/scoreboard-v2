@@ -42,6 +42,41 @@ describe("getNotificationDestination", () => {
   });
 });
 
+describe("ladder notifications", () => {
+  const LADDER = notificationTypes.INFORMATION.LADDER.TYPE;
+
+  it("opens the ladder on its tab, highlighting the match", () => {
+    expect(
+      getNotificationDestination(LADDER, {
+        ladderId: "l-1",
+        tab: "Summary",
+        matchId: "m-1",
+      }),
+    ).toEqual({
+      route: "Ladder",
+      params: { ladderId: "l-1", tab: "Summary", highlightMatchId: "m-1" },
+    });
+  });
+
+  it("opens a playoff tie screen for a notification on the Playoffs tab", () => {
+    expect(
+      pushTarget({
+        type: LADDER,
+        ladderId: "l-1",
+        tieId: "r1-s0",
+        tab: "Playoffs",
+      }),
+    ).toEqual({
+      name: "Competitions",
+      params: {
+        screen: "PlayoffMatchDetails",
+        params: { ladderId: "l-1", tieId: "r1-s0" },
+        initial: false,
+      },
+    });
+  });
+});
+
 describe("openPushNotification", () => {
   it("opens a tournament from its push, above the Competitions list", () => {
     expect(
@@ -72,16 +107,10 @@ describe("openPushNotification", () => {
     }
   });
 
-  it("opens Notifications for an app notice or a screen that is not above Competitions", () => {
+  it("opens Notifications for an app notice", () => {
     expect(
       pushTarget({ type: notificationTypes.INFORMATION.APP.TYPE }).params
         .screen,
-    ).toBe("Notifications");
-    expect(
-      pushTarget({
-        type: notificationTypes.INFORMATION.LADDER.TYPE,
-        ladderId: "x",
-      }).params.screen,
     ).toBe("Notifications");
   });
 });

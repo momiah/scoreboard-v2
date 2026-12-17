@@ -7,6 +7,7 @@ import React, {
   useCallback,
 } from "react";
 import {
+  Alert,
   Image,
   Text,
   TouchableOpacity,
@@ -41,13 +42,15 @@ import AddClubModal from "../../components/Modals/AddClubModal";
 import HomeLeagueSection from "../../components/Home/HomeLeagueSection";
 import HomeTournamentSection from "../../components/Home/HomeTournamentSection";
 import HomeClubsSection from "../../components/Home/HomeClubsSection";
+import HomeLadderSection from "../../components/Home/HomeLadderSection";
+import { LadderContext } from "../../context/LadderContext";
 import { GameVideo } from "@shared/types";
 import { useGameVideoFeed } from "@/hooks/useGameVideoFeed";
 import { isInVideoLoadWindow } from "@/helpers/videoLoadWindow";
 import LadderPreRegistrationBanner from "../../components/Home/LadderPreRegistrationBanner";
+import { backfillLadderPayoutStructure } from "@/devFunctions/backfillLadderPayoutStructure";
 import { useLikeVideo } from "@/hooks/useLikeVideo";
 import { useFocusEffect } from "@react-navigation/native";
-// import { addPlayerToCompetition } from "@/devFunctions/addPlayerToCompetition";
 const MaestroHarness = __DEV__
   ? // eslint-disable-next-line @typescript-eslint/no-require-imports
     require("../../maestro/MaestroHarness").default
@@ -68,6 +71,7 @@ const Home = () => {
     useContext(LeagueContext);
   const { getTopUsers, currentUser, authInitializing } =
     useContext(UserContext);
+  const { fetchUpcomingLadders } = useContext(LadderContext);
 
   // ─── Home State ─────────────────────────────────────────────────────────────
   const [sortedUsers, setSortedUsers] = useState([]);
@@ -205,6 +209,7 @@ const Home = () => {
     fetchUpcomingLeagues();
     fetchUpcomingTournaments();
     fetchUpcomingClubs();
+    fetchUpcomingLadders();
     fetchVideos();
   };
 
@@ -266,12 +271,29 @@ const Home = () => {
           </TouchableOpacity>
         )}
 
+        <TouchableOpacity
+          testID="dev-backfill-ladder-payout-structure"
+          onPress={async () => {
+            try {
+              const result = await backfillLadderPayoutStructure();
+              Alert.alert("Payout structure backfill", JSON.stringify(result));
+            } catch (error) {
+              Alert.alert("Payout structure backfill failed", String(error));
+            }
+          }}
+        >
+          <Text style={{ color: "white", marginVertical: 10 }}>
+            Backfill ladder payout structure
+          </Text>
+        </TouchableOpacity>
         <LadderPreRegistrationBanner />
 
         <HomeLeagueSection
           loading={loading}
           onCreatePress={() => setAddLeagueModalVisible(true)}
         />
+
+        <HomeLadderSection loading={loading} />
 
         <SubHeader
           title="Top Players"

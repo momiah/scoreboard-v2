@@ -23,10 +23,10 @@ onFlowStart:
     id: "tab-competitions"
 - extendedWaitUntil:
     visible:
-      id: "competitions-notifications"
+      id: "competitions-notifications-button"
     timeout: 20000
 - tapOn:
-    id: "competitions-notifications"
+    id: "competitions-notifications-button"
 - extendedWaitUntil:
     visible: ".*${output.edited}.*"
     timeout: 20000

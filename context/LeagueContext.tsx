@@ -32,6 +32,10 @@ import { addPendingInvite } from "../helpers/addPendingInvite";
 import { LeagueContextType } from "./types/LeagueContextType";
 
 import { generateCourtId } from "../helpers/generateCourtId";
+import {
+  canApproveReportedGame,
+  getEffectiveApprovalLimit,
+} from "@shared/helpers";
 import { clubFeed } from "../helpers/clubFeed";
 import { updateClubDetails } from "../helpers/clubs/updateClubDetails";
 import { AppEventsLogger } from "react-native-fbsdk-next";
@@ -76,6 +80,7 @@ import {
 
 import { formatDisplayName } from "@/helpers/formatDisplayName";
 import { getCompetitionConfig } from "@/helpers/getCompetitionConfig";
+import { assertGameTransition } from "@/helpers/assertGameTransition";
 import {
   CompetitionClosedReason,
   competitionClosedMessage,
@@ -626,13 +631,13 @@ const LeagueProvider = ({ children }: { children: ReactNode }) => {
     }
   };
 
-  const getCourts = async () => {
+  const getCourts = useCallback(async () => {
     const snapshot = await getDocs(collection(db, "courts"));
     return snapshot.docs.map((doc) => ({
-      courtId: doc.id,
       ...doc.data(),
+      courtId: doc.id,
     })) as unknown as Court[];
-  };
+  }, []);
 
   const addCourt = async (courtData: Court) => {
     try {
@@ -1568,6 +1573,11 @@ const LeagueProvider = ({ children }: { children: ReactNode }) => {
         return;
       }
 
+      if (!canApproveReportedGame(game, userId)) {
+        console.error("Only a player on the opposing side can decline a game");
+        return;
+      }
+
       const declineLimit = competitionData.declineLimit || 1;
 
       const updatedGame = {
@@ -1709,6 +1719,7 @@ const LeagueProvider = ({ children }: { children: ReactNode }) => {
     message,
     competitionId,
     competitionType = COMPETITION_TYPES.LEAGUE,
+    chatPath,
   }: {
     message: {
       text: string;
@@ -1717,15 +1728,18 @@ const LeagueProvider = ({ children }: { children: ReactNode }) => {
     };
     competitionId: string;
     competitionType?: string;
+    chatPath?: string[];
   }) => {
     const collectionRef =
       competitionType === COMPETITION_TYPES.TOURNAMENT
         ? "tournaments"
         : "leagues";
     try {
-      const messageRef = doc(
-        collection(db, collectionRef, competitionId, "chat"),
-      );
+      const chatCollection =
+        chatPath && chatPath.length > 0
+          ? collection(db, chatPath[0], ...chatPath.slice(1))
+          : collection(db, collectionRef, competitionId, "chat");
+      const messageRef = doc(chatCollection);
       const messageToSend = {
         _id: messageRef.id,
         text: message.text,
@@ -2205,11 +2219,13 @@ const LeagueProvider = ({ children }: { children: ReactNode }) => {
     gameId,
     updatedGame,
     removeGame = false,
+    partialApproval = false,
   }: {
     tournamentId: string;
     gameId: string;
     updatedGame: Game;
     removeGame?: boolean;
+    partialApproval?: boolean;
   }) => {
     try {
       const tournamentRef = doc(db, "tournaments", tournamentId);
@@ -2249,25 +2265,12 @@ const LeagueProvider = ({ children }: { children: ReactNode }) => {
             games: round.games.filter((game: Game) => game.gameId !== gameId),
           }));
         } else {
-          const newStatus = updatedGame.approvalStatus;
-
-          if (
-            (newStatus === "Pending" || newStatus === "pending") &&
-            currentGame.approvalStatus !== "Scheduled"
-          ) {
-            throw new Error(
-              "This game has already been reported. Please refresh to see the latest status.",
-            );
-          }
-
-          if (
-            (newStatus === "approved" || newStatus === "declined") &&
-            currentGame.approvalStatus !== "Pending" &&
-            currentGame.approvalStatus !== "pending" &&
-            currentGame.approvalStatus !== "Scheduled"
-          ) {
-            throw new Error("This game has already been processed.");
-          }
+          assertGameTransition(
+            currentGame.approvalStatus,
+            partialApproval
+              ? notificationTypes.RESPONSE.APPROVED_GAME
+              : updatedGame.approvalStatus,
+          );
 
           updatedFixtures = fixtures.map((round: Fixtures) => ({
             ...round,

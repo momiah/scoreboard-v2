@@ -153,15 +153,23 @@ pairing, so a player must not be able to set an arbitrary location.
 | `ladderEligibility/{ladderId}_{userId}` | Nobody (app) | create, update | Written only by the `verifyLadderEligibility` callable (Admin SDK) after a fresh, unmocked device reading puts the player within the ladder's `eligibilityRadiusMiles` (default `LADDER_ELIGIBILITY_RADIUS_MILES`) of one of its courts. Holds the distance, never coordinates. |
 | same | That player (app) | delete | Own doc only. Used by the Maestro cleanup; deleting it only takes away the player's own permission to join. |
 | `ladders/{ladderId}` | Admin (website ladder form) | create, update | `eligibilityRadiusMiles`: optional positive number, free ladders only. |
-| `ladders/{ladderId}` and `ladderPreRegistrations/{preRegistrationId}` | Admin (website ladder and pre-registration forms) | create, update | `payoutStructure`: required, `"progressive"` or `"linear"` (`PAYOUT_STRUCTURE`). |
+| `ladders/{ladderId}` | Admin (website ladder form) | create, update | `startAtEntrants`: optional whole number, free ladders only, at least `LADDER_MIN_ENTRANTS_TO_START` and at most `maxPlayers`. The season then starts when that many have joined; processLadderPhases (Admin SDK) writes `seasonStartedAt` and the season dates. |
+| `ladders/{ladderId}` and `ladderPreRegistrations/{preRegistrationId}` | Admin (website ladder and pre-registration forms, and the app's dev-only "Backfill ladder payout structure" button) | create, update | `payoutStructure`: required, `"progressive"` or `"linear"` (`PAYOUT_STRUCTURE`). |
 | `ladders/{ladderId}` | A joining player or team member | update | `participantCount` +1, only in the same transaction as the participant/team create above. |
 | `teams/{teamId}` | A team member | update | `ladderIds` (arrayUnion) after joining a ladder. |
+
+## Ladder match posting
+
+| Path | Writer | Operation | Fields / conditions |
+|---|---|---|---|
+| `ladders/{ladderId}/ladderMatches/{matchId}` | A ladder entrant (the poster, or either partner of a doubles team) | create | Built by `buildLadderMatchDocument`, `matchStatus: "posted"`, `createdBy` = the writer. Only once the season has started (`isLadderSeasonStarted`: the ladder has `seasonStartedAt`, or its status is past `registrationOpen`) and before the posting deadline. |
+| same | A ladder entrant who is not in the match | update | Accept: `matchStatus: "accepted"` and the accepter added (`buildAcceptedLadderMatch`). Same season-started condition. |
 
 ## Ladder match reporting
 
 | Path | Writer | Operation | Fields / conditions |
 |---|---|---|---|
-| `ladders/{ladderId}/ladderMatches/{matchId}` | A player in the match | update | Game report/decline/dispute/approve: `games`, `lastUpdated`, and `gameReportedAt.{gameId}` = server timestamp (the clock the auto-approval job ages a game from). Blocked only once playoffs have started (ladder status playoffs, completed or cancelled); play continues after registration closes. |
+| `ladders/{ladderId}/ladderMatches/{matchId}` | A player in the match | update | Game report/decline/dispute/approve: `games` (a scored game carries `cpBreakdown`, each side's CP from the shared scoring), `lastUpdated`, and `gameReportedAt.{gameId}` = server timestamp (the clock the auto-approval job ages a game from). The approval that decides the match also writes `matchStatus: "completed"`, `completedAt` and `matchBonuses` (the distance and each side's bounty the match was played for, from the shared `planLadderGameApproval` / `planDisputeResolution`). Blocked only once playoffs have started (ladder status playoffs, completed or cancelled); play continues after registration closes. |
 
 ## Ladder match cancellation
 
@@ -246,6 +254,19 @@ allow those starting values on create and nothing else.
 
 Players read their own `prizePayouts` records (the app's ladder Summary shows a
 prize under review); admins read all of them.
+
+## Account strikes
+
+A player's account strikes are derived from their upheld `reports` (any
+ladder, last 12 months); nothing new is stored for them. Joining a ladder reads
+the player's own reports (`reports` where `target.userIds` contains them) and
+their `users/{uid}` profile, so rules must let a signed-in player read reports
+that name them.
+
+| Client | Write | Who | Fields |
+|---|---|---|---|
+| Website admin, Reports page | update `users/{uid}` | Admins only (`userRoles`) | `ladderBlockLiftedAt` only (lifts the ladder block: strikes upheld before it stop counting) |
+| Website admin, Reports page | approve a report on a ladder whose standings are final (including finished ladders) | Admins only | same writes as any approval (`reports`, `ladders/{ladderId}/reportCounts`, `users/{uid}.conduct`), but never a walkover |
 
 ## Firebase Storage (`storage.rules`)
 

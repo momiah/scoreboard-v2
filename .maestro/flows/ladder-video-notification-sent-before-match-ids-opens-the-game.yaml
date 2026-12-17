@@ -1,0 +1,9 @@
+appId: com.courtchamp
+onFlowStart:
+  - runFlow: ../login.yaml
+---
+- runFlow:
+    file: ../utilities/playoffs/harness.yaml
+    env:
+      BUTTON: "maestro-seed-ladder-videos-before-match-ids"
+- runFlow: ../utilities/ladders/open-ladder-video-notification.yaml

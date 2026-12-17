@@ -31,15 +31,23 @@ import {
   notificationTypes,
 } from "@shared";
 import {
+  GAME_VIDEO_TYPE,
   GameVideo,
   GameTeam,
   Player,
   NormalizedCompetition,
   Game,
+  LadderMatch,
 } from "@shared/types";
-import { canRespondToGame } from "@shared/helpers";
 import { buildCompetitionConfig } from "@/helpers/getCompetitionConfig";
+import { LADDER_FROZEN_MESSAGE, canApproveReportedGame } from "@shared/helpers";
+import { useLadderPlayFrozen } from "../hooks/useLadderPlayFrozen";
+import { formatDisplayName } from "@/helpers/formatDisplayName";
 import { UserContext } from "../context/UserContext";
+import { LadderContext } from "../context/LadderContext";
+import LobbyTabs from "../components/ladder/LobbyTabs";
+import { GameCpBreakdown } from "../components/ladder/CpBreakdown";
+import { getUserGameCp } from "../helpers/ladderMatchCp";
 import GameVideoCard from "../components/Feed/GameVideoCard";
 import { useLikeVideo } from "../hooks/useLikeVideo";
 import { useGameApproval } from "../hooks/useGameApproval";
@@ -51,6 +59,7 @@ import {
 import ActionPlaceholder from "../components/ActionPlaceholder";
 import { usePendingUpload } from "@/hooks/usePendingUpload";
 import { normalizeCompetitionData } from "@/helpers/normalizeCompetitionData";
+import { buildNotification } from "../helpers/notifications/buildNotification";
 
 type GameScreenParams = {
   GameScreen: {
@@ -62,12 +71,18 @@ type GameScreenParams = {
     date: string;
     team1: GameTeam;
     team2: GameTeam;
+    /** Ladder games live in a match subcollection, addressed by these. */
+    ladderId?: string;
+    matchId?: string;
   };
 };
 
 const VIEWABILITY_CONFIG: ViewabilityConfig = {
   itemVisiblePercentThreshold: 80,
 };
+
+type GameTab = "Videos" | "CP Breakdown";
+const GAME_TABS: GameTab[] = ["Videos", "CP Breakdown"];
 
 const GameScreen: React.FC = () => {
   const navigation = useNavigation();
@@ -81,12 +96,36 @@ const GameScreen: React.FC = () => {
     date,
     team1,
     team2,
+    ladderId: ladderIdParam,
+    matchId: matchIdParam,
   } = route.params;
 
-  const { currentUser } = useContext(UserContext);
+  const { currentUser, sendNotification } = useContext(UserContext);
+  const { approveLadderGame, fetchLadderMatches } = useContext(LadderContext);
   const { likedVideoIds, handleLike, initLikedVideos } = useLikeVideo();
   const { approve, decline, loadingDecision, findGameInCompetition } =
     useGameApproval();
+
+  const isLadder = competitionType === COMPETITION_TYPES.LADDER;
+  const ladderId = isLadder ? (ladderIdParam ?? competitionId) : undefined;
+  const [foundMatchId, setFoundMatchId] = useState<string>();
+  const matchId = matchIdParam ?? foundMatchId;
+
+  useEffect(() => {
+    if (!ladderId || matchIdParam) return;
+    let active = true;
+    fetchLadderMatches(ladderId).then((matches) => {
+      const match = matches.find((m) =>
+        m.games?.some((game) => game.gameId === gameId),
+      );
+      if (active) setFoundMatchId(match?.ladderMatchId);
+    });
+    return () => {
+      active = false;
+    };
+  }, [ladderId, matchIdParam, gameId, fetchLadderMatches]);
+  const [ladderSubmitting, setLadderSubmitting] = useState(false);
+  const [gameTab, setGameTab] = useState<GameTab>("Videos");
 
   const [videos, setVideos] = useState<GameVideo[]>([]);
   const [liveGame, setLiveGame] = useState<Game | null>(null);
@@ -136,22 +175,62 @@ const GameScreen: React.FC = () => {
     liveGame?.approvalStatus === "Pending" ||
     liveGame?.approvalStatus === "pending";
 
-  const showApproval =
-    !!liveGame &&
-    !!currentUser?.userId &&
-    canRespondToGame(liveGame, currentUser.userId);
+  const canActAsApprover = canApproveReportedGame(
+    liveGame,
+    currentUser?.userId,
+  );
+  const showApproval = isParticipant && canActAsApprover && liveGame !== null;
+  const hasApproved = !!liveGame?.approvers?.some(
+    (approver) => approver.userId === currentUser?.userId,
+  );
+  const ladderFrozen = useLadderPlayFrozen(
+    isLadder ? ladderId : undefined,
+    isLadder ? matchId : undefined,
+  );
   const canApprove =
-    showApproval && isPending && !approvalLimitReached && !autoApproved;
+    showApproval &&
+    !ladderFrozen &&
+    isPending &&
+    !approvalLimitReached &&
+    !autoApproved &&
+    !hasApproved;
+  const decisionPending = isLadder ? ladderSubmitting : loadingDecision;
 
   const approvalLabel = approvalLimitReached
     ? "Game approved"
     : autoApproved
       ? "Auto-approved"
-      : "Approve this game?";
+      : hasApproved
+        ? "You approved this game"
+        : ladderFrozen
+          ? LADDER_FROZEN_MESSAGE
+          : "Approve this game?";
 
   // ── Live game subscription ────────────────────────────────────────────────
   useEffect(() => {
     const db = getFirestore();
+
+    // Ladder games live in a match subcollection, not a competition doc.
+    if (isLadder) {
+      if (!ladderId || !matchId) return;
+      const matchRef = doc(db, "ladders", ladderId, "ladderMatches", matchId);
+      const unsubscribe = onSnapshot(
+        matchRef,
+        (snapshot) => {
+          if (!snapshot.exists()) {
+            setLiveGame(null);
+            return;
+          }
+          const match = snapshot.data() as LadderMatch;
+          setLiveGame(match.games?.find((g) => g.gameId === gameId) ?? null);
+        },
+        (error) => {
+          console.error("[GameScreen] Ladder match subscription error:", error);
+        },
+      );
+      return () => unsubscribe();
+    }
+
     const competitionRef = doc(db, config.collectionName, competitionId);
 
     const unsubscribe = onSnapshot(
@@ -176,7 +255,7 @@ const GameScreen: React.FC = () => {
     );
 
     return () => unsubscribe();
-  }, [competitionId, gameId, competitionType]);
+  }, [competitionId, gameId, competitionType, isLadder, ladderId, matchId]);
 
   // ── Real-time video subscription ──────────────────────────────────────────
   useEffect(() => {
@@ -185,6 +264,7 @@ const GameScreen: React.FC = () => {
       collection(db, COLLECTION_NAMES.gameVideos),
       where("gameId", "==", gameId),
       where("videoApproved", "==", true),
+      where("videoType", "==", GAME_VIDEO_TYPE.GAME),
     );
 
     const unsubscribe = onSnapshot(
@@ -235,25 +315,85 @@ const GameScreen: React.FC = () => {
   }, []);
 
   // ── Approval handlers ─────────────────────────────────────────────────────
-  const handleApprove = useCallback(() => {
-    if (!liveGame) return;
+  const handleApprove = useCallback(async () => {
+    if (!liveGame || !currentUser?.userId) return;
+
+    if (isLadder) {
+      if (!ladderId || !matchId) return;
+      setLadderSubmitting(true);
+      const outcome = await approveLadderGame({
+        ladderId,
+        matchId,
+        gameId,
+        userId: currentUser.userId,
+        approver: {
+          userId: currentUser.userId,
+          username: currentUser.username,
+        },
+      });
+      setLadderSubmitting(false);
+      if (outcome.success) {
+        buildNotification({
+          key: "ladderMatch.gameApproved",
+          vars: {
+            name: formatDisplayName(currentUser),
+            ladder: competitionName,
+          },
+          recipientId: liveGame.reporter,
+          senderId: currentUser.userId,
+          type: notificationTypes.INFORMATION.LADDER.TYPE,
+          data: { ladderId, matchId, gameId },
+        }).then(sendNotification);
+      }
+      return;
+    }
+
     approve({
       gameId,
       competitionId,
       senderId: liveGame.reporter,
       notificationType: approvalNotificationType,
     });
-  }, [approve, liveGame, gameId, competitionId, approvalNotificationType]);
+  }, [
+    approve,
+    approveLadderGame,
+    isLadder,
+    ladderId,
+    matchId,
+    currentUser,
+    competitionName,
+    sendNotification,
+    liveGame,
+    gameId,
+    competitionId,
+    approvalNotificationType,
+  ]);
 
   const handleDecline = useCallback(() => {
     if (!liveGame) return;
+
+    // ── Ladder decline (ready to implement) ──────────────────────────────────
+    // Wire this to declineLadderGame (see LadderContext) when the reject flow
+    // is built out; the decline button is disabled for ladder until then.
+    if (isLadder) return;
+
     decline({
       gameId,
       competitionId,
       senderId: liveGame.reporter,
       notificationType: approvalNotificationType,
     });
-  }, [decline, liveGame, gameId, competitionId, approvalNotificationType]);
+  }, [
+    decline,
+    isLadder,
+    liveGame,
+    gameId,
+    competitionId,
+    approvalNotificationType,
+  ]);
+
+  const userCp = isLadder ? getUserGameCp(liveGame, currentUser?.userId) : null;
+  const showCp = !!userCp && gameTab === "CP Breakdown";
 
   // ── Placeholder logic ─────────────────────────────────────────────────────
   const renderPlaceholder = () => {
@@ -274,7 +414,9 @@ const GameScreen: React.FC = () => {
               isUploadingThisGame ? "cloud-upload-outline" : "videocam-outline"
             }
             onPress={() => {
-              if (!isUploadingThisGame) setUploadModalVisible(true);
+              if (!isUploadingThisGame && (!isLadder || matchId)) {
+                setUploadModalVisible(true);
+              }
             }}
             disabled={isUploadingThisGame}
           />
@@ -302,7 +444,7 @@ const GameScreen: React.FC = () => {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: "rgb(3, 16, 31)" }}>
       <FlatList
-        data={videos}
+        data={showCp ? [] : videos}
         keyExtractor={(item) => item.gameId + item.postedBy.userId}
         viewabilityConfigCallbackPairs={viewabilityConfigCallbackPairs.current}
         showsVerticalScrollIndicator={false}
@@ -319,7 +461,10 @@ const GameScreen: React.FC = () => {
           <>
             {/* ── Header ── */}
             <Header>
-              <BackButton onPress={() => navigation.goBack()}>
+              <BackButton
+                testID="game-screen-back"
+                onPress={() => navigation.goBack()}
+              >
                 <Ionicons name="chevron-back" size={24} color="white" />
               </BackButton>
               <CompetitionName numberOfLines={1}>
@@ -333,8 +478,9 @@ const GameScreen: React.FC = () => {
                   </ApprovalLabel>
                   <ApprovalActions>
                     <IconButton
+                      testID="game-screen-decline"
                       variant="decline"
-                      disabled={!canApprove || loadingDecision}
+                      disabled={!canApprove || decisionPending || isLadder}
                       onPress={handleDecline}
                     >
                       <Ionicons name="close" size={15} color="white" />
@@ -342,10 +488,10 @@ const GameScreen: React.FC = () => {
                     <IconButton
                       testID="game-screen-approve"
                       variant="accept"
-                      disabled={!canApprove || loadingDecision}
+                      disabled={!canApprove || decisionPending}
                       onPress={handleApprove}
                     >
-                      {loadingDecision ? (
+                      {decisionPending ? (
                         <ActivityIndicator size="small" color="white" />
                       ) : (
                         <Ionicons name="checkmark" size={15} color="white" />
@@ -376,6 +522,14 @@ const GameScreen: React.FC = () => {
                 />
               </ScoreCard>
             )}
+            {!!userCp && (
+              <LobbyTabs
+                tabs={GAME_TABS}
+                selected={gameTab}
+                onSelect={setGameTab}
+                testIDPrefix="game-screen-tab"
+              />
+            )}
           </>
         }
         renderItem={({ item }) => (
@@ -392,7 +546,9 @@ const GameScreen: React.FC = () => {
           />
         )}
         ListEmptyComponent={
-          isLoading ? (
+          showCp ? (
+            <GameCpBreakdown cp={userCp} />
+          ) : isLoading ? (
             <ActivityIndicator
               size="large"
               color="#00A2FF"
@@ -403,7 +559,9 @@ const GameScreen: React.FC = () => {
           )
         }
         ListFooterComponent={
-          !isLoading && videos.length > 0 ? renderPlaceholder() : null
+          !showCp && !isLoading && videos.length > 0
+            ? renderPlaceholder()
+            : null
         }
       />
 
@@ -419,7 +577,9 @@ const GameScreen: React.FC = () => {
             competitionType as
               | typeof COMPETITION_TYPES.LEAGUE
               | typeof COMPETITION_TYPES.TOURNAMENT
+              | typeof COMPETITION_TYPES.LADDER
           }
+          matchId={matchId}
           gamescore={gamescore}
           date={date}
           teams={{

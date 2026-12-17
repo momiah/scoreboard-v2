@@ -26,8 +26,8 @@ export interface HowToPlayVariantConfig {
   showLadderSize: boolean;
   /** Shows the Achievement Medals and Rank Matters pages. */
   showScoringDetails: boolean;
-  /** Shows the Follow us buttons for Instagram and TikTok on the last page. */
-  showSocialFollow: boolean;
+  /** The follow-us card on the last page, above the social links. */
+  follow: { title: string; text: string };
   /** The cards on the pages whose wording differs between variants. */
   cards: Record<HowToPlayTextPage, HowToPlayCardText[]>;
 }
@@ -80,9 +80,13 @@ export const HOW_TO_PLAY_VARIANTS = {
     intro: true,
     showLadderSize: true,
     showScoringDetails: true,
-    showSocialFollow: false,
+    follow: {
+      title: "Keep up with the ladder",
+      text: "Follow us for highlights, results and news of the next season.",
+    },
     cards: {
       matchmaking: [
+        WHAT_IS_A_LADDER,
         WHAT_IS_MATCHMAKING,
         {
           icon: "enter-outline",
@@ -113,7 +117,10 @@ export const HOW_TO_PLAY_VARIANTS = {
     intro: true,
     showLadderSize: false,
     showScoringDetails: false,
-    showSocialFollow: true,
+    follow: {
+      title: "Don't miss the launch",
+      text: "Follow us to hear first when ladders open near you.",
+    },
     cards: {
       matchmaking: [
         WHAT_IS_A_LADDER,

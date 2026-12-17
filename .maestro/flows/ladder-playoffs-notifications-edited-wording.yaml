@@ -1,0 +1,26 @@
+appId: com.courtchamp
+onFlowStart:
+  - runFlow: ../login.yaml
+---
+# An admin's edited ladder wording is what the player receives, and a ladder
+# notification an admin has switched off is never sent. The edits stay in the
+# app's memory, so live players never get them.
+- runFlow:
+    file: ../utilities/playoffs/seed-stage.yaml
+    env:
+      STAGE: "leg2Posted"
+      SUFFIX: ""
+- runFlow:
+    file: ../utilities/playoffs/harness.yaml
+    env:
+      BUTTON: "maestro-mock-po-notify-edited-templates"
+- runFlow:
+    file: ../utilities/playoffs/open-tie-from-notification.yaml
+    env:
+      NOTIFICATION: ".*Maestro edit: .* gave you more time at.*"
+      TIE: "r1-s1"
+- assertVisible:
+    id: "playoff-match-details"
+- runFlow: ../utilities/playoffs/open-notifications.yaml
+- assertNotVisible: ".*extended your ladder match at.*"
+- assertNotVisible: ".*asked to cancel your ladder match at.*"

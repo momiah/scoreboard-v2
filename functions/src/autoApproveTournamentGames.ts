@@ -38,7 +38,7 @@ export const autoApproveTournamentGames = onSchedule(
         .filter((doc) =>
           ((doc.data() as Tournament).fixtures || [])
             .flatMap((round) => round.games)
-            .some(isDueForAutoApproval),
+            .some((game) => isDueForAutoApproval(game)),
         )
         .map((doc) => doc.ref);
 

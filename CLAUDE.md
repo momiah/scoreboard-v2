@@ -68,8 +68,7 @@ merged (the pinned commit must exist on `main` first).
 
 ## Firestore security rules
 
-Before any security-rules work, read `docs/firestore-access-requirements.md`
-(on `main`, until the ladder branches bring it: `docs/ladder-pre-registration-access.md`):
+Before any security-rules work, read `docs/firestore-access-requirements.md`:
 it lists every client write (app and website) the rules must keep allowing,
 with who may write which fields. When a feature adds a new client write to
 Firestore, add a row there in the same change.

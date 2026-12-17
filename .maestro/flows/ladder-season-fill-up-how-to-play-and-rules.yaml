@@ -1,0 +1,40 @@
+appId: com.courtchamp
+onFlowStart:
+  - runFlow: ../login.yaml
+---
+# On a fill-up ladder, How to Play's season page and the Ladder Rules say play
+# starts as soon as the start target has joined, with no start date.
+- runFlow:
+    file: ../utilities/season/open-from-notification.yaml
+    env:
+      BUTTON: "maestro-seed-season-start-fill-up"
+      NOTIFICATION: ".*open Copenhagen Men's Singles on Summary.*"
+- tapOn: ".*How to Play.*"
+- extendedWaitUntil:
+    visible:
+      id: "how-to-play-dots"
+    timeout: 15000
+- repeat:
+    while:
+      notVisible: ".*Play starts as soon as 512 players have joined.*"
+    times: 12
+    commands:
+      - tapOn:
+          id: "how-to-play-next"
+      - waitForAnimationToEnd:
+          timeout: 1000
+- assertVisible: ".*Play starts as soon as 512 players have joined. There's no deadline: the ladder waits until it fills.*"
+- assertVisible: "Until 512 join"
+- tapOn:
+    id: "how-to-play-close"
+- tapOn:
+    id: "ladder-burger"
+- tapOn:
+    id: "ladder-menu-LadderRules"
+- extendedWaitUntil:
+    visible: "Ladder Rules"
+    timeout: 10000
+- scrollUntilVisible:
+    element: ".*Matches open as soon as 512 players have joined. There is no start date: the ladder waits until it fills.*"
+    direction: DOWN
+- assertNotVisible: ".*the season start moves back.*"

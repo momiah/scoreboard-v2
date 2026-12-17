@@ -49,7 +49,7 @@ onFlowStart:
 - tapOn:
     id: "tab-competitions"
 - tapOn:
-    id: "competitions-notifications"
+    id: "competitions-notifications-button"
 - extendedWaitUntil:
     visible: ".*Your request to join Maestro Olive's Club was accepted!.*"
     timeout: 20000

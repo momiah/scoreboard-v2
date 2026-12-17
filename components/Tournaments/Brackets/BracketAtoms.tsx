@@ -1,7 +1,7 @@
 // components/Tournament/Brackets/BracketAtoms.tsx
 import React from "react";
 import styled from "styled-components/native";
-import { Dimensions } from "react-native";
+import { Dimensions, View } from "react-native";
 import Tag from "../../Tag";
 import { Game, GameTeam } from "@shared/types";
 
@@ -68,12 +68,14 @@ export const BracketGameCard = ({
   tournamentType,
   shell,
   onPress,
+  testID,
 }: {
   game: Game;
   label?: string | null;
   tournamentType: string;
   shell: boolean;
   onPress: () => void;
+  testID?: string;
 }) => {
   const status = game?.approvalStatus;
   const statusKey = typeof status === "string" ? status.toLowerCase() : null;
@@ -87,30 +89,32 @@ export const BracketGameCard = ({
           : null;
 
   return (
-    <CardPressable
-      testID={`fixture-game-${game.gameNumber}`}
-      shell={shell}
-      disabled={shell}
-      onPress={onPress}
-    >
-      <CardHeader game={game} label={label} />
-      <Divider />
-      <BodyRow>
-        <TeamsColumn>
-          <TeamRow team={game.team1} tournamentType={tournamentType} />
-          <TeamSeparator />
-          <TeamRow team={game.team2} tournamentType={tournamentType} />
-        </TeamsColumn>
-        {statusLabel && (
-          <StatusPillWrapper>
-            <StatusPill status={statusLabel as string}>
-              {statusLabel}
-            </StatusPill>
-          </StatusPillWrapper>
-        )}
-        <ScoreSection game={game} />
-      </BodyRow>
-    </CardPressable>
+    <View testID={testID}>
+      <CardPressable
+        testID={`fixture-game-${game.gameNumber}`}
+        shell={shell}
+        disabled={shell}
+        onPress={onPress}
+      >
+        <CardHeader game={game} label={label} />
+        <Divider />
+        <BodyRow>
+          <TeamsColumn>
+            <TeamRow team={game.team1} tournamentType={tournamentType} />
+            <TeamSeparator />
+            <TeamRow team={game.team2} tournamentType={tournamentType} />
+          </TeamsColumn>
+          {statusLabel && (
+            <StatusPillWrapper>
+              <StatusPill status={statusLabel as string}>
+                {statusLabel}
+              </StatusPill>
+            </StatusPillWrapper>
+          )}
+          <ScoreSection game={game} />
+        </BodyRow>
+      </CardPressable>
+    </View>
   );
 };
 
