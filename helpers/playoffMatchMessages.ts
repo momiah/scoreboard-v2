@@ -15,7 +15,7 @@ const AUTO_ACCEPT_NOTICE = `It's accepted automatically if you don't reply withi
 export const playoffMatchLabel = (match: LabelledMatch): string =>
   `playoff match ${match.playoffLeg ?? ""} at ${match.court?.courtName ?? "your court"}, ${formatMatchSlot(match)}`;
 
-/** The wording of every notification the playoff match scheduling sends, in one place. */
+/** The catalogue key and vars of every notification the playoff match scheduling sends, in one place. */
 export const playoffMatchMessages = {
   arranged: (
     name: string,
@@ -24,22 +24,43 @@ export const playoffMatchMessages = {
         LadderMatch,
         "matchStatus" | "playoffTieId" | "scheduleDeclines" | "playNow"
       >,
-  ) =>
-    `${name} arranged ${playoffMatchLabel(match)}. ${
-      canDeclineLadderPlayoffMatch(match)
+  ) => ({
+    key: "ladderPlayoffs.matchArranged" as const,
+    vars: {
+      name,
+      match: playoffMatchLabel(match),
+      answerPrompt: canDeclineLadderPlayoffMatch(match)
         ? "Open it to accept or decline."
-        : "Open it to accept."
-    } ${AUTO_ACCEPT_NOTICE}`,
-  arrangedByPartner: (name: string, match: LabelledMatch) =>
-    `Your partner ${name} arranged ${playoffMatchLabel(match)}.`,
-  accepted: (name: string, match: LabelledMatch) =>
-    `${name} accepted ${playoffMatchLabel(match)}.`,
-  declined: (name: string, match: LabelledMatch) =>
-    `${name} can't make ${playoffMatchLabel(match)}. Arrange another time.`,
-  answeredByPartner: (name: string, match: LabelledMatch, accept: boolean) =>
-    `Your partner ${name} ${accept ? "accepted" : "declined"} ${playoffMatchLabel(match)}.`,
-  playNowOffer: (name: string, courtName: string | undefined) =>
-    `${name} wants to play match 2 now at ${courtName ?? "your court"}. Open the game to accept or decline.`,
-  playNowOfferByPartner: (name: string, courtName: string | undefined) =>
-    `Your partner ${name} offered to play match 2 now at ${courtName ?? "your court"}.`,
+        : "Open it to accept.",
+      autoAcceptNotice: AUTO_ACCEPT_NOTICE,
+    },
+  }),
+  arrangedByPartner: (name: string, match: LabelledMatch) => ({
+    key: "ladderPlayoffs.matchArrangedByPartner" as const,
+    vars: { name, match: playoffMatchLabel(match) },
+  }),
+  accepted: (name: string, match: LabelledMatch) => ({
+    key: "ladderPlayoffs.matchAccepted" as const,
+    vars: { name, match: playoffMatchLabel(match) },
+  }),
+  declined: (name: string, match: LabelledMatch) => ({
+    key: "ladderPlayoffs.matchDeclined" as const,
+    vars: { name, match: playoffMatchLabel(match) },
+  }),
+  answeredByPartner: (name: string, match: LabelledMatch, accept: boolean) => ({
+    key: "ladderPlayoffs.matchAnsweredByPartner" as const,
+    vars: {
+      name,
+      answer: accept ? "accepted" : "declined",
+      match: playoffMatchLabel(match),
+    },
+  }),
+  playNowOffer: (name: string, courtName: string | undefined) => ({
+    key: "ladderPlayoffs.playNowOffer" as const,
+    vars: { name, court: courtName ?? "your court" },
+  }),
+  playNowOfferByPartner: (name: string, courtName: string | undefined) => ({
+    key: "ladderPlayoffs.playNowOfferByPartner" as const,
+    vars: { name, court: courtName ?? "your court" },
+  }),
 };

@@ -3,10 +3,9 @@ import React, {
   useContext,
   useEffect,
   useMemo,
-  useRef,
   useState,
 } from "react";
-import { Animated } from "react-native";
+import type { View } from "react-native";
 import { useFocusEffect, useNavigation } from "@react-navigation/native";
 import type { NavigationProp, ParamListBase } from "@react-navigation/native";
 import styled from "styled-components/native";
@@ -15,7 +14,10 @@ import type { Ladder, LadderMatch, LadderPlayoffTie } from "@shared/types";
 
 import { UserContext } from "../../../../context/UserContext";
 import { LadderContext } from "../../../../context/LadderContext";
-import { getMyScheduleMatches } from "../../../../helpers/ladderScheduleMatches";
+import {
+  getMyScheduleMatches,
+  sortScheduleMatches,
+} from "../../../../helpers/ladderScheduleMatches";
 import {
   ALL_DAYS_KEY,
   buildScheduleDayTabs,
@@ -23,15 +25,23 @@ import {
   todayDayKey,
 } from "../../../../helpers/ladderDayTabs";
 import MatchCard from "../../../../components/ladder/MatchCard";
+import { useLadderMatchBonuses } from "../../../../hooks/useLadderMatchBonuses";
 import ActionPlaceholder from "../../../../components/ActionPlaceholder";
 import { findUserPlayoffTie } from "../../../../helpers/ladderPlayoffTies";
 import LineTabs from "../../../../components/LineTabs";
-import GameGlow, { runGlow } from "../../../../components/GameCardGlow";
+import GameGlow from "../../../../components/GameCardGlow";
+import { useFixturesScrollToGame } from "../../../../components/Tournaments/Fixtures/useFixturesScrollToGame";
+import {
+  LADDER_PENDING_GLOW,
+  LADDER_PLAYABLE_GLOW,
+  getLadderMatchTargetGame,
+} from "../../../../helpers/ladderCompetitionEntry";
 import { SkeletonWrapper } from "../../../../components/Skeletons/SkeletonComponents";
 
 interface ScheduleProps {
   ladder: Ladder;
   highlightMatchId?: string;
+  highlightColor?: string;
   onOpenPlayoffs?: () => void;
 }
 
@@ -40,6 +50,7 @@ const SKELETON_ROWS = [0, 1, 2];
 const Schedule: React.FC<ScheduleProps> = ({
   ladder,
   highlightMatchId,
+  highlightColor = LADDER_PLAYABLE_GLOW,
   onOpenPlayoffs,
 }) => {
   const navigation = useNavigation<NavigationProp<ParamListBase>>();
@@ -50,19 +61,17 @@ const Schedule: React.FC<ScheduleProps> = ({
 
   const [matches, setMatches] = useState<LadderMatch[]>([]);
   const [loading, setLoading] = useState(true);
-  const [glowMatchId, setGlowMatchId] = useState<string | null>(null);
   const [selectedDay, setSelectedDay] = useState<string>(ALL_DAYS_KEY);
 
   const dayTabs = useMemo(() => buildScheduleDayTabs(matches), [matches]);
   const todayKey = useMemo(() => todayDayKey(), []);
   const visibleMatches = useMemo(
-    () => filterMatchesByDay(matches, selectedDay),
+    () => sortScheduleMatches(filterMatchesByDay(matches, selectedDay)),
     [matches, selectedDay],
   );
 
   const userId = currentUser?.userId;
-  const glowAnim = useRef(new Animated.Value(0)).current;
-  const glowedFor = useRef<string | null>(null);
+  const bonusesFor = useLadderMatchBonuses(ladder, userId);
 
   useFocusEffect(
     useCallback(() => {
@@ -86,18 +95,12 @@ const Schedule: React.FC<ScheduleProps> = ({
     }, [fetchLadderMatches, ladder.ladderId, userId]),
   );
 
-  useEffect(() => {
-    if (
-      !highlightMatchId ||
-      glowedFor.current === highlightMatchId ||
-      !matches.some((m) => m.ladderMatchId === highlightMatchId)
-    ) {
-      return;
-    }
-    glowedFor.current = highlightMatchId;
-    setGlowMatchId(highlightMatchId);
-    runGlow(glowAnim, () => setGlowMatchId(null));
-  }, [highlightMatchId, matches, glowAnim]);
+  const {
+    scrollRef,
+    gameRefs: cardRefs,
+    highlightedGameId: glowMatchId,
+    glowAnim,
+  } = useFixturesScrollToGame(loading ? undefined : highlightMatchId);
 
   useEffect(
     () =>
@@ -124,12 +127,17 @@ const Schedule: React.FC<ScheduleProps> = ({
   ) : null;
 
   const handleOpenMatch = (match: LadderMatch) => {
+    const targetGame = getLadderMatchTargetGame(match, userId ?? "");
     navigation.navigate("MatchDetails", {
       ladderId: ladder.ladderId,
       matchId: match.ladderMatchId,
       match,
       ladderType: ladder.ladderType,
       ladderName: ladder.name,
+      highlightGameId: targetGame?.id,
+      highlightColor: targetGame?.awaitingApproval
+        ? LADDER_PENDING_GLOW
+        : LADDER_PLAYABLE_GLOW,
     });
   };
 
@@ -188,21 +196,29 @@ const Schedule: React.FC<ScheduleProps> = ({
         </DayTabsWrap>
       </TabsRow>
       <ListScroll
+        ref={scrollRef}
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{ gap: 12, paddingBottom: 20 }}
       >
         {playoffCard}
         {visibleMatches.map((match) => (
-          <CardWrap key={match.ladderMatchId}>
+          <CardWrap
+            key={match.ladderMatchId}
+            ref={(node: View | null) => {
+              if (node) cardRefs.current[match.ladderMatchId] = node;
+              else delete cardRefs.current[match.ladderMatchId];
+            }}
+          >
             <MatchCard
               testID={`schedule-card-${match.ladderMatchId}`}
               match={match}
               onPress={handleOpenMatch}
               currentUserId={userId}
               showProgress
+              bonuses={bonusesFor(match)}
             />
             {glowMatchId === match.ladderMatchId && (
-              <GameGlow glowAnim={glowAnim} color="#00A2FF" />
+              <GameGlow glowAnim={glowAnim} color={highlightColor} />
             )}
           </CardWrap>
         ))}

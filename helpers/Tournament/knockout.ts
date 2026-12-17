@@ -1,41 +1,46 @@
-import { generateKnockoutBrackets as generateSharedKnockoutBrackets } from "@shared/helpers";
-import type {
-  KnockoutBracketResult,
-  KnockoutBracketTeam,
-} from "@shared/helpers";
+import { maxPlayers } from "@shared";
+import { generateKnockoutBrackets, isKnockoutBracketSize } from "@shared/helpers";
+import { Game, GameTeam } from "@shared/types";
 import { generateUniqueGameId } from "../generateUniqueId";
 
-const VALID_KNOCKOUT_TEAM_COUNTS = [4, 8, 16, 32] as const;
-const VALID_KNOCKOUT_PLAYER_COUNTS = [8, 16, 32, 64] as const;
+const MIN_KNOCKOUT_SIDES = 4;
 
-export const generateKnockoutBrackets = ({
+export const knockoutSideCounts = (tournamentType: string): number[] => {
+  const playersPerSide = tournamentType === "Singles" ? 1 : 2;
+  const largest = Math.max(...maxPlayers) / playersPerSide;
+  const counts: number[] = [];
+  for (let sides = MIN_KNOCKOUT_SIDES; sides <= largest; sides *= 2) {
+    counts.push(sides);
+  }
+  return counts;
+};
+
+export const knockoutEntrantError = (
+  tournamentType: string,
+  numberOfParticipants: number,
+): string | null => {
+  if (numberOfParticipants % 2 !== 0) {
+    return "Please ensure an even number of participants.";
+  }
+  const isSingles = tournamentType === "Singles";
+  const sides = isSingles ? numberOfParticipants : numberOfParticipants / 2;
+  if (sides >= MIN_KNOCKOUT_SIDES && isKnockoutBracketSize(sides)) return null;
+  const unit = isSingles ? "players" : "teams";
+  return `Knockout tournaments need ${knockoutSideCounts(tournamentType).join(", ")} ${unit}. You currently have ${sides}.`;
+};
+
+export const generateTournamentKnockoutBrackets = ({
   teams,
   numberOfCourts,
   competitionId,
 }: {
-  teams: KnockoutBracketTeam[];
+  teams: Pick<GameTeam, "player1" | "player2">[];
   numberOfCourts: number;
   competitionId: string;
-}): KnockoutBracketResult => {
-  const totalTeams = teams.length;
-  const isValidTeamCount = VALID_KNOCKOUT_TEAM_COUNTS.includes(
-    totalTeams as (typeof VALID_KNOCKOUT_TEAM_COUNTS)[number],
-  );
-
-  if (!isValidTeamCount) {
-    throw new Error(
-      `Knockout brackets require ${VALID_KNOCKOUT_PLAYER_COUNTS.join(
-        ", ",
-      )} players (${VALID_KNOCKOUT_TEAM_COUNTS.join(
-        ", ",
-      )} teams). Received ${totalTeams} teams.`,
-    );
-  }
-
-  return generateSharedKnockoutBrackets({
+}) =>
+  generateKnockoutBrackets({
     teams,
     numberOfCourts,
-    createGameId: (existingGames) =>
+    createGameId: (existingGames: Game[]) =>
       generateUniqueGameId({ existingGames, competitionId }),
   });
-};

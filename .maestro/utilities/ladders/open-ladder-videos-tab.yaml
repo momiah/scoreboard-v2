@@ -1,0 +1,15 @@
+appId: com.courtchamp
+---
+- runFlow: open-videos-ladder-schedule.yaml
+- repeat:
+    while:
+      notVisible:
+        id: "ladder-tab-Videos"
+    times: 3
+    commands:
+      - swipe:
+          from:
+            id: "ladder-tab-Schedule"
+          direction: LEFT
+- tapOn:
+    id: "ladder-tab-Videos"

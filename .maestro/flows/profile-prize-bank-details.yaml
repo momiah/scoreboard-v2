@@ -8,7 +8,7 @@ onFlowStart:
 - tapOn:
     id: "tab-profile"
 - tapOn:
-    id: "profile-menu-button"
+    id: "profile-menu"
 - tapOn:
     id: "profile-menu-PrizeBankDetails"
 - extendedWaitUntil:

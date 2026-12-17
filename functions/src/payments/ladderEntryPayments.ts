@@ -299,8 +299,8 @@ const notifyPartnersToPay = async ({
     kind: remindedAt
       ? `team-entry-reminder-${payment.paymentIntentId}-${remindedAt.getTime()}`
       : `team-entry-${payment.paymentIntentId}`,
-    title: remindedAt ? "Your team is waiting for you" : "Pay your share to join",
-    message: `${name} paid their share to enter ${ladderName}. Pay yours to join the ladder together.`,
+    key: remindedAt ? "ladderEntry.partnerReminder" : "ladderEntry.partnerPaid",
+    vars: { partner: name, ladder: ladderName },
     tab: "Summary",
     data: {
       action: LADDER_TEAM_ENTRY_NOTIFICATION_ACTION,
@@ -559,17 +559,28 @@ export const withdrawLadderTeamEntry = async ({
   const name = await playerName(db, userId);
   const ladderName = ladder.name ?? "the ladder";
   const others = payments[0].playerIds.filter((playerId) => playerId !== userId);
-  await notifyLadderPlayers({
+  const withdrawn = {
     userIds: others,
     ladder: { ladderId },
     kind: `team-entry-withdrawn-${teamKey}-${now.getTime()}`,
-    title: cancelling ? "Team entry cancelled" : "Your partner declined",
-    message: cancelling
-      ? `${name} cancelled your team's entry to ${ladderName}. Nothing was taken from you.`
-      : `${name} won't be entering ${ladderName}, so your ${formatCurrency(refunded, payments[0].currencyType)} has been refunded.`,
     tab: "Summary",
     data: { action: LADDER_TEAM_ENTRY_NOTIFICATION_ACTION, teamKey, teamId: payments[0].teamId ?? null },
-  });
+  };
+  await (cancelling
+    ? notifyLadderPlayers({
+        ...withdrawn,
+        key: "ladderEntry.cancelled",
+        vars: { partner: name, ladder: ladderName },
+      })
+    : notifyLadderPlayers({
+        ...withdrawn,
+        key: "ladderEntry.partnerDeclined",
+        vars: {
+          partner: name,
+          ladder: ladderName,
+          amount: formatCurrency(refunded, payments[0].currencyType),
+        },
+      }));
   return { refunded: cancelling ? refunded : 0 };
 };
 

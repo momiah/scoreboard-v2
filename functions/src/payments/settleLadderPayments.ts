@@ -103,8 +103,8 @@ export const refundUnjoinedLadderEntries = async ({
           userIds: [payment.payerId],
           ladder: { ladderId: payment.ladderId },
           kind: `team-entry-expired-${payment.paymentIntentId}`,
-          title: "Your partner didn't pay",
-          message: `Your partner didn't pay their share before ${ladder?.name ?? "the ladder"} closed to new teams, so your ${formatCurrency(amount, payment.currencyType)} has been refunded.`,
+          key: "ladderEntry.partnerDidNotPay",
+          vars: { ladder: ladder?.name ?? "the ladder", amount: formatCurrency(amount, payment.currencyType) },
           tab: "Summary",
         });
         refunded += 1;

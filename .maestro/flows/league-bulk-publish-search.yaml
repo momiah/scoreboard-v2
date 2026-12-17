@@ -1,0 +1,68 @@
+# League, Singles: with games entered in Bulk Publish Games, the admin searches
+# a player and sees only that player's games, adds a second player to narrow it
+# to the games both played (together or against each other), clears the first
+# search (the second moves up) and the search itself. Publishing while a search
+# hides some games still publishes every pending game.
+appId: com.courtchamp
+onFlowStart:
+  - runFlow: ../login.yaml
+onFlowComplete:
+  - runFlow: ../utilities/cleanup-test-data.yaml
+---
+- runFlow:
+    file: ../utilities/leagues/seed.yaml
+    env:
+      SCENARIO: "bulkSingles"
+- evalScript: ${output.total = output.games.length}
+- evalScript: ${output.f1Count = output.games.filter((g) => g.team1.concat(g.team2).includes(output.ids.f1)).length}
+- evalScript: ${output.f2Count = output.games.filter((g) => g.team1.concat(g.team2).includes(output.ids.f2)).length}
+- evalScript: ${output.pairCount = output.games.filter((g) => g.team1.concat(g.team2).includes(output.ids.f1) && g.team1.concat(g.team2).includes(output.ids.f2)).length}
+- assertTrue: ${output.pairCount > 0 && output.pairCount < output.f1Count && output.f1Count < output.total}
+- runFlow: ../utilities/leagues/bulk-enter.yaml
+- assertNotVisible:
+    id: "bulk-player-search-count"
+- runFlow:
+    file: ../utilities/bulk-player-search.yaml
+    env:
+      FIELD: "bulk-player-search"
+      TEXT: ${output.fullNames.f1}
+- assertVisible: "Showing ${output.f1Count} of ${output.total} games"
+- assertNotVisible: "${output.fullNames.f3.split(' ')[0]}.*"
+- runFlow:
+    file: ../utilities/bulk-player-search.yaml
+    env:
+      FIELD: "bulk-player-search-second"
+      TEXT: ${output.fullNames.f2}
+- assertVisible: "Showing ${output.pairCount} of ${output.total} games"
+- tapOn:
+    id: "bulk-player-search-clear"
+- assertVisible: "Showing ${output.f2Count} of ${output.total} games"
+- assertNotVisible:
+    id: "bulk-player-search-second-clear"
+- tapOn:
+    id: "bulk-player-search-clear"
+- assertNotVisible:
+    id: "bulk-player-search-count"
+- runFlow:
+    file: ../utilities/bulk-player-search.yaml
+    env:
+      FIELD: "bulk-player-search"
+      TEXT: ${output.fullNames.f1}
+- assertVisible: "Showing ${output.f1Count} of ${output.total} games"
+- assertVisible: "Publish ${output.total} Games"
+- tapOn:
+    id: "bulk-league-publish"
+- tapOn: "Publish"
+- extendedWaitUntil:
+    visible: "Successfully published ${output.total} games!"
+    timeout: 60000
+- tapOn: "Close"
+- waitForAnimationToEnd
+- tapOn:
+    id: "tab-home"
+- runFlow:
+    file: ../utilities/harness.yaml
+    env:
+      BUTTON: "maestro-league-check-results"
+- runFlow: ../utilities/leagues/expect.yaml
+- assertTrue: ${output.exp.published === output.exp.numberOfGames}

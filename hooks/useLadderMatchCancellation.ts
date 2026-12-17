@@ -96,7 +96,13 @@ export const useLadderMatchCancellation = () => {
                 showBottomToast("Cancellation request sent", "success");
                 await notify(
                   outcome.notifyUserIds,
-                  `${formatDisplayName(currentUser)} asked to cancel your ladder match at ${courtName(args.match)}`,
+                  {
+                    key: "ladderMatch.cancelRequested",
+                    vars: {
+                      name: formatDisplayName(currentUser),
+                      court: courtName(args.match),
+                    },
+                  },
                   args,
                 );
                 args.onDone?.();
@@ -113,7 +119,13 @@ export const useLadderMatchCancellation = () => {
         ],
       );
     },
-    [currentUser, notify, requestLadderMatchCancellation, showBottomToast, userId],
+    [
+      currentUser,
+      notify,
+      requestLadderMatchCancellation,
+      showBottomToast,
+      userId,
+    ],
   );
 
   const respondToCancellation = useCallback(
@@ -130,13 +142,21 @@ export const useLadderMatchCancellation = () => {
           args.accept ? "Match cancelled" : "Cancellation declined",
           "success",
         );
-        await notify(
-          outcome.notifyUserIds,
-          args.accept
-            ? `${formatDisplayName(currentUser)} agreed to cancel your ladder match at ${courtName(args.match)}`
-            : `${formatDisplayName(currentUser)} declined to cancel your ladder match at ${courtName(args.match)}. The match goes ahead.`,
-          args,
-        );
+        const answer = {
+          name: formatDisplayName(currentUser),
+          court: courtName(args.match),
+        };
+        await (args.accept
+          ? notify(
+              outcome.notifyUserIds,
+              { key: "ladderMatch.cancelAccepted", vars: answer },
+              args,
+            )
+          : notify(
+              outcome.notifyUserIds,
+              { key: "ladderMatch.cancelDeclined", vars: answer },
+              args,
+            ));
         args.onDone?.();
         return;
       }
@@ -147,7 +167,13 @@ export const useLadderMatchCancellation = () => {
         "error",
       );
     },
-    [currentUser, notify, respondToLadderMatchCancellation, showBottomToast, userId],
+    [
+      currentUser,
+      notify,
+      respondToLadderMatchCancellation,
+      showBottomToast,
+      userId,
+    ],
   );
 
   const confirmAcceptCancellation = useCallback(

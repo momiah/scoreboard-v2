@@ -20,6 +20,7 @@ import {
   COMPETITION_TYPES,
   notificationTypes,
 } from "courtchamps-shared";
+import { buildNotification } from "./helpers/buildNotification";
 import { sendNotification } from "./helpers/sendNotification";
 
 const R2_ACCOUNT_ID = defineSecret("R2_ACCOUNT_ID");
@@ -255,6 +256,7 @@ export const updateGameVideoUrl = functions.https.onCall(
       ...(videoLength !== undefined ? { videoLength } : {}),
       videoType,
       ...(isDispute ? { videoId: docId } : {}),
+      ...(isLadder && matchId ? { matchId } : {}),
       playerIds: [
         teams.team1?.player1?.userId,
         teams.team1?.player2?.userId,
@@ -349,20 +351,18 @@ export const updateGameVideoUrl = functions.https.onCall(
       date,
       team1: teams.team1,
       team2: teams.team2,
+      ...(isLadder && matchId ? { ladderId: competitionId, matchId } : {}),
     };
 
     await Promise.all(
       (isDispute ? [] : playerUserIds).map((userId) =>
-        sendNotification({
-          createdAt: new Date(),
-          type: notificationTypes.INFORMATION.GAME_VIDEO.TYPE,
-          message: `${postedBy.firstName} uploaded a video for your game in ${competitionName}`,
-          isRead: false,
-          senderId: postedBy.userId,
+        buildNotification({
+          key: "video.uploaded",
+          vars: { name: postedBy.firstName, competition: competitionName },
           recipientId: userId,
+          senderId: postedBy.userId,
           data: notificationData,
-          response: "",
-        }),
+        }).then(sendNotification),
       ),
     );
 

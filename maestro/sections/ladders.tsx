@@ -3,6 +3,7 @@ import { View } from "react-native";
 import type { UserProfile } from "@shared/types";
 import { LADDER_STATUS } from "@shared";
 import { SeedButton } from "../harness/HarnessButton";
+import { seedCompetitionsLadder } from "../seeds/seedCompetitionsLadder";
 import type { HarnessSection } from "./types";
 import {
   seedRejectGameFlow,
@@ -22,6 +23,10 @@ import { cleanupLadderTestData } from "../seeds/cleanupLadderTestData";
 import { PRO_LEVEL_SEED_LEVELS, seedProLevel } from "../seeds/seedProLevel";
 import { seedAddApproveGameFlow } from "../seeds/seedAddApproveGameFlow";
 import { seedAddApproveGameFlowDoubles } from "../seeds/seedAddApproveGameFlowDoubles";
+import {
+  seedLadderPlayoffVideos,
+  seedLadderVideos,
+} from "../seeds/seedLadderVideos";
 import { seedHomeCourtFlow } from "../seeds/seedHomeCourtFlow";
 import {
   CANCEL_VARIANT,
@@ -60,6 +65,7 @@ import {
   seedLadderJoinFlowDoubles,
   seedLadderJoinFlowSingles,
 } from "../seeds/seedLadderJoinFlow";
+import { seedPreRegistrationLaunch } from "../seeds/seedPreRegistrationLaunch";
 import { seedHomeCourtFlowDoubles } from "../seeds/seedHomeCourtFlowDoubles";
 import {
   SEASON_VARIANT,
@@ -110,6 +116,7 @@ import {
   mockPartnerArrangesLeg,
   mockPartnerRespondsToLeg,
   mockOpponentTieChat,
+  mockEditedPlayoffNotifications,
   mockPlayoffNotification,
   PLAYOFF_NOTIFICATION_KINDS,
   mockOpponentOffersPlayHere,
@@ -167,7 +174,9 @@ const PlayoffVariantButtons = ({
                 MAESTRO_PO_JOURNEY_SIZE,
               ),
               entryFee,
-              size: doubles ? MAESTRO_PO_DOUBLES_TEAMS : MAESTRO_PO_JOURNEY_SIZE,
+              size: doubles
+                ? MAESTRO_PO_DOUBLES_TEAMS
+                : MAESTRO_PO_JOURNEY_SIZE,
               players: doubles ? 2 : 1,
             }),
           }),
@@ -590,6 +599,12 @@ const PlayoffVariantButtons = ({
             mockPlayoffNotification({ testUser: currentUser, ladderId, kind }),
         })),
         {
+          id: `maestro-mock-po${suffix}-notify-edited-templates`,
+          label: `Mock PO Edited Notifications${suffix}`,
+          run: () =>
+            mockEditedPlayoffNotifications({ testUser: currentUser, ladderId }),
+        },
+        {
           id: `maestro-mock-po${suffix}-opponent-chat`,
           label: `Mock Opp Tie Chat${suffix}`,
           run: () =>
@@ -772,6 +787,23 @@ const LadderButtons = memo(({ currentUser }: { currentUser: UserProfile }) => (
     ))}
 
     <SeedButton
+      id="maestro-seed-competitions-ladder-awaiting"
+      label="Seed Competitions Ladder (Awaiting Approval)"
+      run={() => seedCompetitionsLadder({ testUser: currentUser })}
+    />
+
+    <SeedButton
+      id="maestro-seed-competitions-ladder-playable"
+      label="Seed Competitions Ladder (Next Match)"
+      run={() =>
+        seedCompetitionsLadder({
+          testUser: currentUser,
+          withAwaitingApproval: false,
+        })
+      }
+    />
+
+    <SeedButton
       id="maestro-seed-reject-game-flow"
       label="Seed Reject-Game Flow"
       run={() =>
@@ -882,6 +914,32 @@ const LadderButtons = memo(({ currentUser }: { currentUser: UserProfile }) => (
     />
 
     <SeedButton
+      id="maestro-seed-ladder-videos"
+      label="Seed Ladder Videos"
+      run={() => seedLadderVideos({ testUser: currentUser })}
+    />
+
+    <SeedButton
+      id="maestro-seed-ladder-videos-none"
+      label="Seed Ladder Videos (None)"
+      run={() => seedLadderVideos({ testUser: currentUser, withVideos: false })}
+    />
+
+    <SeedButton
+      id="maestro-seed-ladder-videos-before-match-ids"
+      label="Seed Ladder Videos (Before Match Ids)"
+      run={() =>
+        seedLadderVideos({ testUser: currentUser, withoutMatchIds: true })
+      }
+    />
+
+    <SeedButton
+      id="maestro-seed-ladder-playoff-videos"
+      label="Seed Ladder Playoff Videos"
+      run={() => seedLadderPlayoffVideos({ testUser: currentUser })}
+    />
+
+    <SeedButton
       id="maestro-seed-add-game-flow"
       label="Seed Add-Game Flow"
       run={() =>
@@ -959,6 +1017,8 @@ const LadderButtons = memo(({ currentUser }: { currentUser: UserProfile }) => (
         ["extended", SEASON_VARIANT.EXTENDED],
         ["started", SEASON_VARIANT.STARTED],
         ["cancelled", SEASON_VARIANT.CANCELLED],
+        ["fill-up", SEASON_VARIANT.FILL_UP],
+        ["fill-up-started", SEASON_VARIANT.FILL_UP_STARTED],
       ].map(([key, variant]) => ({
         id: `maestro-seed-season-start-${key}`,
         label: `Seed Season Start (${key})`,
@@ -976,6 +1036,11 @@ const LadderButtons = memo(({ currentUser }: { currentUser: UserProfile }) => (
         run: () =>
           seedLadderJoinFlowSingles({ testUser: currentUser, variant }),
       })),
+      {
+        id: "maestro-seed-prereg-launch",
+        label: "Seed Pre-registration Launch",
+        run: () => seedPreRegistrationLaunch({ testUser: currentUser }),
+      },
       ...[
         ["open", JOIN_VARIANT.OPEN],
         ["full", JOIN_VARIANT.FULL],
@@ -1377,6 +1442,17 @@ const LadderButtons = memo(({ currentUser }: { currentUser: UserProfile }) => (
           seedHomeCourtFlow({
             testUser: currentUser,
             homeCourt: HOME_COURT_VARIANT.CHANGE_USED,
+          }),
+      },
+      {
+        id: "maestro-seed-match-bonus-flow",
+        label: "Seed Match Bonus Flow (Far Opponent On A Run)",
+        title: "Seeded",
+        run: () =>
+          seedHomeCourtFlow({
+            testUser: currentUser,
+            homeCourt: HOME_COURT_VARIANT.SET,
+            bonusOpponent: true,
           }),
       },
       {

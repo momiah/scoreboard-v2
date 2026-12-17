@@ -26,6 +26,8 @@ export interface HowToPlayVariantConfig {
   showLadderSize: boolean;
   /** Shows the Achievement Medals and Rank Matters pages. */
   showScoringDetails: boolean;
+  /** The follow-us card on the last page, above the social links. */
+  follow: { title: string; text: string };
   /** The cards on the pages whose wording differs between variants. */
   cards: Record<HowToPlayTextPage, HowToPlayCardText[]>;
 }
@@ -50,7 +52,7 @@ const HIDDEN_OPPONENT_ACCEPT: HowToPlayCardText = {
 
 const WHAT_IS_A_LADDER: HowToPlayCardText = {
   icon: "podium-outline",
-  title: "What's a ladder?",
+  title: "What's a Ladder?",
   text: [
     "A ranked competition where a large group of {noun}s compete across a wide region. When the season ends, the top {noun}s go head to head in a knockout tournament.",
   ],
@@ -78,8 +80,13 @@ export const HOW_TO_PLAY_VARIANTS = {
     intro: true,
     showLadderSize: true,
     showScoringDetails: true,
+    follow: {
+      title: "Keep up with the ladder",
+      text: "Follow us for highlights, results and news of the next season.",
+    },
     cards: {
       matchmaking: [
+        WHAT_IS_A_LADDER,
         WHAT_IS_MATCHMAKING,
         {
           icon: "enter-outline",
@@ -110,6 +117,10 @@ export const HOW_TO_PLAY_VARIANTS = {
     intro: true,
     showLadderSize: false,
     showScoringDetails: false,
+    follow: {
+      title: "Don't miss the launch",
+      text: "Follow us to hear first when ladders open near you.",
+    },
     cards: {
       matchmaking: [
         WHAT_IS_A_LADDER,

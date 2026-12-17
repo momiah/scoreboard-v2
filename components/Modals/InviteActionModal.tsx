@@ -20,6 +20,10 @@ import {
 import { CollectionName, NormalizedCompetition } from "@shared/types";
 import type { Club, TeamStats } from "@shared/types";
 import { notificationTypes, COLLECTION_NAMES, TEAM_STATUS } from "@shared";
+import {
+  competitionClosedMessage,
+  getCompetitionClosedReason,
+} from "../../helpers/competitionEntry";
 import { getCompetitionConfig } from "@/helpers/getCompetitionConfig";
 import { normalizeCompetitionData } from "@/helpers/normalizeCompetitionData";
 
@@ -83,10 +87,15 @@ const InviteActionModal = ({
     }
   };
 
-  const leagueFull =
-    !isClub &&
-    (competition?.participants?.length ?? 0) >=
-    (competition?.maxPlayers ?? Infinity);
+  const closedReason =
+    !isClub && competition
+      ? getCompetitionClosedReason({
+          participantCount: competition.participants?.length ?? 0,
+          maxPlayers: competition.maxPlayers,
+          endDate: competition.endDate,
+          fixturesGenerated: competition.fixturesGenerated,
+        })
+      : null;
 
   const alreadyInLeague =
     !isClub &&
@@ -217,7 +226,7 @@ const InviteActionModal = ({
     } else if (isClub) {
       if (isWithdrawn) readNotification(notificationId, currentUser.userId);
     } else {
-      if (leagueFull || isWithdrawn || alreadyInLeague) {
+      if (!!closedReason || isWithdrawn || alreadyInLeague) {
         readNotification(notificationId, currentUser.userId);
       }
     }
@@ -227,7 +236,7 @@ const InviteActionModal = ({
     clubData,
     teamData,
     isRead,
-    leagueFull,
+    closedReason,
     isWithdrawn,
     alreadyInLeague,
     notificationId,
@@ -298,7 +307,8 @@ const InviteActionModal = ({
   };
 
   const competitionType = isTeam ? "Team" : config?.navRoute ?? "Competition";
-  const actionBlocked = isWithdrawn || alreadyInLeague || leagueFull || isRead;
+  const actionBlocked =
+    isWithdrawn || alreadyInLeague || !!closedReason || isRead;
   const handleLinkPress = () => {
     const id = isClub ? clubData?.clubId : competition?.id;
     if (id) {
@@ -312,7 +322,7 @@ const InviteActionModal = ({
     isBusy ||
     (isClub || isTeam
       ? isRead || isWithdrawn
-      : isRead || leagueFull || isWithdrawn || alreadyInLeague);
+      : isRead || !!closedReason || isWithdrawn || alreadyInLeague);
 
   const numberOfPlayers =
     !isClub && !isTeam
@@ -419,7 +429,9 @@ const InviteActionModal = ({
                       </Message>
                     ) : null}
 
-                    <View style={{ flexDirection: "row", gap: 5, marginTop: 15 }}>
+                    <View
+                      style={{ flexDirection: "row", gap: 5, marginTop: 15 }}
+                    >
                       <Tag name="Club" color="#FAB234" />
                       {clubData.clubOwner?.username ? (
                         <Tag
@@ -516,9 +528,12 @@ const InviteActionModal = ({
 
                 {withdrawnMessage ? (
                   <ErrorText>{withdrawnMessage}</ErrorText>
-                ) : leagueFull ? (
+                ) : closedReason && config ? (
                   <ErrorText>
-                    This invite has expired as the league is full
+                    {competitionClosedMessage(
+                      closedReason,
+                      config.competitionType,
+                    )}
                   </ErrorText>
                 ) : null}
 

@@ -1,0 +1,26 @@
+appId: com.courtchamp
+onFlowStart:
+  - runFlow: ../login.yaml
+---
+# The fill-up ladder reached its target: the season-started notification opens
+# the Summary, the fill-up notice is gone, the playoff countdown runs from the
+# start and matches can be posted.
+- runFlow:
+    file: ../utilities/season/open-from-notification.yaml
+    env:
+      BUTTON: "maestro-seed-season-start-fill-up-started"
+      NOTIFICATION: ".*Copenhagen Men's Singles has started. Post or accept a match to start climbing the ladder.*"
+- extendedWaitUntil:
+    visible:
+      id: "ladder-playoff-countdown"
+    timeout: 30000
+- assertNotVisible:
+    id: "ladder-preseason-notice"
+- assertNotVisible:
+    id: "ladder-fill-up-progress"
+- tapOn:
+    id: "ladder-tab-Matchmaking"
+- extendedWaitUntil:
+    visible: "Post a Match"
+    timeout: 20000
+- assertNotVisible: "Matches open .*"

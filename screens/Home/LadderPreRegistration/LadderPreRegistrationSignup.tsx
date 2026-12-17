@@ -10,12 +10,14 @@ import {
 } from "@react-navigation/native";
 import styled from "styled-components/native";
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { formatCurrency } from "@shared";
+import { formatCurrency, getLadderEligibilityRule } from "@shared";
 import type { LadderPreRegistration } from "@shared/types";
 import PreRegistrationHeader from "../../../components/LadderPreRegistration/PreRegistrationHeader";
 import RegistrantAvatars from "../../../components/LadderPreRegistration/RegistrantAvatars";
 import {
+  getLaunchedLadderId,
   useLadderPreRegistrants,
+  useLadderPreRegistration,
   useLadderPreRegistrations,
 } from "../../../hooks/useLadderPreRegistrations";
 import {
@@ -48,13 +50,31 @@ const LadderPreRegistrationSignup: React.FC = () => {
     (preRegistration) =>
       preRegistration.preRegistrationId === params?.preRegistrationId,
   );
+  const { preRegistration: followed, loading: followedLoading } =
+    useLadderPreRegistration(params?.preRegistrationId);
+  const launchedLadderId = getLaunchedLadderId(followed);
 
   if (!option) {
     return (
       <SafeAreaView style={{ flex: 1, backgroundColor: COLORS.screen }}>
         <PreRegistrationHeader title="Ladders" />
-        {loading ? (
+        {loading || followedLoading ? (
           <ActivityIndicator color={COLORS.blue} style={{ marginTop: 40 }} />
+        ) : launchedLadderId ? (
+          <LaunchedNotice testID="ladder-pre-registration-launched">
+            <Muted style={{ textAlign: "center" }}>
+              {followed?.name ?? "This ladder"} is now live.
+            </Muted>
+            <HowToPlayButton
+              testID="ladder-pre-registration-open-ladder"
+              activeOpacity={0.85}
+              onPress={() =>
+                navigation.navigate("Ladder", { ladderId: launchedLadderId })
+              }
+            >
+              <HowToPlayText>Join Now</HowToPlayText>
+            </HowToPlayButton>
+          </LaunchedNotice>
         ) : (
           <Muted style={{ textAlign: "center", marginTop: 40 }}>
             This ladder isn&apos;t open for pre-registration.
@@ -110,7 +130,7 @@ const LadderPreRegistrationSignup: React.FC = () => {
           {registered ? (
             <RegisteredNotice testID="ladder-pre-registration-registered">
               <Ionicons
-                name="checkmark-circle"
+                name="checkmark-circle-outline"
                 size={16}
                 color={COLORS.success}
               />
@@ -139,6 +159,12 @@ const LadderPreRegistrationSignup: React.FC = () => {
               : "Free to enter. Pre-register at the end of the guide."}
           </CenteredMuted>
         )}
+
+        {getLadderEligibilityRule(option) ? (
+          <CenteredMuted testID="ladder-pre-registration-eligibility-rule">
+            {getLadderEligibilityRule(option)}
+          </CenteredMuted>
+        ) : null}
 
         <LinksRow>
           <TextLink
@@ -413,3 +439,9 @@ const Footnote = styled.Text({
 });
 
 export default LadderPreRegistrationSignup;
+
+const LaunchedNotice = styled.View({
+  marginTop: 40,
+  paddingHorizontal: 16,
+  gap: 16,
+});

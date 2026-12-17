@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from "react";
 import styled from "styled-components/native";
-import { trophies, medals, ladders } from "../../mockImages";
+import { getPlacementImages } from "../../helpers/placementImages";
 import { formatDisplayName } from "../../helpers/formatDisplayName";
 import { useImageLoader } from "../../utils/imageLoader";
 import { useNavigation } from "@react-navigation/native";
@@ -27,12 +27,7 @@ const PrizeContenders = ({
   const navigation = useNavigation();
 
   const displayName = formatDisplayName(player);
-  const prizesType =
-    competitionType === COMPETITION_TYPES.LEAGUE
-      ? trophies
-      : competitionType === COMPETITION_TYPES.LADDER
-        ? ladders
-        : medals;
+  const prizesType = getPlacementImages(competitionType);
   const prizeSource = prizesType[index] || prizesType[0];
 
   const placePrize = placePrizes[index];

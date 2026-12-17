@@ -1,0 +1,94 @@
+appId: com.courtchamp
+---
+# Steps the pre-registration guide page by page for fixture KEY (expected strings remembered first).
+- extendedWaitUntil:
+    visible:
+      id: "how-to-play-intro"
+    timeout: 15000
+- assertVisible: "SEASON ONE"
+# The title and close button sit below the status bar; under it, Android leaves them out of the hierarchy.
+- assertVisible: "How to Play"
+- assertVisible:
+    id: "how-to-play-close"
+- assertVisible:
+    id: "how-to-play-intro-pool"
+- assertVisible: ".*${output[KEY + '-entrants']}\\. One champion\\..*"
+- tapOn:
+    id: "how-to-play-next"
+- extendedWaitUntil:
+    visible: "Matchmaking, Made Simple"
+    timeout: 10000
+- assertVisible: ".*What's a Ladder\\?.*"
+- assertVisible: ".*What's Matchmaking\\?.*"
+- assertVisible: ".*a large group of ${output[KEY + '-entrants']} compete.*"
+- assertVisible: ".*with other ${output[KEY + '-entrants']} in the ladder.*"
+- assertVisible: ".*Once you join the ladder.*"
+- tapOn:
+    id: "how-to-play-next"
+- extendedWaitUntil:
+    visible: "Post a Match"
+    timeout: 10000
+- tapOn:
+    id: "how-to-play-next"
+- extendedWaitUntil:
+    visible: "Accept a Match"
+    timeout: 10000
+- tapOn:
+    id: "how-to-play-next"
+- extendedWaitUntil:
+    visible: "Match Accepted"
+    timeout: 10000
+- tapOn:
+    id: "how-to-play-next"
+- extendedWaitUntil:
+    visible: "The Objective"
+    timeout: 10000
+- assertVisible: ${output[KEY + "-objective"]}
+- tapOn:
+    id: "how-to-play-next"
+- extendedWaitUntil:
+    visible: "The Season"
+    timeout: 10000
+- assertVisible: "${MAESTRO_LADDER_SEASON_START_DAYS} - ${Number(MAESTRO_LADDER_SEASON_START_DAYS) + Number(MAESTRO_LADDER_SEASON_EXTENSION_DAYS)} days"
+- assertVisible: "Play Starts"
+- assertVisible: "Day 1 - ${MAESTRO_LADDER_REGISTRATION_CLOSE_DAYS}"
+- assertVisible: "Day ${Number(MAESTRO_LADDER_REGISTRATION_CLOSE_DAYS) + 1} - ${MAESTRO_LADDER_PLAYOFF_START_DAYS}"
+- assertVisible: ${output[KEY + "-season-rounds"]}
+- assertVisible: ".*${output[KEY + '-season-playoffs']} Each round is two matches, home and away, played within ${MAESTRO_PLAYOFF_TIE_DAYS} days\\..*"
+- scrollUntilVisible:
+    element:
+      id: "how-to-play-season-full-ladder"
+    direction: DOWN
+- assertVisible: ".*Based on a full ladder of .*"
+- tapOn:
+    id: "how-to-play-next"
+- extendedWaitUntil:
+    visible: "The Playoffs"
+    timeout: 10000
+- assertVisible: "Playoff spots"
+- runFlow:
+    when:
+      true: ${KEY.startsWith("cash")}
+    commands:
+      - assertVisible: "Win cash"
+- runFlow:
+    when:
+      true: ${!KEY.startsWith("cash")}
+    commands:
+      - assertNotVisible: "Win cash"
+- assertVisible:
+    id: "how-to-play-playoff-highlight"
+- tapOn:
+    id: "how-to-play-next"
+- extendedWaitUntil:
+    visible: "Winning the Final"
+    timeout: 10000
+- assertVisible: ".*Cash prizes \\(for paid ladders\\) are paid.*"
+- assertVisible: ".*Read the full rules.*"
+- assertVisible:
+    id: "how-to-play-invite-players"
+- assertVisible: "Don.t miss the launch"
+- assertVisible:
+    id: "how-to-play-follow-instagram"
+- assertVisible:
+    id: "how-to-play-follow-tiktok"

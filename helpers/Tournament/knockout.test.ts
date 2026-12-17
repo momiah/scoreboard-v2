@@ -1,75 +1,64 @@
-import { generateKnockoutBrackets } from "./knockout";
+import {
+  generateTournamentKnockoutBrackets,
+  knockoutEntrantError,
+  knockoutSideCounts,
+} from "./knockout";
 
-const teams = (count: number) =>
-  Array.from({ length: count }, (_, index) => ({
-    player1: {
-      userId: `p${index + 1}`,
-      firstName: `P${index + 1}`,
-      lastName: "",
-      username: `p${index + 1}`,
-    },
-    player2: null,
+const entrant = (userId: string) => ({ userId, username: userId }) as never;
+const sides = (count: number, playersPerSide: 1 | 2) =>
+  Array.from({ length: count }, (_, i) => ({
+    player1: entrant(`p${i}a`),
+    player2: playersPerSide === 2 ? entrant(`p${i}b`) : null,
   }));
 
-describe("tournament generateKnockoutBrackets", () => {
-  it("keeps the tournament team counts", () => {
-    expect(() =>
-      generateKnockoutBrackets({
-        teams: teams(2),
-        numberOfCourts: 2,
-        competitionId: "tournament-12345",
-      }),
-    ).toThrow(
-      "Knockout brackets require 8, 16, 32, 64 players (4, 8, 16, 32 teams). Received 2 teams.",
+describe("knockoutEntrantError", () => {
+  it.each([4, 8, 16, 32, 64])("accepts %i singles players", (players) => {
+    expect(knockoutEntrantError("Singles", players)).toBeNull();
+  });
+
+  it.each([8, 16, 32, 64])("accepts %i doubles players", (players) => {
+    expect(knockoutEntrantError("Doubles", players)).toBeNull();
+  });
+
+  it("refuses an odd number of entrants", () => {
+    expect(knockoutEntrantError("Singles", 5)).toBe(
+      "Please ensure an even number of participants.",
     );
-    expect(() =>
-      generateKnockoutBrackets({
-        teams: teams(64),
-        numberOfCourts: 2,
-        competitionId: "tournament-12345",
-      }),
-    ).toThrow("Received 64 teams.");
   });
 
-  it("pairs in order, assigns courts and adds a 3rd-place playoff", () => {
-    const { fixtures, metadata } = generateKnockoutBrackets({
-      teams: teams(8),
+  it("refuses sizes a bracket can't fill, listing the ones it can", () => {
+    expect(knockoutEntrantError("Singles", 6)).toBe(
+      "Knockout tournaments need 4, 8, 16, 32, 64 players. You currently have 6.",
+    );
+    expect(knockoutEntrantError("Doubles", 12)).toBe(
+      "Knockout tournaments need 4, 8, 16, 32 teams. You currently have 6.",
+    );
+    expect(knockoutEntrantError("Doubles", 4)).toBe(
+      "Knockout tournaments need 4, 8, 16, 32 teams. You currently have 2.",
+    );
+  });
+
+  it("lists only the sizes the largest tournament allows", () => {
+    expect(knockoutSideCounts("Singles")).toEqual([4, 8, 16, 32, 64]);
+    expect(knockoutSideCounts("Doubles")).toEqual([4, 8, 16, 32]);
+  });
+});
+
+describe("generateTournamentKnockoutBrackets", () => {
+  it.each([
+    [4, 1, [2, 2]],
+    [64, 1, [32, 16, 8, 4, 2, 2]],
+    [32, 2, [16, 8, 4, 2, 2]],
+  ])("%i sides of %i make rounds of %j games", (count, perSide, gamesPerRound) => {
+    const { fixtures } = generateTournamentKnockoutBrackets({
+      teams: sides(count, perSide as 1 | 2),
       numberOfCourts: 2,
-      competitionId: "tournament-12345",
+      competitionId: "tournament-abcde",
     });
-
-    expect(
-      fixtures[0].games.map((game) => [
-        game.team1.player1?.userId,
-        game.team2.player1?.userId,
-        game.court,
-      ]),
-    ).toEqual([
-      ["p1", "p2", 1],
-      ["p3", "p4", 2],
-      ["p5", "p6", 1],
-      ["p7", "p8", 2],
-    ]);
-    expect(fixtures[2].games.map((game) => game.isThirdPlacePlayoff)).toEqual([
-      false,
-      true,
-    ]);
-    expect(metadata).toMatchObject({
-      totalRounds: 3,
-      totalTeams: 8,
-      totalGames: 8,
-      firstRoundGames: 4,
-    });
-  });
-
-  it("gives every game a unique id for the tournament", () => {
-    const { fixtures } = generateKnockoutBrackets({
-      teams: teams(16),
-      numberOfCourts: 4,
-      competitionId: "tournament-12345",
-    });
-    const ids = fixtures.flatMap((round) => round.games.map((game) => game.gameId));
-    expect(new Set(ids).size).toBe(ids.length);
-    ids.forEach((id) => expect(id.startsWith("12345-")).toBe(true));
+    expect(fixtures.map((round) => round.games.length)).toEqual(gamesPerRound);
+    const games = fixtures.flatMap((round) => round.games);
+    expect(new Set(games.map((g) => g.gameId)).size).toBe(games.length);
+    expect(fixtures.at(-1)?.games.filter((g) => g.isThirdPlacePlayoff)).toHaveLength(1);
+    expect(fixtures[0].games[0].court).toBe(1);
   });
 });

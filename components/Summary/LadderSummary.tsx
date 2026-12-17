@@ -13,6 +13,8 @@ import type { Ladder, ScoreboardProfile, TeamStats } from "@shared/types";
 import {
   LADDER_STATUS_LABELS,
   calculateLadderPrizePool,
+  getLadderEntrantsNeededToStart,
+  isFillUpLadder,
   isLadderSeasonStarted,
   sortLadderTeamsByPlacement,
 } from "@shared/helpers";
@@ -62,6 +64,11 @@ const LadderStatsRow: React.FC<{ ladder: Ladder }> = ({ ladder }) => {
   const isDoubles = ladder.ladderType === LADDER_TYPE.DOUBLES;
   const playoffCountdown = useMemo(() => timeLeftToPlayoffs(ladder), [ladder]);
   const seasonCountdown = useMemo(() => timeLeftToSeasonStart(ladder), [ladder]);
+  const fillUp = isFillUpLadder(ladder);
+  const neededToStart = getLadderEntrantsNeededToStart(
+    ladder.participantCount ?? 0,
+    ladder,
+  );
   const preSeason =
     ladder.status === LADDER_STATUS.REGISTRATION_OPEN &&
     !isLadderSeasonStarted(ladder);
@@ -97,11 +104,15 @@ const LadderStatsRow: React.FC<{ ladder: Ladder }> = ({ ladder }) => {
 
       {preSeason ? (
         <StatBlock>
-          <StatLabel>Season Starts</StatLabel>
+          <StatLabel>{fillUp ? "To Start" : "Season Starts"}</StatLabel>
 
           <StatHeadingContainer>
             <StatValue testID="ladder-season-countdown">
-              {seasonCountdown}
+              {fillUp
+                ? neededToStart > 0
+                  ? `${neededToStart} more`
+                  : "Starting"
+                : seasonCountdown}
             </StatValue>
           </StatHeadingContainer>
         </StatBlock>

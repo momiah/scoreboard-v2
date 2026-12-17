@@ -5,7 +5,6 @@ import {
   Keyboard,
   ActivityIndicator,
   TouchableWithoutFeedback,
-  Share,
   ScrollView,
   FlatList,
 } from "react-native";
@@ -16,10 +15,15 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import Tag from "../components/Tag";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { db } from "../services/firebase.config";
+import { sendClubInvite } from "../helpers/clubs/sendClubInvite";
+import {
+  getClubShareUrl,
+  getCompetitionShareUrl,
+  shareLink,
+} from "../helpers/shareLink";
 import { collection, query, getDocs } from "firebase/firestore";
 import { UserContext } from "../context/UserContext";
 import {
-  notificationSchema,
   notificationTypes,
   COMPETITION_TYPES,
   COLLECTION_NAMES,
@@ -51,6 +55,7 @@ import {
   ParamListBase,
 } from "@react-navigation/native";
 import { formatDisplayName } from "@/helpers/formatDisplayName";
+import { buildNotification } from "../helpers/notifications/buildNotification";
 
 // The screen supports two entry contexts:
 //   • Competition context → invite/add players to a league or tournament.
@@ -184,7 +189,9 @@ const InvitePlayer = () => {
         setClubMembers(members);
         // Only the club-competition checkbox list pre-populates suggestions.
         // Club context searches all users, so its list starts empty.
-        if (isClubCompetition) setSuggestions(members);
+        if (isClubCompetition) {
+          setSuggestions(members.filter((m) => !hasUserConflict(m.userId)));
+        }
       } catch (e) {
         console.error("Error fetching club members:", e);
         setClubMembersError(true);
@@ -370,17 +377,16 @@ const InvitePlayer = () => {
           return;
         }
 
-        await sendNotification({
-          ...notificationSchema,
-          createdAt: new Date(),
-          recipientId: partner.userId,
-          senderId: currentUser.userId,
-          message: `${formatDisplayName(
-            currentUser,
-          )} invited you to form a doubles team`,
-          type: notificationTypes.ACTION.INVITE.TEAM,
-          data: { teamId },
-        });
+        await sendNotification(
+          await buildNotification({
+            key: "ladderTeam.invite",
+            vars: { name: formatDisplayName(currentUser) },
+            recipientId: partner.userId,
+            senderId: currentUser.userId,
+            type: notificationTypes.ACTION.INVITE.TEAM,
+            data: { teamId },
+          }),
+        );
 
         showBottomToast("Invite sent", "success");
         navigation.goBack();
@@ -390,24 +396,12 @@ const InvitePlayer = () => {
       // Club context: send genuine club invites (invite/accept step).
       if (isClubContext) {
         for (const user of inviteUsers) {
-          const payload = {
-            ...notificationSchema,
-            createdAt: new Date(),
-            recipientId: user.userId,
+          await sendClubInvite({
+            club,
             senderId: currentUserId,
-            message: `You've been invited to join ${club.clubName}`,
-            type: notificationTypes.ACTION.INVITE.CLUB,
-            data: {
-              clubId: club.clubId,
-            },
-          };
-
-          await sendNotification(payload);
-          await updatePendingInvites(
-            club.clubId,
-            user.userId,
-            COLLECTION_NAMES.clubs as CollectionName,
-          );
+            recipientId: user.userId,
+            sendNotification,
+          });
         }
 
         handleShowPopup("Members invited successfully!");
@@ -458,18 +452,16 @@ const InvitePlayer = () => {
               : "tournamentId";
 
           for (const uid of addedIds) {
-            const payload = {
-              ...notificationSchema,
-              createdAt: new Date(),
-              recipientId: uid,
-              senderId: currentUserId,
-              message: `You've been added to ${competition!.name}`,
-              type: infoType,
-              data: {
-                [metaDataId]: competition!.id,
-              },
-            };
-            await sendNotification(payload);
+            await sendNotification(
+              await buildNotification({
+                key: "competition.added",
+                vars: { competition: competition!.name },
+                recipientId: uid,
+                senderId: currentUserId,
+                type: infoType,
+                data: { [metaDataId]: competition!.id },
+              }),
+            );
           }
         } catch (notifyError) {
           console.error("Players added but notification failed:", notifyError);
@@ -493,24 +485,23 @@ const InvitePlayer = () => {
           : "tournamentId";
 
       for (const user of inviteUsers) {
-        const payload = {
-          ...notificationSchema,
-          createdAt: new Date(),
-          recipientId: user.userId,
-          senderId: currentUserId,
-          message: `You've been invited to join ${competition!.name}`,
-          type: notificationType,
-          data: {
-            [metaDataId]: competition!.id,
-          },
-        };
-
-        await sendNotification(payload);
-        await updatePendingInvites(
+        const invited = await updatePendingInvites(
           competition!.id,
           user.userId,
           collectionName as CollectionName,
         );
+        if (invited) {
+          await sendNotification(
+            await buildNotification({
+              key: "competition.invite",
+              vars: { competition: competition!.name },
+              recipientId: user.userId,
+              senderId: currentUserId,
+              type: notificationType,
+              data: { [metaDataId]: competition!.id },
+            }),
+          );
+        }
       }
 
       handleShowPopup("Players invited successfully!");
@@ -533,12 +524,15 @@ const InvitePlayer = () => {
 
   /** Club mode: filter already-loaded club members, no Firestore call */
   const handleSearchClubMembers = (value: string) => {
+    const addableMembers = clubMembers.filter(
+      (member) => !hasUserConflict(member.userId),
+    );
     if (!value.trim()) {
-      setSuggestions(clubMembers);
+      setSuggestions(addableMembers);
       return;
     }
     const term = value.toLowerCase().trim();
-    const filtered = clubMembers.filter((user) => {
+    const filtered = addableMembers.filter((user) => {
       const first = (user.firstName ?? "").toLowerCase();
       const last = (user.lastName ?? "").toLowerCase();
       const full = `${first} ${last}`;
@@ -577,7 +571,12 @@ const InvitePlayer = () => {
             (u) => u.userId === user.userId,
           );
 
-          return matchesSearch && !isCurrentUser && !alreadySelected;
+          return (
+            matchesSearch &&
+            !isCurrentUser &&
+            !alreadySelected &&
+            !hasUserConflict(user.userId)
+          );
         });
 
         setSuggestions(filteredUsers);
@@ -629,24 +628,19 @@ const InvitePlayer = () => {
   };
 
   const handleShare = async () => {
-    try {
-      if (isClubContext) {
-        const url = `https://courtchamps.com/join/club/${club.clubId}`;
-        await Share.share({
-          message: `Join my club on Court Champs! 🏸\n\n${url}`,
-          url,
-        });
-        return;
-      }
-      const type =
-        competitionType === COMPETITION_TYPES.LEAGUE ? "league" : "tournament";
-      const url = `https://courtchamps.com/preview/${type}/${competition!.id}`;
-      await Share.share({
-        message: `You've been invited to join my ${competitionVariant} on Court Champs! 🏸\n\n${url}`,
-      });
-    } catch (error) {
-      console.error("Error sharing:", error);
+    if (isClubContext) {
+      await shareLink(
+        "Join my club on Court Champs! 🏸",
+        getClubShareUrl(club.clubId),
+      );
+      return;
     }
+    const type =
+      competitionType === COMPETITION_TYPES.LEAGUE ? "league" : "tournament";
+    await shareLink(
+      `You've been invited to join my ${competitionVariant} on Court Champs! 🏸`,
+      getCompetitionShareUrl(type, competition!.id),
+    );
   };
   const numberOfPlayers =
     isClubContext || isTeamContext
@@ -786,7 +780,7 @@ const InvitePlayer = () => {
                   <Tag name={competition!.prizeType} />
                 </>
               )}
-              <ShareButton onPress={handleShare}>
+              <ShareButton testID="invite-share" onPress={handleShare}>
                 <AntDesign name="share-alt" size={13} color="#00A2FF" />
                 <ShareButtonText>
                   Share {isClubContext ? "Club" : competitionVariant}
@@ -819,6 +813,7 @@ const InvitePlayer = () => {
 
         {/* Search input: always shown */}
         <Input
+          testID="invite-search-input"
           placeholder={
             isClubCompetition
               ? "Filter club members…"
@@ -827,7 +822,6 @@ const InvitePlayer = () => {
           placeholderTextColor="#999"
           value={searchUser}
           onChangeText={handleSearch}
-          testID="invite-player-search"
           autoCorrect={false}
           autoCapitalize="none"
           autoComplete="off"
@@ -879,6 +873,7 @@ const InvitePlayer = () => {
                   data={suggestions}
                   keyExtractor={(item) => item.userId}
                   scrollEnabled={false}
+                  keyboardShouldPersistTaps="handled"
                   renderItem={({ item }) => {
                     const isAlreadySelected = inviteUsers.some(
                       (u) => u.userId === item.userId,
@@ -943,16 +938,18 @@ const InvitePlayer = () => {
 
             {renderDisclaimer()}
 
-            {displayError ? <ErrorText>{displayError}</ErrorText> : null}
+            {displayError ? (
+              <ErrorText testID="invite-error">{displayError}</ErrorText>
+            ) : null}
           </ScrollView>
         </TouchableWithoutFeedback>
       )}
 
       <BottomBar>
         <InviteButton
+          testID="invite-send"
           onPress={handleSendInvite}
           disabled={isInviteDisabled}
-          testID="invite-player-submit"
           style={{ opacity: isInviteDisabled ? 0.6 : 1 }}
         >
           {sendingInvite ? (

@@ -48,7 +48,13 @@ import {
   cleanupLadderJoinTestData,
 } from "./seedLadderJoinFlow";
 import { cleanupChatsTabTestData } from "./seedChatsTab";
+import { cleanupPreRegistrationLaunch } from "./seedPreRegistrationLaunch";
+import {
+  MAESTRO_CL_LADDER_ID,
+  cleanupCompetitionsLadderTestData,
+} from "./seedCompetitionsLadder";
 import { cleanupLadderSeasonStartTestData } from "./seedLadderSeasonStart";
+import { cleanupLadderVideosTestData } from "./seedLadderVideos";
 import { deleteFixtureUserSubcollections } from "./fixtureUserCleanup";
 import { cleanupLadderEligibilityFixtures } from "./ladderEligibilityFixtures";
 import { cleanupLadderInactivityTestData } from "./seedLadderInactivity";
@@ -149,6 +155,7 @@ export const cleanupLadderTestData = async ({
   ]);
   const deletedCourts = await deleteUserSubmittedCourts(testUser);
   const playoffs = await cleanupLadderPlayoffsTestData();
+  const preRegistrationLaunch = await cleanupPreRegistrationLaunch();
   const join = await cleanupLadderJoinTestData();
   const seasonStart = await cleanupLadderSeasonStartTestData(testUser);
   await cleanupLadderEligibilityFixtures({ testUser });
@@ -159,6 +166,8 @@ export const cleanupLadderTestData = async ({
   const teams = await cleanupTeamFlowTestData();
   const chats = await cleanupChatsTabTestData(testUser);
   const proLevel = await cleanupProLevel(testUser);
+  const competitionsLadder = await cleanupCompetitionsLadderTestData();
+  const videos = await cleanupLadderVideosTestData(testUser);
 
   const notificationLadderIds = [
     ...ladderIds,
@@ -168,6 +177,7 @@ export const cleanupLadderTestData = async ({
     MAESTRO_CANCEL_LADDER_ID,
     MAESTRO_DOUBLE_BOOKING_LADDER_ID,
     MAESTRO_TEAM_LADDER_ID,
+    MAESTRO_CL_LADDER_ID,
   ];
   await Promise.all(notificationLadderIds.map(deleteReportsForLadder));
   if (testUser?.userId && notificationLadderIds.length) {
@@ -199,6 +209,7 @@ export const cleanupLadderTestData = async ({
     deletedCourts: [...courtIds, ...deletedCourts],
     playoffs,
     join,
+    preRegistrationLaunch,
     seasonStart,
     inactivity,
     disband,
@@ -207,5 +218,7 @@ export const cleanupLadderTestData = async ({
     teams,
     chats,
     proLevel,
+    competitionsLadder,
+    videos,
   };
 };

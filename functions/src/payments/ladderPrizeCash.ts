@@ -85,10 +85,8 @@ export const sendLadderPrizeCash = async ({
         userIds: [payout.userId],
         ladder: { ladderId: payout.ladderId },
         kind: `prize-bank-details-${payout.payoutId}`,
-        title: "Add your bank details",
-        message: `Add your bank details in your profile to receive your ${
-          formatLadderPrizeWon({ cash: due, cp: 0 }, payout.currencyType) ?? "cash"
-        } prize.`,
+        key: "ladderPrizes.bankDetailsNeeded",
+        vars: { prize: formatLadderPrizeWon({ cash: due, cp: 0 }, payout.currencyType) ?? "cash" },
         tab: "Summary",
         data: { action: LADDER_PRIZE_BANK_DETAILS_NOTIFICATION_ACTION },
       });

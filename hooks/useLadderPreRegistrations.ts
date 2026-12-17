@@ -45,6 +45,13 @@ const registrantsRef = (preRegistrationId: string) =>
 const registrantRef = (preRegistrationId: string, userId: string) =>
   doc(registrantsRef(preRegistrationId), userId);
 
+// The user's own join or leave reaches the registrants listener from the
+// local cache before the server has it, so a count taken then is one out.
+// The write's promise resolves once the server has it: recount at that point.
+const registrantWriteListeners = new Map<string, Set<() => void>>();
+const registrantsWritten = (preRegistrationId: string) =>
+  registrantWriteListeners.get(preRegistrationId)?.forEach((recount) => recount());
+
 export const useLadderPreRegistrations =
   (): UseLadderPreRegistrationsReturn => {
     const { currentUser } = useContext(UserContext) as {
@@ -121,6 +128,7 @@ export const useLadderPreRegistrations =
           createdAt: serverTimestamp(),
           notifiedAt: null,
         });
+        registrantsWritten(preRegistrationId);
       },
       [userId, username, profileImage],
     );
@@ -129,6 +137,7 @@ export const useLadderPreRegistrations =
       async (preRegistrationId: string) => {
         if (!userId) return;
         await deleteDoc(registrantRef(preRegistrationId, userId));
+        registrantsWritten(preRegistrationId);
       },
       [userId],
     );
@@ -142,6 +151,52 @@ export const useLadderPreRegistrations =
       leave,
     };
   };
+
+/** One pre-registration in any status, so a screen can follow it once it launches or closes. */
+export const useLadderPreRegistration = (
+  preRegistrationId: string | undefined,
+): { preRegistration: LadderPreRegistration | null; loading: boolean } => {
+  const [preRegistration, setPreRegistration] =
+    useState<LadderPreRegistration | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    setPreRegistration(null);
+    if (!preRegistrationId) {
+      setLoading(false);
+      return;
+    }
+    setLoading(true);
+    return onSnapshot(
+      doc(db, LADDER_PRE_REGISTRATIONS_COLLECTION, preRegistrationId),
+      (snapshot) => {
+        setPreRegistration(
+          snapshot.exists()
+            ? ({
+                ...snapshot.data(),
+                preRegistrationId: snapshot.id,
+              } as LadderPreRegistration)
+            : null,
+        );
+        setLoading(false);
+      },
+      (error) => {
+        console.error("Failed to load ladder pre-registration:", error);
+        setLoading(false);
+      },
+    );
+  }, [preRegistrationId]);
+
+  return { preRegistration, loading };
+};
+
+/** The live ladder a pre-registration launched into, or null while it hasn't. */
+export const getLaunchedLadderId = (
+  preRegistration: Pick<LadderPreRegistration, "status" | "ladderId"> | null,
+): string | null =>
+  preRegistration?.status === LADDER_PRE_REGISTRATION_STATUS.LAUNCHED
+    ? (preRegistration.ladderId ?? null)
+    : null;
 
 /** The most recent registrants (for avatars) and how many there are in total. */
 export const useLadderPreRegistrants = (
@@ -157,7 +212,21 @@ export const useLadderPreRegistrants = (
     if (!preRegistrationId) return;
 
     const registrantsQuery = registrantsRef(preRegistrationId);
-    return onSnapshot(
+    let latestCount = 0;
+    const recount = () => {
+      const request = ++latestCount;
+      getCountFromServer(registrantsQuery)
+        .then((count) => {
+          if (request === latestCount) setTotal(count.data().count);
+        })
+        .catch((error) =>
+          console.error("Failed to count ladder pre-registrants:", error),
+        );
+    };
+    const listeners = registrantWriteListeners.get(preRegistrationId) ?? new Set();
+    listeners.add(recount);
+    registrantWriteListeners.set(preRegistrationId, listeners);
+    const unsubscribe = onSnapshot(
       query(registrantsQuery, orderBy("createdAt", "desc"), limit(previewSize)),
       (snapshot) => {
         setRegistrants(
@@ -165,14 +234,14 @@ export const useLadderPreRegistrants = (
             (registrant) => registrant.data() as LadderPreRegistrant,
           ),
         );
-        getCountFromServer(registrantsQuery)
-          .then((count) => setTotal(count.data().count))
-          .catch((error) =>
-            console.error("Failed to count ladder pre-registrants:", error),
-          );
+        recount();
       },
       (error) => console.error("Failed to load ladder pre-registrants:", error),
     );
+    return () => {
+      unsubscribe();
+      listeners.delete(recount);
+    };
   }, [preRegistrationId, previewSize]);
 
   return { registrants, total };

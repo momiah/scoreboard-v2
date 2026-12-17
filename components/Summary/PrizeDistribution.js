@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState, memo } from "react";
 import { Dimensions } from "react-native";
 import Tooltip from "../Tooltip";
-import { trophies, medals, ladders } from "../../mockImages/index";
+import { getPlacementImages } from "../../helpers/placementImages";
 import styled from "styled-components/native";
 import { useImageLoader } from "../../utils/imageLoader";
 import { CircleSkeleton, TextSkeleton } from "../Skeletons/SkeletonComponents";
@@ -10,12 +10,6 @@ import { formatCurrency } from "../../helpers/formatCurrency";
 
 const DEFAULT_TOOLTIP =
   "Prize Distribution is calculated by the total number of games played, number of players in the league and total number of winning points accumulated in the league";
-
-const resolvePrizeImages = (competitionType) => {
-  if (competitionType === COMPETITION_TYPES.LEAGUE) return trophies;
-  if (competitionType === COMPETITION_TYPES.LADDER) return ladders;
-  return medals;
-};
 
 const TrophyItem = memo(
   ({ trophySource, statValue, cashValue, currencyType, competitionType }) => {
@@ -80,7 +74,7 @@ const PrizeDistribution = ({
   const isLadder = competitionType === COMPETITION_TYPES.LADDER;
 
   const prizes = useMemo(() => {
-    const prizesType = resolvePrizeImages(competitionType);
+    const prizesType = getPlacementImages(competitionType);
     if (placePrizes.length) {
       return placePrizes.map((prize, index) => ({
         xp: prize.cp,

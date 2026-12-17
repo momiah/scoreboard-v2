@@ -1,0 +1,39 @@
+appId: com.courtchamp
+onFlowStart:
+  - runFlow: ../login.yaml
+---
+- runFlow:
+    file: ../utilities/harness.yaml
+    env:
+      BUTTON: "maestro-seed-competitions-ladder-playable"
+- tapOn:
+    id: "tab-competitions"
+- extendedWaitUntil:
+    visible:
+      id: "competition-item-maestro-competitions-ladder"
+    timeout: 30000
+- tapOn:
+    id: "competition-item-maestro-competitions-ladder"
+- extendedWaitUntil:
+    visible:
+      id: "schedule-card-maestro-competitions-ladder-next"
+    timeout: 20000
+- tapOn:
+    id: "schedule-all-tab"
+- assertVisible:
+    id: "schedule-card-maestro-competitions-ladder-upcoming-1"
+    below:
+      id: "schedule-card-maestro-competitions-ladder-next"
+- assertVisible:
+    id: "schedule-card-maestro-competitions-ladder-upcoming-2"
+    below:
+      id: "schedule-card-maestro-competitions-ladder-upcoming-1"
+- scrollUntilVisible:
+    element:
+      id: "schedule-card-maestro-competitions-ladder-completed"
+    direction: DOWN
+    timeout: 10000
+- assertVisible:
+    id: "schedule-card-maestro-competitions-ladder-completed"
+    below:
+      id: "schedule-card-maestro-competitions-ladder-upcoming-3"
