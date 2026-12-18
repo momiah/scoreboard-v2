@@ -17,6 +17,7 @@ import {
   getLadderEntryShare,
   getLadderTeamEntryStatus,
   toMinorUnits,
+  NOTIFICATION_CATALOGUE,
 } from "courtchamps-shared/helpers";
 
 const PROJECT_ID = "demo-courtchamps";
@@ -337,6 +338,8 @@ const payShare = async (userId: string, paidAt = now) => {
   return paymentIntentId;
 };
 
+const titleOf = (key: keyof typeof NOTIFICATION_CATALOGUE) => NOTIFICATION_CATALOGUE[key].title;
+
 const notificationsOf = async (userId: string) =>
   (await db.collection(`users/${userId}/notifications`).get()).docs.map((doc) => doc.data());
 
@@ -378,7 +381,7 @@ describe("doubles split entry", () => {
     expect(await teamStatus()).toBe(LADDER_TEAM_ENTRY_STATUS.AWAITING_PARTNER);
     const [prompt] = await notificationsOf("u2");
     expect(prompt).toMatchObject({
-      title: "Pay your share to join",
+      title: titleOf("ladderEntry.partnerPaid"),
       data: expect.objectContaining({ action: "teamEntryPayment", teamKey: TEAM_KEY, teamId: "T1" }),
     });
     expect(prompt.message).toContain("Sam paid their share");
@@ -407,7 +410,7 @@ describe("doubles split entry", () => {
     expect(await withdraw()).toEqual({ refunded: SHARE.total });
     expect(fake.refunds).toEqual([expect.objectContaining({ payment_intent: intent, amount: toMinorUnits(SHARE.total) })]);
     expect(await payment("u1")).toMatchObject({ refundReason: LADDER_ENTRY_REFUND_REASON.ENTRY_CANCELLED });
-    expect((await notificationsOf("u2")).map((notification) => notification.title)).toContain("Team entry cancelled");
+    expect((await notificationsOf("u2")).map((notification) => notification.title)).toContain(titleOf("ladderEntry.cancelled"));
     await expect(withdraw()).rejects.toThrow("team_unpaid");
   });
 
@@ -422,7 +425,7 @@ describe("doubles split entry", () => {
       status: LADDER_ENTRY_PAYMENT_STATUS.REFUNDED,
       refundReason: LADDER_ENTRY_REFUND_REASON.PARTNER_DID_NOT_PAY,
     });
-    expect((await notificationsOf("u1")).map((notification) => notification.title)).toContain("Your partner declined");
+    expect((await notificationsOf("u1")).map((notification) => notification.title)).toContain(titleOf("ladderEntry.partnerDeclined"));
   });
 
   it("can't be withdrawn once both have paid", async () => {
@@ -454,7 +457,7 @@ describe("doubles split entry", () => {
     const later = new Date(now.getTime() + 61 * 60 * 1000);
     expect(await remind(later)).toEqual({ reminded: true, remindAvailableAt: later.getTime() + hour });
     const titles = (await notificationsOf("u2")).map((notification) => notification.title);
-    expect(titles.filter((title) => title === "Your team is waiting for you")).toHaveLength(2);
+    expect(titles.filter((title) => title === titleOf("ladderEntry.partnerReminder"))).toHaveLength(2);
     await expect(remindLadderTeamPartner({ db, userId: "u2", ladderId: "L1", teamKey: TEAM_KEY, now })).rejects.toThrow(
       "not_paid",
     );
@@ -468,7 +471,7 @@ describe("doubles split entry", () => {
     expect(await refundUnjoinedLadderEntries({ db, stripe: fake.stripe, now })).toBe(1);
     expect(await payment("u1")).toMatchObject({ refundReason: LADDER_ENTRY_REFUND_REASON.PARTNER_DID_NOT_PAY });
     expect(fake.refunds).toEqual([expect.objectContaining({ amount: toMinorUnits(SHARE.total) })]);
-    expect((await notificationsOf("u1")).map((notification) => notification.title)).toContain("Your partner didn't pay");
+    expect((await notificationsOf("u1")).map((notification) => notification.title)).toContain(titleOf("ladderEntry.partnerDidNotPay"));
   });
 
   it("refunds a half-paid share once the ladder fills", async () => {
@@ -585,7 +588,7 @@ describe("prize cash", () => {
     expect(await send()).toBe("awaiting_account");
     expect((await payoutData())?.cashStatus).toBe(LADDER_PRIZE_CASH_STATUS.AWAITING_ACCOUNT);
     const notifications = await db.collection("users/u1/notifications").get();
-    expect(notifications.docs.map((doc) => doc.data().title)).toEqual(["Add your bank details"]);
+    expect(notifications.docs.map((doc) => doc.data().title)).toEqual([titleOf("ladderPrizes.bankDetailsNeeded")]);
 
     await db.doc("paymentAccounts/u1").set({ userId: "u1", stripeAccountId: "acct_1", payoutsEnabled: true });
     expect(await sendAwaitingLadderPrizeCash({ db, stripe: fake.stripe, userId: "u1", now })).toBe(1);

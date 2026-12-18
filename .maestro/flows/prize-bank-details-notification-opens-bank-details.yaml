@@ -11,9 +11,9 @@ onFlowStart:
 - runFlow:
     file: ../utilities/playoffs/open-notifications.yaml
 - extendedWaitUntil:
-    visible: ".*Maestro: add your bank details.*"
+    visible: ".*Add your bank details in your profile to receive your £40 prize.*"
     timeout: 30000
-- tapOn: ".*Maestro: add your bank details.*"
+- tapOn: ".*Add your bank details in your profile to receive your £40 prize.*"
 - extendedWaitUntil:
     visible:
       id: "prize-bank-open"
