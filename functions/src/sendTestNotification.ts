@@ -11,8 +11,7 @@ import type {
 
 import { buildNotification } from "./helpers/buildNotification";
 import { sendNotification } from "./helpers/sendNotification";
-
-const STAFF_ROLES = ["owner", "admin", "moderator"];
+import { requireStaff } from "./helpers/callerAuth";
 
 /**
  * Staff only: sends one notification, worded with the admin's draft edit and
@@ -25,19 +24,7 @@ export const sendTestNotification = functions.https.onCall(
       override?: Pick<NotificationTemplateOverride, "title" | "message">;
     }>,
   ) => {
-    const uid = request.auth?.uid;
-    if (!uid) {
-      throw new functions.https.HttpsError("unauthenticated", "Sign in first.");
-    }
-    const role = (
-      await admin.firestore().collection("userRoles").doc(uid).get()
-    ).data()?.role;
-    if (!STAFF_ROLES.includes(role)) {
-      throw new functions.https.HttpsError(
-        "permission-denied",
-        "Only staff can send test notifications.",
-      );
-    }
+    const uid = await requireStaff(request);
     const key = request.data?.key;
     if (typeof key !== "string" || !isNotificationKey(key)) {
       throw new functions.https.HttpsError(

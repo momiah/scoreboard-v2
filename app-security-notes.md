@@ -65,10 +65,12 @@ Firebase project: `scoreboard-app-29148`.
 - To clean them up, add an `expireAt` Timestamp (e.g. `windowStart` + 1 day) in `enforceRateLimit` and create a Firestore TTL policy on `signupRateLimits.expireAt`.
 
 ## 5. Other observations
-- **Other callables don't check who is calling:** none of `deleteVideo.ts`, `videoFunctions.ts` or `broadcastNotification.ts` reads `request.auth`.
-  - `deleteVideo` checks ownership against `requestingUserId` sent in the request body, so anyone can pass someone else's id.
-  - Fix: use `request.auth.uid`, and reject calls with no auth.
-- **`firebase-admin` in the app's `dependencies`:** nothing in the app imports it (checked by grep). Move it out or remove it, and never ship Admin credentials in the client.
+- **Callables check who is calling (fixed Dec 2026):** `helpers/callerAuth.ts` (`requireSignedIn`, `requireStaff`).
+  - `broadcastNotification` and `sendTestNotification`: staff only.
+  - `deleteVideo`: the caller is `request.auth.uid` (owner or staff); the URL, game and competition come from the video's own document, never the request.
+  - `generateR2UploadUrl`, `updateGameVideoUrl`, `checkR2VideoExists`: signed in; uploads are always `video/mp4` inside the game's own R2 folder; `postedBy` must be the caller.
+  - `transcodeVideo` (public HTTPS): only accepts a Google ID token for this project's runtime service account (`helpers/transcodeCaller.ts`).
+- **`firebase-admin` removed from the app's `dependencies`** (Dec 2026), with the unused `crypto` stub.
 - **`app.json` `NSAllowsArbitraryLoads: true`:** allows plain HTTP on iOS. Tighten it if it isn't needed.
 - **Values in the repo that are fine:** the Facebook client token, `GoogleService-Info.plist` and `google-services.json` are meant to be public. Security has to come from rules and App Check.
 - **Social sign-in stores the session early:** `userToken` and `userId` are saved before the profile exists. A failed profile save rolls back (`rollBackSocialSignup`), but a crash part-way leaves an auth user with no profile.

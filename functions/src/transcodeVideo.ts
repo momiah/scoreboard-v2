@@ -14,6 +14,7 @@ import {
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { defineSecret } from "firebase-functions/params";
 import { COLLECTION_NAMES } from "courtchamps-shared";
+import { isTrustedTranscodeCaller } from "./helpers/transcodeCaller";
 
 const R2_ACCOUNT_ID = defineSecret("R2_ACCOUNT_ID");
 const R2_ACCESS_KEY_ID = defineSecret("R2_ACCESS_KEY_ID");
@@ -48,7 +49,12 @@ export const transcodeVideo = onRequest(
     timeoutSeconds: 3600,
   },
   async (req, res) => {
-    const { docId, rawVideoUrl, rawKey } = req.body.data as TranscodeVideoData;
+    if (!(await isTrustedTranscodeCaller(req.get("authorization")))) {
+      res.status(403).json({ error: "Forbidden" });
+      return;
+    }
+    const { docId, rawVideoUrl, rawKey } = (req.body?.data ??
+      {}) as Partial<TranscodeVideoData>;
 
     if (!docId || !rawVideoUrl || !rawKey) {
       res
