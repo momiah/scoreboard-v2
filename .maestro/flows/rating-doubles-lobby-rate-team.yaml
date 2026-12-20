@@ -1,0 +1,59 @@
+appId: com.courtchamp
+onFlowStart:
+  - runFlow: ../login.yaml
+---
+- runFlow:
+    file: ../utilities/harness.yaml
+    env:
+      BUTTON: "maestro-seed-rating-doubles-open"
+- copyTextFrom:
+    id: "maestro-expected-rating-opponent"
+- evalScript: ${output.opponent = maestro.copiedText}
+
+- tapOn:
+    id: "tab-competitions"
+- tapOn:
+    id: "competitions-notifications-button"
+- extendedWaitUntil:
+    visible: "Maestro: open Maestro Rating Doubles Ladder on Schedule"
+    timeout: 15000
+- tapOn: "Maestro: open Maestro Rating Doubles Ladder on Schedule"
+- extendedWaitUntil:
+    visible:
+      id: "schedule-card-maestro-rating-doubles-match"
+    timeout: 15000
+- tapOn:
+    id: "schedule-card-maestro-rating-doubles-match"
+
+# A played-out doubles match: the lobby asks the user to rate the other team.
+- scrollUntilVisible:
+    element:
+      id: "lobby-rate-opponent"
+    direction: DOWN
+- assertVisible: "Rate Team"
+- assertVisible: "Closes in .*"
+- tapOn:
+    id: "lobby-rate-opponent"
+- extendedWaitUntil:
+    visible:
+      id: "feedback-screen"
+    timeout: 15000
+- assertVisible: "Rate Team"
+- assertVisible: "How was playing against ${output.opponent}?"
+- tapOn:
+    id: "feedback-star-4"
+- tapOn:
+    id: "feedback-submit"
+- extendedWaitUntil:
+    visible:
+      id: "feedback-sent"
+    timeout: 15000
+
+# Back in the lobby the button now opens the feedback instead.
+- tapOn:
+    id: "feedback-close"
+- scrollUntilVisible:
+    element:
+      id: "lobby-rate-opponent"
+    direction: DOWN
+- assertVisible: "See feedback"

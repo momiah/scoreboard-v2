@@ -1,0 +1,66 @@
+appId: com.courtchamp
+onFlowStart:
+  - runFlow: ../login.yaml
+---
+- runFlow:
+    file: ../utilities/harness.yaml
+    env:
+      BUTTON: "maestro-seed-rating-open"
+- copyTextFrom:
+    id: "maestro-expected-rating-opponent"
+- evalScript: ${output.opponent = maestro.copiedText}
+
+- tapOn:
+    id: "tab-competitions"
+- tapOn:
+    id: "competitions-notifications-button"
+- scrollUntilVisible:
+    element:
+      text: "Rate your match against ${output.opponent}"
+    direction: DOWN
+    timeout: 20000
+- tapOn: "Rate your match against ${output.opponent}"
+- extendedWaitUntil:
+    visible:
+      id: "feedback-screen"
+    timeout: 15000
+- assertVisible: "Rate Player"
+- assertVisible: "How was playing against ${output.opponent}?"
+
+# 1-2 stars: only what went wrong, and the nudge to report cheating or abuse.
+- tapOn:
+    id: "feedback-star-2"
+- assertVisible: "What went wrong? (optional)"
+- assertNotVisible: "What stood out? (optional)"
+- assertVisible:
+    id: "feedback-report"
+
+# 3-4 stars: both groups, no report nudge.
+- tapOn:
+    id: "feedback-star-4"
+- assertVisible: "Went well (optional)"
+- assertVisible: "Could be better (optional)"
+- assertNotVisible:
+    id: "feedback-report"
+
+# 5 stars: only what stood out.
+- tapOn:
+    id: "feedback-star-5"
+- assertVisible: "What stood out? (optional)"
+- assertNotVisible: "What went wrong? (optional)"
+- tapOn:
+    id: "feedback-tag-on-time"
+- assertVisible: ".*won't see your rating until they rate you.*"
+- tapOn:
+    id: "feedback-submit"
+
+# Nobody has rated the user yet, so their feedback stays locked.
+- extendedWaitUntil:
+    visible:
+      id: "feedback-sent"
+    timeout: 15000
+- assertVisible: "Rating sent"
+- assertVisible:
+    id: "feedback-locked"
+- assertNotVisible:
+    id: "feedback-submit"
