@@ -2,9 +2,11 @@ import { onCall, HttpsError } from "firebase-functions/v2/https";
 import * as admin from "firebase-admin";
 
 import { sendNotification } from "./helpers/sendNotification";
+import { requireStaff } from "./helpers/callerAuth";
 
 export const broadcastNotification = onCall(async (request) => {
-  const { payload, testUserId } = request.data;
+  await requireStaff(request);
+  const { payload, testUserId } = request.data ?? {};
   if (!payload) throw new HttpsError("invalid-argument", "Payload is required");
 
   // TEST MODE — single user only
