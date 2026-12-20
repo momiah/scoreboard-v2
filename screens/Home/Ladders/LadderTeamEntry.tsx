@@ -205,7 +205,7 @@ const LadderTeamEntry: React.FC = () => {
           <Ionicons name={paid ? "checkmark" : "person"} size={16} color={paid ? "#22c55e" : "#7f97a8"} />
         </Avatar>
         <PlayerName numberOfLines={1}>{isUser ? "You" : playerName(team, playerId)}</PlayerName>
-        <PlayerStatus paid={paid}>
+        <PlayerStatus paid={paid} testID={`team-entry-status-${isUser ? "user" : "partner"}`}>
           {paid
             ? "Paid"
             : isUser

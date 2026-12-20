@@ -66,6 +66,7 @@ const Banner = styled.TouchableOpacity({
   alignItems: "center",
   gap: 10,
   marginHorizontal: 20,
+  marginTop: 12,
   marginBottom: 10,
   paddingVertical: 12,
   paddingHorizontal: 14,

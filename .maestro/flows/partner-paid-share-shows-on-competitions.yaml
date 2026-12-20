@@ -34,8 +34,8 @@ onFlowStart:
     timeout: 20000
 - extendedWaitUntil:
     visible:
-      id: "team-entry-player-partner"
-      text: ".*Maestro.*Paid.*"
+      id: "team-entry-status-partner"
+      text: "Paid"
     timeout: 20000
 - assertVisible:
     id: "team-entry-pay"

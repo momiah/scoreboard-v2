@@ -38,11 +38,11 @@ onFlowStart:
       id: "team-entry-screen"
     timeout: 30000
 - assertVisible:
-    id: "team-entry-player-user"
-    text: ".*You.*Paid.*"
+    id: "team-entry-status-user"
+    text: "Paid"
 - assertVisible:
-    id: "team-entry-player-partner"
-    text: ".*Maestro.*Waiting.*"
+    id: "team-entry-status-partner"
+    text: "Waiting"
 - assertVisible: ".*Your team isn't on the ladder until Maestro pays.*"
 - tapOn:
     id: "team-entry-remind"
