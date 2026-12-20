@@ -6,36 +6,43 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { PRIVACY_POLICY_URL, TERMS_OF_USE, TERMS_OF_USE_INTRO } from "@shared";
 
 import LegalSections from "../../components/legal/LegalSections";
+import { useAndroidTopInset } from "../../hooks/useAndroidTopInset";
 
-const TermsOfUse = ({ navigation }: { navigation: { goBack: () => void } }) => (
-  <Screen>
-    <TopBar>
-      <BackButton onPress={() => navigation.goBack()} testID="terms-of-use-back">
-        <Ionicons name="chevron-back" size={26} color="#ffffff" />
-      </BackButton>
-      <TopBarTitle>Terms of Use</TopBarTitle>
-      <View style={{ width: 26 }} />
-    </TopBar>
+const TermsOfUse = ({ navigation }: { navigation: { goBack: () => void } }) => {
+  const topInset = useAndroidTopInset();
+  return (
+    <Screen>
+      <TopBar style={{ marginTop: topInset }}>
+        <BackButton
+          onPress={() => navigation.goBack()}
+          testID="terms-of-use-back"
+        >
+          <Ionicons name="chevron-back" size={26} color="#ffffff" />
+        </BackButton>
+        <TopBarTitle>Terms of Use</TopBarTitle>
+        <View style={{ width: 26 }} />
+      </TopBar>
 
-    <ScrollView
-      testID="terms-of-use-scroll"
-      contentContainerStyle={{ padding: 20, gap: 20 }}
-    >
-      <LegalSections
-        intro={TERMS_OF_USE_INTRO}
-        sections={TERMS_OF_USE}
-        testIDPrefix="terms-of-use"
-      />
-      <PrivacyLink
-        testID="terms-of-use-privacy-link"
-        onPress={() => Linking.openURL(PRIVACY_POLICY_URL)}
+      <ScrollView
+        testID="terms-of-use-scroll"
+        contentContainerStyle={{ padding: 20, gap: 20 }}
       >
-        <PrivacyText>Read our Privacy Policy</PrivacyText>
-        <Ionicons name="open-outline" size={16} color="#00A2FF" />
-      </PrivacyLink>
-    </ScrollView>
-  </Screen>
-);
+        <LegalSections
+          intro={TERMS_OF_USE_INTRO}
+          sections={TERMS_OF_USE}
+          testIDPrefix="terms-of-use"
+        />
+        <PrivacyLink
+          testID="terms-of-use-privacy-link"
+          onPress={() => Linking.openURL(PRIVACY_POLICY_URL)}
+        >
+          <PrivacyText>Read our Privacy Policy</PrivacyText>
+          <Ionicons name="open-outline" size={16} color="#00A2FF" />
+        </PrivacyLink>
+      </ScrollView>
+    </Screen>
+  );
+};
 
 export default TermsOfUse;
 
