@@ -1,8 +1,8 @@
 import {
-  PLATFORM_FEE,
+  PLATFORM_FEE_PERCENT,
   formatCurrency,
-  getLadderEntryPrice,
   getLadderPlayoffStructure,
+  getPlatformFeeFootnote as getSharedPlatformFeeFootnote,
 } from "@shared";
 import {
   COURT_CHAMPS_SITE_URL,
@@ -68,20 +68,11 @@ export const formatEntryFee = (details: Details) => {
   return getEntrantNoun(details) === "team" ? `${fee} per team` : fee;
 };
 
-/**
- * The platform fee disclosure for a list of cash ladders, which can have
- * different entry fees: the rate, not one ladder's amount.
- */
 export const getPlatformFeeRateFootnote = () =>
-  `*A ${Math.round(PLATFORM_FEE * 100)}% platform fee is added on top of each entry fee. The full entry fee goes into the prize pool.`;
+  `*A ${PLATFORM_FEE_PERCENT} platform fee is added on top of each entry fee. The full entry fee goes into the prize pool.`;
 
-/** The platform fee disclosure for the asterisk on one cash ladder's entry fee. */
-export const getPlatformFeeFootnote = (details: Details) => {
-  const { entryFee, platformFee } = getLadderEntryPrice(details.entryFee);
-  const format = (amount: number) =>
-    formatCurrency(amount, details.currencyType);
-  return `*A ${format(platformFee)} platform fee is added on top of the ${format(entryFee)} entry. The full entry fee goes into the prize pool.`;
-};
+export const getPlatformFeeFootnote = (details: Details) =>
+  getSharedPlatformFeeFootnote(details.entryFee, details.currencyType);
 
 export const getLadderSummary = (details: Details) => {
   const noun = getEntrantNoun(details);

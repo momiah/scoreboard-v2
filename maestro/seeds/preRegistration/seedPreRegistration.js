@@ -17,6 +17,7 @@ import {
   LADDER_PRE_REGISTRATION_STATUS,
   LADDER_STATUS,
   ccImageEndpoint,
+  PAID_LADDER_AGE_DISCLAIMER,
 } from "@shared";
 import { deriveLadderDates, formatLadderPrizePool } from "@shared/helpers";
 import { db } from "../../../services/firebase.config";
@@ -293,7 +294,7 @@ export const seedPreRegistration = async ({
     expected: {
       ...flattenExpected(expected),
       "banner-pool": headline ? formatLadderPrizePool(headline) : "",
-      "list-footnote": `18+ only. ${getPlatformFeeRateFootnote()}`,
+      "list-footnote": `${PAID_LADDER_AGE_DISCLAIMER} ${getPlatformFeeRateFootnote()}`,
       "banner-headline": headline?.preRegistrationId ?? "",
       "cash-doubles-registrants-after-join": `${(registrants.cashDoubles.length + 1).toLocaleString("en-GB")} pre-registered`,
       "community-singles-registrants-after-join": "1 pre-registered",

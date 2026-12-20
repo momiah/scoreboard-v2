@@ -9,7 +9,7 @@ import {
   ParamListBase,
 } from "@react-navigation/native";
 import styled from "styled-components/native";
-import { LADDER_STATUS } from "@shared";
+import { LADDER_STATUS, PAID_LADDER_AGE_DISCLAIMER } from "@shared";
 import type { Ladder, LadderPreRegistration, UserProfile } from "@shared/types";
 import { LadderContext } from "../../../context/LadderContext";
 import { UserContext } from "../../../context/UserContext";
@@ -187,7 +187,7 @@ const LadderPreRegistrations: React.FC = () => {
         </TabContent>
 
         {activeTab === "cash" && (visibleLadders[0] ?? visible[0]) ? (
-          <Footnote>{`18+ only. ${getPlatformFeeRateFootnote()}`}</Footnote>
+          <Footnote>{`${PAID_LADDER_AGE_DISCLAIMER} ${getPlatformFeeRateFootnote()}`}</Footnote>
         ) : null}
       </ScrollView>
     </SafeAreaView>
