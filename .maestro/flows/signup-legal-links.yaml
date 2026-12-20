@@ -10,7 +10,7 @@ onFlowStart:
     element:
       id: "signup-account-legal"
     direction: DOWN
-- assertVisible: ".*By creating an account you accept our Terms of Use and Privacy Policy.*"
+- assertVisible: "By creating an account you accept our.*"
 - tapOn:
     id: "signup-account-terms-link"
 - extendedWaitUntil:

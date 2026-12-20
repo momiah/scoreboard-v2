@@ -190,21 +190,21 @@ const SignupAccountStep: React.FC<SignupAccountStepProps> = ({
       />
 
       <LegalNotice testID="signup-account-legal">
-        By creating an account you accept our{" "}
-        <LegalLink
+        <LegalText>By creating an account you accept our </LegalText>
+        <TouchableOpacity
           onPress={() => navigation.navigate("TermsOfUse")}
           testID="signup-account-terms-link"
         >
-          Terms of Use
-        </LegalLink>{" "}
-        and{" "}
-        <LegalLink
+          <LegalLink>Terms of Use</LegalLink>
+        </TouchableOpacity>
+        <LegalText> and </LegalText>
+        <TouchableOpacity
           onPress={() => navigation.navigate("PrivacyPolicy")}
           testID="signup-account-privacy-link"
         >
-          Privacy Policy
-        </LegalLink>
-        .
+          <LegalLink>Privacy Policy</LegalLink>
+        </TouchableOpacity>
+        <LegalText>.</LegalText>
       </LegalNotice>
     </AuthLayout>
   );
@@ -228,16 +228,22 @@ const LoginMuted = styled.Text({
   fontSize: 14,
 });
 
-const LegalNotice = styled.Text({
+const LegalNotice = styled.View({
+  flexDirection: "row",
+  flexWrap: "wrap",
+  justifyContent: "center",
+});
+
+const LegalText = styled.Text({
   color: MUTED,
   fontSize: 12,
   lineHeight: "18px",
-  textAlign: "center",
 });
 
 const LegalLink = styled.Text({
   color: BLUE,
   fontSize: 12,
+  lineHeight: "18px",
   fontWeight: "bold",
 });
 
