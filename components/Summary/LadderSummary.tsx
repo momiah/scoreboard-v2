@@ -425,7 +425,7 @@ const LadderSummary: React.FC<LadderSummaryProps> = ({ ladder }) => {
                   rank={userTeamRow.rank}
                   ladder={ladder}
                   onPress={(team: TeamStats) =>
-                    navigation.navigate("TeamDetails", { team })
+                    navigation.navigate("TeamDetails", { team, ladderId })
                   }
                 />
               </PositionCard>
@@ -440,7 +440,7 @@ const LadderSummary: React.FC<LadderSummaryProps> = ({ ladder }) => {
                   rank={userSummaryRow.rank}
                   ladder={ladder}
                   onPress={(selectedPlayer: ScoreboardProfile) =>
-                    navigation.navigate("PlayerDetails", { selectedPlayer })
+                    navigation.navigate("PlayerDetails", { selectedPlayer, ladderId })
                   }
                 />
               </PositionCard>

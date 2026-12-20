@@ -391,7 +391,7 @@ const GameLobby: React.FC<GameLobbyProps> = ({
     if (!isDoubles) {
       const participant = participantByUserId[userId];
       if (participant) {
-        navigation.navigate("PlayerDetails", { selectedPlayer: participant });
+        navigation.navigate("PlayerDetails", { selectedPlayer: participant, ladderId });
         return;
       }
     }
