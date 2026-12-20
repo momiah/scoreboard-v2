@@ -1,0 +1,61 @@
+appId: com.courtchamp
+onFlowStart:
+  - runFlow: ../login.yaml
+---
+# Profile Settings opens the Privacy Policy from courtchamps-shared, with its
+# own version and effective date, the controller, location and ICO sections,
+# and the Terms of Use links to it too.
+- tapOn:
+    id: "tab-profile"
+- extendedWaitUntil:
+    visible:
+      id: "profile-menu"
+    timeout: 15000
+- tapOn:
+    id: "profile-menu"
+- extendedWaitUntil:
+    visible: "Profile Settings"
+    timeout: 10000
+- tapOn:
+    id: "profile-menu-PrivacyPolicy"
+- extendedWaitUntil:
+    visible: "Privacy Policy"
+    timeout: 10000
+- assertVisible:
+    id: "privacy-policy-version"
+    text: "Version ${MAESTRO_PRIVACY_POLICY_VERSION}, effective .*"
+- assertVisible: "1. Who we are"
+- assertVisible: ".*is the controller of your personal data.*${MAESTRO_CONTACT_EMAIL}.*"
+- scrollUntilVisible:
+    element: ".*We do not store your coordinates.*"
+    direction: DOWN
+    speed: 60
+    timeout: 60000
+- scrollUntilVisible:
+    element: ".*Information Commissioner's Office \\(ICO\\).*"
+    direction: DOWN
+    speed: 80
+    timeout: 90000
+- tapOn:
+    id: "privacy-policy-back"
+- assertVisible: "Profile Settings"
+- tapOn:
+    id: "profile-menu-TermsOfUse"
+- extendedWaitUntil:
+    visible: "Terms of Use"
+    timeout: 10000
+- scrollUntilVisible:
+    element:
+      id: "terms-of-use-privacy-link"
+    direction: DOWN
+    speed: 80
+    timeout: 90000
+- tapOn:
+    id: "terms-of-use-privacy-link"
+- extendedWaitUntil:
+    visible:
+      id: "privacy-policy-version"
+    timeout: 10000
+- tapOn:
+    id: "privacy-policy-back"
+- assertVisible: "Terms of Use"

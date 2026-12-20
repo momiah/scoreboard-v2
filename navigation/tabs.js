@@ -43,6 +43,7 @@ import AssignAdmin from "../screens/Home/Settings/AssignAdmin";
 import RemovePlayers from "../screens/Home/Settings/RemovePlayers";
 import AccountSupport from "../screens/Profile/AccountSupport";
 import TermsOfUse from "../screens/Profile/TermsOfUse";
+import PrivacyPolicy from "../screens/Profile/PrivacyPolicy";
 import UserFeedback from "../screens/Profile/UserFeedback";
 import PendingRequests from "../screens/Profile/PendingRequests";
 import BulkGamePublisher from "../screens/Home/Leagues/BulkGamePublisher";
@@ -134,6 +135,7 @@ const HomeStack = () => {
       <Stack.Screen name="ProfileMenu" component={ProfileMenu} />
       <Stack.Screen name="AccountSupport" component={AccountSupport} />
       <Stack.Screen name="TermsOfUse" component={TermsOfUse} />
+      <Stack.Screen name="PrivacyPolicy" component={PrivacyPolicy} />
       <Stack.Screen name="PendingRequests" component={PendingRequests} />
       <Stack.Screen name="UserPendingInvites" component={UserPendingInvites} />
       <Stack.Screen
@@ -218,6 +220,7 @@ const ProfileStack = () => {
       <Stack.Screen name="UserFeedback" component={UserFeedback} />
       <Stack.Screen name="AccountSupport" component={AccountSupport} />
       <Stack.Screen name="TermsOfUse" component={TermsOfUse} />
+      <Stack.Screen name="PrivacyPolicy" component={PrivacyPolicy} />
       <Stack.Screen name="PendingRequests" component={PendingRequests} />
       <Stack.Screen name="LinkedAccounts" component={LinkedAccounts} />
       <Stack.Screen name="InvitePlayer" component={InvitePlayer} />
@@ -266,6 +269,7 @@ const ChatsStack = () => {
       <Stack.Screen name="UserFeedback" component={UserFeedback} />
       <Stack.Screen name="AccountSupport" component={AccountSupport} />
       <Stack.Screen name="TermsOfUse" component={TermsOfUse} />
+      <Stack.Screen name="PrivacyPolicy" component={PrivacyPolicy} />
       <Stack.Screen name="PendingRequests" component={PendingRequests} />
       <Stack.Screen name="UserPendingInvites" component={UserPendingInvites} />
       <Stack.Screen
@@ -320,6 +324,7 @@ const CompetitionsStack = () => {
       <Stack.Screen name="UserFeedback" component={UserFeedback} />
       <Stack.Screen name="AccountSupport" component={AccountSupport} />
       <Stack.Screen name="TermsOfUse" component={TermsOfUse} />
+      <Stack.Screen name="PrivacyPolicy" component={PrivacyPolicy} />
       <Stack.Screen name="UserPendingInvites" component={UserPendingInvites} />
       <Stack.Screen
         name="CompetitionPendingRequests"
