@@ -21,6 +21,7 @@ import {
   createRootTeam,
   getLadderPlayoffBracketSize,
   getLadderPlayoffQualifiers,
+  renderDefaultNotification,
   LADDER_MIN_PLAYOFF_SIZE,
   notificationSchema,
   notificationTypes,
@@ -300,6 +301,8 @@ const tieIdOf = (bracket, userId) =>
     [tie.side1, tie.side2].some((side) => side?.playerIds.includes(userId)),
   )?.tieId;
 
+const pickTitleAndMessage = ({ title, message }) => ({ title, message });
+
 const NOTIFICATION_TABS = ["Summary", "Playoffs"];
 
 const writePlayoffNotifications = async ({
@@ -370,8 +373,11 @@ const writePlayoffNotifications = async ({
       data: {
         ...base,
         senderId: "system",
-        title: "Ladder cancelled",
-        message: `${ladderName} has been cancelled because not enough players signed up before registration closed. If you paid an entry fee, it will be refunded to you in full.`,
+        ...pickTitleAndMessage(
+          renderDefaultNotification("ladderSeason.registrationCancelled", {
+            ladder: ladderName,
+          }),
+        ),
         data: { ladderId, tab: "Summary" },
       },
     });
