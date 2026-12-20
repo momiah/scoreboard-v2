@@ -26,6 +26,7 @@ import LadderMenu from "../screens/Home/Ladders/LadderMenu";
 import LadderPostedMatches from "../screens/Home/Ladders/LadderPostedMatches";
 import PlayoffMatchDetails from "../screens/Home/Ladders/PlayoffMatchDetails";
 import MatchDetailsMenu from "../screens/Home/Ladders/MatchDetailsMenu";
+import MatchFeedback from "../screens/Home/Ladders/MatchFeedback";
 import UserProfile from "../screens/Profile/UserProfile";
 import ProfileMenu from "../screens/Profile/ProfileMenu";
 import EditProfile from "../screens/Profile/EditProfile";
@@ -110,6 +111,7 @@ const LADDER_SCREENS = {
   LadderPostedMatches: withStatusBarInset(LadderPostedMatches),
   PlayoffMatchDetails: withStatusBarInset(PlayoffMatchDetails),
   MatchDetailsMenu: withStatusBarInset(MatchDetailsMenu),
+  MatchFeedback: withStatusBarInset(MatchFeedback),
 };
 
 const renderLadderScreens = () => (

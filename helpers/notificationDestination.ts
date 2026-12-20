@@ -37,6 +37,11 @@ const routeParams = (
           }
         : null;
     }
+    case "MatchFeedback": {
+      const ladderId = value("ladderId");
+      const matchId = value("matchId");
+      return ladderId && matchId ? { ladderId, matchId } : null;
+    }
     case "GameDisputeScreen": {
       const disputeId = value("disputeId");
       return disputeId ? { disputeId, ladderId: value("ladderId") } : null;
@@ -91,6 +96,7 @@ const PUSH_ROUTES = [
   "GameDisputeScreen",
   "Ladder",
   "PlayoffMatchDetails",
+  "MatchFeedback",
 ];
 
 type Dispatcher = {
