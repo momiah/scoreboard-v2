@@ -43,7 +43,6 @@ import HomeLeagueSection from "../../components/Home/HomeLeagueSection";
 import HomeTournamentSection from "../../components/Home/HomeTournamentSection";
 import HomeClubsSection from "../../components/Home/HomeClubsSection";
 import HomeLadderSection from "../../components/Home/HomeLadderSection";
-import HomePendingTeamShares from "../../components/Home/HomePendingTeamShares";
 import { LadderContext } from "../../context/LadderContext";
 import { GameVideo } from "@shared/types";
 import { useGameVideoFeed } from "@/hooks/useGameVideoFeed";
@@ -287,7 +286,6 @@ const Home = () => {
             Backfill ladder payout structure
           </Text>
         </TouchableOpacity>
-        {currentUser ? <HomePendingTeamShares /> : null}
         <LadderPreRegistrationBanner />
 
         <HomeLeagueSection

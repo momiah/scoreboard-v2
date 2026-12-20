@@ -61,11 +61,11 @@ const TeamEntryBanner: React.FC<{ ladderId: string }> = ({ ladderId }) => {
 
 export default TeamEntryBanner;
 
-export const Banner = styled.TouchableOpacity({
+const Banner = styled.TouchableOpacity({
   flexDirection: "row",
   alignItems: "center",
   gap: 10,
-  marginHorizontal: 15,
+  marginHorizontal: 20,
   marginBottom: 10,
   paddingVertical: 12,
   paddingHorizontal: 14,
@@ -75,7 +75,7 @@ export const Banner = styled.TouchableOpacity({
   borderColor: "rgba(250, 178, 52, 0.4)",
 });
 
-export const BannerText = styled.Text({
+const BannerText = styled.Text({
   flex: 1,
   color: "#FAB234",
   fontSize: 13,

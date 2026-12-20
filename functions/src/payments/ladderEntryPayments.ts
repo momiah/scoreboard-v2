@@ -700,7 +700,7 @@ export interface PendingLadderTeamShare {
 
 /**
  * Every open doubles ladder where the caller's partner has paid their share
- * and the caller hasn't. Feeds the Home and Competitions screens.
+ * and the caller hasn't. Feeds the Competitions screen.
  */
 export const readPendingLadderTeamShares = async ({
   db,
