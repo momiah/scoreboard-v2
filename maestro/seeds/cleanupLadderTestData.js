@@ -81,6 +81,7 @@ import {
 } from "./seedTeamDisbandFlow";
 
 const LADDER_SUBCOLLECTIONS = [
+  "entryPayments",
   "ladderMatches",
   "ladderParticipants",
   "ladderTeams",

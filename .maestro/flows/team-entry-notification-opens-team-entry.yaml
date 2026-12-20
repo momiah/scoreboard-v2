@@ -2,22 +2,32 @@ appId: com.courtchamp
 onFlowStart:
   - runFlow: ../login.yaml
 ---
-# The "Pay your share to join" notification a doubles partner gets once the
-# other player has paid (catalogue key ladderEntry.partnerPaid) opens the Team
-# Entry screen, not the ladder.
+# The partner has paid their share of a paid doubles ladder, so the user gets
+# the "Pay your share to join" notification (catalogue key
+# ladderEntry.partnerPaid). It opens the Team Entry screen, not the ladder,
+# with the partner paid and the user's Pay button.
 - runFlow:
     file: ../utilities/playoffs/harness.yaml
     env:
-      BUTTON: "maestro-mock-team-entry-notification"
+      BUTTON: "maestro-seed-partner-paid-share"
 - runFlow:
     file: ../utilities/playoffs/open-notifications.yaml
 - extendedWaitUntil:
-    visible: ".*Maestro PartnerA paid their share to enter Maestro Join Doubles.*"
+    visible: ".*Maestro paid their share to enter Maestro Join Doubles.*"
     timeout: 30000
-- tapOn: ".*Maestro PartnerA paid their share to enter Maestro Join Doubles.*"
+- tapOn: ".*Maestro paid their share to enter Maestro Join Doubles.*"
 - extendedWaitUntil:
     visible:
       id: "team-entry-screen"
     timeout: 20000
 - assertNotVisible:
     id: "ladder-burger"
+- extendedWaitUntil:
+    visible:
+      id: "team-entry-player-partner"
+      text: ".*Maestro.*Paid.*"
+    timeout: 20000
+- assertVisible:
+    id: "team-entry-pay"
+- assertVisible:
+    id: "team-entry-decline"

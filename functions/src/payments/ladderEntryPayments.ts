@@ -687,3 +687,58 @@ export const readLadderTeamEntry = async ({
     ),
   };
 };
+
+/** A doubles place the caller's partner has paid towards and the caller still owes a share of. */
+export interface PendingLadderTeamShare {
+  ladderId: string;
+  ladderName: string;
+  teamKey: string;
+  teamId: string | null;
+  partnerId: string;
+  partnerName: string;
+}
+
+/**
+ * Every open doubles ladder where the caller's partner has paid their share
+ * and the caller hasn't. Feeds the Home and Competitions screens.
+ */
+export const readPendingLadderTeamShares = async ({
+  db,
+  userId,
+  now = new Date(),
+}: {
+  db: Db;
+  userId: string;
+  now?: Date;
+}): Promise<PendingLadderTeamShare[]> => {
+  const snap = await db
+    .collectionGroup(LADDER_ENTRY_PAYMENTS_COLLECTION)
+    .where("playerIds", "array-contains", userId)
+    .get();
+  const payments = snap.docs.map((doc) => doc.data() as LadderEntryPayment);
+  const owed = payments.filter(
+    (payment) =>
+      payment.teamKey &&
+      payment.payerId !== userId &&
+      teamEntryStatus(
+        payment,
+        payments.filter((other) => other.ladderId === payment.ladderId && other.entrantKey === payment.entrantKey),
+      ).status === LADDER_TEAM_ENTRY_STATUS.AWAITING_PARTNER,
+  );
+  const shares = await Promise.all(
+    owed.map(async (payment): Promise<PendingLadderTeamShare | null> => {
+      const ladder = (await ladderRef(db, payment.ladderId).get()).data() as Ladder | undefined;
+      if (!ladder || getLadderRegistrationBlock(ladder, now.getTime())) return null;
+      if ((await entrantRef(db, payment.ladderId, payment.entrantKey, true).get()).exists) return null;
+      return {
+        ladderId: payment.ladderId,
+        ladderName: ladder.name,
+        teamKey: payment.teamKey as string,
+        teamId: payment.teamId ?? null,
+        partnerId: payment.payerId,
+        partnerName: await playerName(db, payment.payerId),
+      };
+    }),
+  );
+  return shares.filter((share): share is PendingLadderTeamShare => share !== null);
+};

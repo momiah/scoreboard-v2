@@ -13,6 +13,7 @@ import {
   openLadderEntryPayment,
   readEntrantPayments,
   readLadderTeamEntry,
+  readPendingLadderTeamShares,
   recordLadderEntryPaymentIntent,
   refundLadderEntryWithoutPlace,
   refundLeftLadderEntry,
@@ -99,6 +100,11 @@ export const getLadderTeamEntry = onCall(async (request) => {
   const data = (request.data ?? {}) as { ladderId?: unknown };
   return readLadderTeamEntry({ db: db(), userId, ladderId: requireString(data.ladderId, "ladderId") });
 });
+
+/** Doubles: every open ladder where the caller's partner has paid and the caller still owes a share. */
+export const getPendingLadderTeamShares = onCall(async (request) =>
+  readPendingLadderTeamShares({ db: db(), userId: requireUser(request) }),
+);
 
 /** Doubles: reminds the partner to pay their share. */
 export const remindLadderTeamPartnerToPay = onCall(async (request) => {

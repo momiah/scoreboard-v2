@@ -41,6 +41,25 @@ export interface LadderTeamReminder {
   remindAvailableAt: number | null;
 }
 
+/** A doubles place the user's partner has paid towards and the user still owes a share of. */
+export interface PendingLadderTeamShare {
+  ladderId: string;
+  ladderName: string;
+  teamKey: string;
+  teamId: string | null;
+  partnerId: string;
+  partnerName: string;
+}
+
+export const fetchPendingLadderTeamShares = async (): Promise<PendingLadderTeamShare[]> => {
+  try {
+    return (await httpsCallable(getFunctions(), "getPendingLadderTeamShares")()).data as PendingLadderTeamShare[];
+  } catch (error) {
+    console.error("Loading pending team shares failed:", error);
+    return [];
+  }
+};
+
 export type LadderEntryPaymentOutcome =
   | { status: "paid"; entrantKey: string }
   | { status: "processing"; entrantKey: string }

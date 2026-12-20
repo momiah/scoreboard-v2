@@ -78,8 +78,8 @@ import {
 } from "../seeds/mockCourtSubmissionReview";
 import {
   mockPrizeBankDetailsNotification,
-  mockTeamEntryNotification,
 } from "../seeds/mockPrizeBankDetailsNotification";
+import { seedLadderPartnerPaidShare } from "../seeds/seedLadderPartnerPaidShare";
 import { mockPartnerSetHomeCourt } from "../seeds/mockPartnerSetHomeCourt";
 import {
   INACTIVITY_VARIANT,
@@ -1512,10 +1512,10 @@ const LadderButtons = memo(({ currentUser }: { currentUser: UserProfile }) => (
         run: () => mockPrizeBankDetailsNotification({ testUser: currentUser }),
       },
       {
-        id: "maestro-mock-team-entry-notification",
-        label: "Mock Pay Your Share Notification",
-        title: "Mocked",
-        run: () => mockTeamEntryNotification({ testUser: currentUser }),
+        id: "maestro-seed-partner-paid-share",
+        label: "Seed Partner Paid Their Share (Doubles)",
+        title: "Seeded",
+        run: () => seedLadderPartnerPaidShare({ testUser: currentUser }),
       },
       {
         id: "maestro-mock-approve-court-submission",

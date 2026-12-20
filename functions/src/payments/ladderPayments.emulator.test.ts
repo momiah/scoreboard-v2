@@ -33,6 +33,7 @@ import {
   PARTNER_REMINDER_MINUTES,
   recordLadderEntryPaymentIntent,
   readLadderTeamEntry,
+  readPendingLadderTeamShares,
   refundLadderEntryWithoutPlace,
   refundLeftLadderEntry,
   remindLadderTeamPartner,
@@ -461,6 +462,32 @@ describe("doubles split entry", () => {
     await expect(remindLadderTeamPartner({ db, userId: "u2", ladderId: "L1", teamKey: TEAM_KEY, now })).rejects.toThrow(
       "not_paid",
     );
+  });
+
+  it("lists the share the user still owes once their partner has paid, until the ladder closes", async () => {
+    await seedDoubles();
+    expect(await readPendingLadderTeamShares({ db, userId: "u2", now })).toEqual([]);
+    await payShare("u1");
+    expect(await readPendingLadderTeamShares({ db, userId: "u1", now })).toEqual([]);
+    expect(await readPendingLadderTeamShares({ db, userId: "u2", now })).toEqual([
+      {
+        ladderId: "L1",
+        ladderName: "North London Ladder",
+        teamKey: TEAM_KEY,
+        teamId: "T1",
+        partnerId: "u1",
+        partnerName: "Sam",
+      },
+    ]);
+    await db.doc("ladders/L1").update({ status: LADDER_STATUS.REGISTRATION_CLOSED });
+    expect(await readPendingLadderTeamShares({ db, userId: "u2", now })).toEqual([]);
+  });
+
+  it("stops listing the share once the user has paid theirs", async () => {
+    await seedDoubles();
+    await payShare("u1");
+    await payShare("u2");
+    expect(await readPendingLadderTeamShares({ db, userId: "u2", now })).toEqual([]);
   });
 
   it("keeps a half-paid share while the partner can still pay, and refunds it once registration closes", async () => {
