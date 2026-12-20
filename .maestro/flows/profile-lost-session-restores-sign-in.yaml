@@ -1,0 +1,29 @@
+appId: com.courtchamp
+onFlowStart:
+  - runFlow: ../login.yaml
+---
+# A failed launch load leaves the saved user id but no signed-in user. The
+# Profile tab must restore the session for every tab, not show the profile alone.
+- runFlow:
+    file: ../utilities/harness.yaml
+    env:
+      BUTTON: "maestro-mock-lost-session"
+- extendedWaitUntil:
+    visible:
+      id: "home-sign-in-link"
+    timeout: 20000
+- tapOn:
+    id: "tab-profile"
+- extendedWaitUntil:
+    visible:
+      id: "profile-menu"
+    timeout: 30000
+- tapOn:
+    id: "tab-home"
+# The harness unlock only renders for a signed-in user.
+- extendedWaitUntil:
+    visible:
+      id: "maestro-harness-unlock"
+    timeout: 20000
+- assertNotVisible:
+    id: "home-sign-in-link"
