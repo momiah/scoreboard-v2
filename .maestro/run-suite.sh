@@ -25,6 +25,7 @@ export MAESTRO_LADDER_AUTO_ACCEPT_HOURS="$(node -p "require('courtchamps-shared'
 export MAESTRO_LADDER_MIN_ENTRANTS="$(node -p "require('courtchamps-shared').LADDER_MIN_ENTRANTS_TO_START")"
 export MAESTRO_PLATFORM_FEE_PERCENT="$(node -p "require('courtchamps-shared').PLATFORM_FEE_PERCENT")"
 export MAESTRO_TERMS_VERSION="$(node -p "require('courtchamps-shared').TERMS_VERSION")"
+export MAESTRO_PRIVACY_POLICY_VERSION="$(node -p "require('courtchamps-shared').PRIVACY_POLICY_VERSION")"
 export MAESTRO_SUPPORT_REPLY_HOURS="$(node -p "require('courtchamps-shared').SUPPORT_REPLY_HOURS")"
 export MAESTRO_CONTACT_EMAIL="$(node -p "require('courtchamps-shared').COURT_CHAMPS_CONTACT_EMAIL")"
 export MAESTRO_LONG_DISTANCE_TOP_MULTIPLIER="$(node -p "require('courtchamps-shared').LONG_DISTANCE_XP_MULTIPLIERS[0].multiplier")"

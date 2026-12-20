@@ -1,0 +1,35 @@
+appId: com.courtchamp
+onFlowStart:
+  - runFlow: ../login.yaml
+---
+# The sign-up account step says creating an account accepts the Terms of Use
+# and Privacy Policy, and each link opens that document in the app.
+- runFlow: ../utilities/signup/signed-out-home.yaml
+- runFlow: ../utilities/signup/open-signup.yaml
+- scrollUntilVisible:
+    element:
+      id: "signup-account-legal"
+    direction: DOWN
+- assertVisible: "By creating an account you accept our.*"
+- tapOn:
+    id: "signup-account-terms-link"
+- extendedWaitUntil:
+    visible:
+      id: "terms-of-use-version"
+    timeout: 10000
+- tapOn:
+    id: "terms-of-use-back"
+- scrollUntilVisible:
+    element:
+      id: "signup-account-legal"
+    direction: DOWN
+- tapOn:
+    id: "signup-account-privacy-link"
+- extendedWaitUntil:
+    visible:
+      id: "privacy-policy-version"
+    timeout: 10000
+- tapOn:
+    id: "privacy-policy-back"
+- assertVisible:
+    id: "signup-account-email"

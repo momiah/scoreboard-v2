@@ -10,16 +10,18 @@ interface LegalSectionsProps {
   sections: LegalSection[];
   testIDPrefix: string;
   intro?: string;
+  versionLine?: string;
 }
 
 const LegalSections: React.FC<LegalSectionsProps> = ({
   sections,
   testIDPrefix,
   intro,
+  versionLine = TERMS_VERSION_LINE,
 }) => (
   <>
     {intro ? <Intro>{intro}</Intro> : null}
-    <Version testID={`${testIDPrefix}-version`}>{TERMS_VERSION_LINE}</Version>
+    <Version testID={`${testIDPrefix}-version`}>{versionLine}</Version>
     {sections.map((section) => (
       <SectionCard
         key={section.id}

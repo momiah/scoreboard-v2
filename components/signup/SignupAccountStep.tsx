@@ -2,6 +2,8 @@ import React, { useContext, useState } from "react";
 import { TouchableOpacity } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import styled from "styled-components/native";
+import { useNavigation } from "@react-navigation/native";
+import type { NavigationProp, ParamListBase } from "@react-navigation/native";
 
 import { PopupContext } from "../../context/PopupContext";
 import {
@@ -50,6 +52,7 @@ const SignupAccountStep: React.FC<SignupAccountStepProps> = ({
   const [confirmTouched, setConfirmTouched] = useState(false);
   const [checkingEmail, setCheckingEmail] = useState(false);
   const { showBottomToast } = useContext(PopupContext);
+  const navigation = useNavigation<NavigationProp<ParamListBase>>();
   const mismatch = confirm.length > 0 && confirm !== password;
   const canCreate = confirm.length > 0 && !mismatch;
   const social = useSocialAuth({
@@ -144,7 +147,9 @@ const SignupAccountStep: React.FC<SignupAccountStepProps> = ({
             hitSlop={10}
             testID="signup-account-password-toggle"
             accessibilityRole="button"
-            accessibilityLabel={showPassword ? "Hide password" : "Show password"}
+            accessibilityLabel={
+              showPassword ? "Hide password" : "Show password"
+            }
           >
             <Ionicons
               name={showPassword ? "eye-off-outline" : "eye-outline"}
@@ -183,6 +188,24 @@ const SignupAccountStep: React.FC<SignupAccountStepProps> = ({
         disabled={social.busy !== null || !canCreate}
         testID="signup-account-create"
       />
+
+      <LegalNotice testID="signup-account-legal">
+        <LegalText>By creating an account you accept our </LegalText>
+        <TouchableOpacity
+          onPress={() => navigation.navigate("TermsOfUse")}
+          testID="signup-account-terms-link"
+        >
+          <LegalLink>Terms of Use</LegalLink>
+        </TouchableOpacity>
+        <LegalText> and </LegalText>
+        <TouchableOpacity
+          onPress={() => navigation.navigate("PrivacyPolicy")}
+          testID="signup-account-privacy-link"
+        >
+          <LegalLink>Privacy Policy</LegalLink>
+        </TouchableOpacity>
+        <LegalText>.</LegalText>
+      </LegalNotice>
     </AuthLayout>
   );
 };
@@ -203,6 +226,25 @@ const LoginRow = styled.View({
 const LoginMuted = styled.Text({
   color: MUTED,
   fontSize: 14,
+});
+
+const LegalNotice = styled.View({
+  flexDirection: "row",
+  flexWrap: "wrap",
+  justifyContent: "center",
+});
+
+const LegalText = styled.Text({
+  color: MUTED,
+  fontSize: 12,
+  lineHeight: "18px",
+});
+
+const LegalLink = styled.Text({
+  color: BLUE,
+  fontSize: 12,
+  lineHeight: "18px",
+  fontWeight: "bold",
 });
 
 const LoginLink = styled.Text({
