@@ -4,6 +4,7 @@ import styled from "styled-components/native";
 import { GameContext } from "../../../context/GameContext";
 import MedalDisplay from "../MedalDisplay";
 import { formatDisplayName } from "../../../helpers/formatDisplayName";
+import { RatingScore } from "../../Rating/RatingCard";
 
 const getOrdinalSuffix = (num) => {
   const j = num % 10;
@@ -20,7 +21,9 @@ const teamLabel = (team) =>
 /**
  * Ladder/competition standings row, rendered for either a player or a team.
  * A team shows its name and no rank medal (teams only earn per-ladder CP).
- * @param {{ player?: any, team?: any, rank: number, onPress?: any, ladder?: any }} props
+ * Ladder standings pass `rating` (the overall, or null while unrated) to show
+ * a Rating column in place of the rank medal.
+ * @param {{ player?: any, team?: any, rank: number, onPress?: any, ladder?: any, rating?: number | null }} props
  */
 const PerformanceRow = ({
   player,
@@ -28,6 +31,7 @@ const PerformanceRow = ({
   rank,
   onPress = null,
   ladder = null,
+  rating = undefined,
 }) => {
   const { findRankIndex, recentGameResult, recentMatchResult } =
     useContext(GameContext);
@@ -86,7 +90,17 @@ const PerformanceRow = ({
         </TableCell>
       )}
 
-      {!isTeam && (
+      {rating !== undefined && (
+        <TableCell style={{ paddingRight: 12 }}>
+          <StatTitle>Rating</StatTitle>
+          <RatingScore
+            score={rating}
+            testID={`ladder-performance-rating-${entity.userId ?? entity.teamKey}`}
+          />
+        </TableCell>
+      )}
+
+      {!isTeam && rating === undefined && (
         <TableCell>
           <MedalDisplay xp={playerXp.toFixed(0)} size={45} />
           <Stat style={{ fontSize: 12 }}>{rankLevel}</Stat>
