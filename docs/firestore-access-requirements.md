@@ -53,7 +53,7 @@ and `eas update:view <group> --json` (`gitCommitHash`). 3.0.x builds do not use
 | Path | Writer | Operation | Fields / conditions |
 |---|---|---|---|
 | `users/{userId}` | That player | create | Sign-up: doc ID = own uid, `userId` = own uid. `profileDetail.leagueStats` / `tournamentStats` / `ladderStats` all 0 or absent, `cashWon` 0 or absent (3.0.x schemas have no `ladderStats` / `cashWon`). |
-| same | That player | update | Any field (profile edits, `pushTokens`), except the function-only stats below. |
+| same | That player | update | Any field (profile edits, `pushTokens`), except the function-only stats below and `conduct` / `sportsmanship` (see Sportsmanship ratings). |
 | same | Any signed-in player | update | Only `profileDetail` (game approval and bulk fixture publishing rewrite the whole map for every player in the game, from a fresh read) and `profileViews` (+1 when opening a profile). |
 | same | That player | delete | Account deletion, with their `notifications` and `chats`. |
 | `users/{userId}/notifications/{id}` | Any signed-in player | create | Invites, requests, results, welcome. |
@@ -267,6 +267,24 @@ that name them.
 |---|---|---|---|
 | Website admin, Reports page | update `users/{uid}` | Admins only (`userRoles`) | `ladderBlockLiftedAt` only (lifts the ladder block: strikes upheld before it stop counting) |
 | Website admin, Reports page | approve a report on a ladder whose standings are final (including finished ladders) | Admins only | same writes as any approval (`reports`, `ladders/{ladderId}/reportCounts`, `users/{uid}.conduct`), but never a walkover |
+
+## Sportsmanship ratings
+
+After a played-out ladder match, each player rates their opponent (singles)
+or the opponent pair (doubles) for 72 hours (`SPORTSMANSHIP_RATING_WINDOW_HOURS`
+in `courtchamps-shared`; `ratingClosesAt` in the rules must match it). Cloud
+Functions copy released ratings onto the rated players' profiles.
+
+| Path | Writer | Operation | Fields / conditions |
+|---|---|---|---|
+| `ladders/{ladderId}/ladderMatches/{matchId}/ratings/{raterId}` | A player in the match, as themselves (doc ID = own uid) | create | `stars` (whole number 1–5), optional `tags` (list, at most 12; the app sends only the shared `SPORTSMANSHIP_*_TAGS`), `createdAt` = server timestamp, nothing else. Only while the match is `completed`, not a walkover, and less than 72 hours after `completedAt`. Once only: no update or delete. |
+| same | The rater | get | Their own rating (the lobby's Rate / See feedback button, the feedback screen). |
+| same | A player in the match | read (get and list) | Only once they have rated the match themselves or the 72 hours are up, so neither side sees the other's stars first. |
+| `users/{userId}` | — | — | `conduct` and `sportsmanship` must come back unchanged on every client update. `conduct` is written by website admins (staff) and the `backfillConductHistory` devFunction (staff); `sportsmanship.history` by Cloud Functions only. |
+
+The profile's global rating counts the player's completed ladder matches with
+a collection-group count on `ladderMatches` (`participants` array-contains,
+`matchStatus` ==); `ladderMatches` is already publicly readable.
 
 ## Firebase Storage (`storage.rules`)
 

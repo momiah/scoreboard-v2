@@ -49,6 +49,7 @@ import { useGameVideoFeed } from "@/hooks/useGameVideoFeed";
 import { isInVideoLoadWindow } from "@/helpers/videoLoadWindow";
 import LadderPreRegistrationBanner from "../../components/Home/LadderPreRegistrationBanner";
 import { backfillLadderPayoutStructure } from "@/devFunctions/backfillLadderPayoutStructure";
+import { backfillConductHistory } from "@/devFunctions/backfillConductHistory";
 import { useLikeVideo } from "@/hooks/useLikeVideo";
 import { useFocusEffect } from "@react-navigation/native";
 const MaestroHarness = __DEV__
@@ -284,6 +285,22 @@ const Home = () => {
         >
           <Text style={{ color: "white", marginVertical: 10 }}>
             Backfill ladder payout structure
+          </Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          testID="dev-backfill-conduct-history"
+          onPress={async () => {
+            try {
+              const result = await backfillConductHistory();
+              Alert.alert("Conduct history backfill", JSON.stringify(result));
+            } catch (error) {
+              Alert.alert("Conduct history backfill failed", String(error));
+            }
+          }}
+        >
+          <Text style={{ color: "white", marginVertical: 10 }}>
+            Backfill conduct history
           </Text>
         </TouchableOpacity>
         <LadderPreRegistrationBanner />
