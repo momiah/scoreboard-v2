@@ -1,0 +1,41 @@
+appId: com.courtchamp
+onFlowStart:
+  - runFlow: ../login.yaml
+---
+# The playoff videos seed gives the test user their own video on match 1,
+# game 1 (no file in R2), and the opponent's on game 2. Deleting it goes
+# through the deleteVideo callable, which must accept the owner and update the
+# ladder match.
+- runFlow:
+    file: ../utilities/playoffs/harness.yaml
+    env:
+      BUTTON: "maestro-seed-ladder-playoff-videos"
+- runFlow:
+    file: ../utilities/playoffs/open-playoffs-tab.yaml
+    env:
+      NOTIFICATION: ".*open Maestro Playoffs 256 on Playoffs.*"
+- runFlow:
+    file: ../utilities/playoffs/open-bracket-tie.yaml
+    env:
+      TIE: "r1-s1"
+      SCROLL: "no"
+- tapOn:
+    id: "playoff-match-tab-Videos"
+- extendedWaitUntil:
+    visible:
+      id: "game-video-r1-s1-leg1-g1_.*"
+    timeout: 15000
+- tapOn:
+    id: "game-video-menu-r1-s1-leg1-g1_.*"
+- tapOn:
+    id: "video-menu-delete"
+- tapOn: "(?i)delete"
+- extendedWaitUntil:
+    visible: "Video deleted successfully"
+    timeout: 30000
+- extendedWaitUntil:
+    notVisible:
+      id: "game-video-r1-s1-leg1-g1_.*"
+    timeout: 15000
+- assertVisible:
+    id: "game-video-r1-s1-leg1-g2_.*"

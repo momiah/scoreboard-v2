@@ -3,7 +3,8 @@ import { defineSecret } from "firebase-functions/params";
 import * as admin from "firebase-admin";
 import { S3Client, DeleteObjectCommand } from "@aws-sdk/client-s3";
 import { COLLECTION_NAMES, COMPETITION_TYPES } from "courtchamps-shared";
-import { Game } from "courtchamps-shared/types";
+import { GAME_VIDEO_TYPE, Game } from "courtchamps-shared/types";
+import { gameVideoContainerRef } from "./helpers/gameVideoContainer";
 import { isStaff, requireSignedIn } from "./helpers/callerAuth";
 
 const R2_ACCOUNT_ID = defineSecret("R2_ACCOUNT_ID");
@@ -63,6 +64,8 @@ export const deleteVideo = functions.https.onCall(
     const gameId: unknown = videoData?.gameId;
     const competitionId: unknown = videoData?.competitionId;
     const competitionType: unknown = videoData?.competitionType;
+    const matchId: unknown = videoData?.matchId;
+    const isDispute = videoData?.videoType === GAME_VIDEO_TYPE.DISPUTE;
 
     const r2Client = new S3Client({
       region: "auto",
@@ -123,16 +126,18 @@ export const deleteVideo = functions.https.onCall(
     console.log("[deleteVideo] savedVideos docs deleted:", savedSnap.size);
 
     // ── 4. Update competition document — decrement videoCount ─────────────
-    if (typeof gameId !== "string" || typeof competitionId !== "string" || !competitionId) {
+    // Dispute evidence never bumped videoCount (see updateGameVideoUrl).
+    const competitionRef =
+      !isDispute &&
+      typeof gameId === "string" &&
+      typeof competitionId === "string" &&
+      competitionId
+        ? gameVideoContainerRef(db, { competitionType, competitionId, matchId })
+        : null;
+    const competitionSnap = competitionRef ? await competitionRef.get() : null;
+    if (!competitionRef || !competitionSnap?.exists) {
       return { success: true };
     }
-    const collectionName =
-      competitionType === COMPETITION_TYPES.TOURNAMENT
-        ? COLLECTION_NAMES.tournaments
-        : COLLECTION_NAMES.leagues;
-
-    const competitionRef = db.collection(collectionName).doc(competitionId);
-    const competitionSnap = await competitionRef.get();
 
     if (competitionType === COMPETITION_TYPES.TOURNAMENT) {
       const fixtures = competitionSnap.data()?.fixtures ?? [];
@@ -150,6 +155,15 @@ export const deleteVideo = functions.https.onCall(
         }),
       );
       await competitionRef.update({ fixtures: updatedFixtures });
+    } else if (competitionType === COMPETITION_TYPES.LADDER) {
+      const games: Game[] = competitionSnap.data()?.games ?? [];
+      await competitionRef.update({
+        games: games.map((game) =>
+          game.gameId === gameId
+            ? { ...game, videoCount: Math.max((game.videoCount ?? 1) - 1, 0) }
+            : game,
+        ),
+      });
     } else {
       const games: Game[] = competitionSnap.data()?.games ?? [];
       const updatedGames = games.map((game) => {
