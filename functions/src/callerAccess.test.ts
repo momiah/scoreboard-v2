@@ -34,11 +34,15 @@ jest.mock("@aws-sdk/s3-request-presigner", () => ({
 
 const docs: Record<string, Record<string, unknown> | undefined> = {};
 const writes: string[] = [];
+const updates: Record<string, Record<string, unknown>> = {};
 jest.mock("firebase-admin", () => {
   const docRef = (path: string) => ({
     get: async () => ({ exists: Boolean(docs[path]), data: () => docs[path] }),
     set: async () => void writes.push(`set ${path}`),
-    update: async () => void writes.push(`update ${path}`),
+    update: async (data: Record<string, unknown>) => {
+      writes.push(`update ${path}`);
+      updates[path] = data;
+    },
     delete: async () => void writes.push(`delete ${path}`),
     collection: (sub: string) => collection(`${path}/${sub}`),
   });
@@ -97,6 +101,7 @@ beforeEach(() => {
   jest.clearAllMocks();
   mockS3Sent.length = 0;
   writes.length = 0;
+  for (const key of Object.keys(updates)) delete updates[key];
   for (const key of Object.keys(docs)) delete docs[key];
 });
 
@@ -162,6 +167,70 @@ describe("deleteVideo", () => {
       "games/league-1/g1/1_compressed.mp4",
     ]);
     expect(writes).toContain("delete gameVideos/v1");
+  });
+
+  it("decrements the ladder match's game, not a league", async () => {
+    docs["gameVideos/v2"] = {
+      postedBy: { userId: "owner-1" },
+      videoUrl: "",
+      gameId: "m1-g1",
+      competitionId: "ladder-1",
+      competitionType: "ladder",
+      matchId: "m1",
+      videoType: "game",
+    };
+    docs["ladders/ladder-1/ladderMatches/m1"] = {
+      games: [
+        { gameId: "m1-g1", videoCount: 2, gamescore: "21-10" },
+        { gameId: "m1-g2", videoCount: 1 },
+      ],
+    };
+    await expect(run(deleteVideo, "owner-1", { docId: "v2" })).resolves.toEqual(
+      { success: true },
+    );
+    expect(writes).toEqual([
+      "delete gameVideos/v2",
+      "update ladders/ladder-1/ladderMatches/m1",
+    ]);
+    expect(updates["ladders/ladder-1/ladderMatches/m1"]).toEqual({
+      games: [
+        { gameId: "m1-g1", videoCount: 1, gamescore: "21-10" },
+        { gameId: "m1-g2", videoCount: 1 },
+      ],
+    });
+    expect(mockS3Sent).toEqual([]);
+  });
+
+  it("leaves the game alone for dispute evidence", async () => {
+    docs["gameVideos/d1"] = {
+      postedBy: { userId: "owner-1" },
+      videoUrl: `${PUBLIC_URL}/disputes/ladder-1/d1/5.mp4`,
+      gameId: "m1-g1",
+      competitionId: "ladder-1",
+      competitionType: "ladder",
+      matchId: "m1",
+      videoType: "dispute",
+    };
+    docs["ladders/ladder-1/ladderMatches/m1"] = {
+      games: [{ gameId: "m1-g1", videoCount: 1 }],
+    };
+    await run(deleteVideo, "owner-1", { docId: "d1" });
+    expect(writes).toEqual(["delete gameVideos/d1"]);
+  });
+
+  it("succeeds when the game's match no longer exists", async () => {
+    docs["gameVideos/v3"] = {
+      postedBy: { userId: "owner-1" },
+      videoUrl: "",
+      gameId: "m9-g1",
+      competitionId: "ladder-1",
+      competitionType: "ladder",
+      matchId: "m9",
+    };
+    await expect(run(deleteVideo, "owner-1", { docId: "v3" })).resolves.toEqual(
+      { success: true },
+    );
+    expect(writes).toEqual(["delete gameVideos/v3"]);
   });
 
   it("lets staff remove a video", async () => {
@@ -246,6 +315,45 @@ describe("updateGameVideoUrl", () => {
         }),
       ),
     ).rejects.toMatchObject({ code: "permission-denied" });
+    expect(writes).toEqual([]);
+  });
+
+  it("bumps a ladder game on its match doc", async () => {
+    docs["ladders/ladder-1/ladderMatches/m1"] = {
+      games: [{ gameId: "m1-g1" }, { gameId: "m1-g2", videoCount: 1 }],
+    };
+    await run(
+      updateGameVideoUrl,
+      "u1",
+      payload({
+        gameId: "m1-g1",
+        competitionId: "ladder-1",
+        competitionType: "ladder",
+        matchId: "m1",
+        videoUrl: `${PUBLIC_URL}/games/ladder-1/m1-g1/7.mp4`,
+      }),
+    );
+    expect(updates["ladders/ladder-1/ladderMatches/m1"]).toEqual({
+      games: [
+        { gameId: "m1-g1", videoCount: 1 },
+        { gameId: "m1-g2", videoCount: 1 },
+      ],
+    });
+    expect(writes).toContain("set gameVideos/m1-g1_u1");
+  });
+
+  it("refuses a ladder video without its match", async () => {
+    await expect(
+      run(
+        updateGameVideoUrl,
+        "u1",
+        payload({
+          competitionId: "ladder-1",
+          competitionType: "ladder",
+          videoUrl: `${PUBLIC_URL}/games/ladder-1/g1/7.mp4`,
+        }),
+      ),
+    ).rejects.toMatchObject({ code: "invalid-argument" });
     expect(writes).toEqual([]);
   });
 

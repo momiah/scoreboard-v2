@@ -24,6 +24,7 @@ import { buildNotification } from "./helpers/buildNotification";
 import { sendNotification } from "./helpers/sendNotification";
 import { requireSignedIn } from "./helpers/callerAuth";
 import { TRANSCODE_FUNCTION_URL } from "./helpers/transcodeCaller";
+import { gameVideoContainerRef } from "./helpers/gameVideoContainer";
 
 const R2_ACCOUNT_ID = defineSecret("R2_ACCOUNT_ID");
 const R2_ACCESS_KEY_ID = defineSecret("R2_ACCESS_KEY_ID");
@@ -198,24 +199,19 @@ export const updateGameVideoUrl = functions.https.onCall(
 
     const db = admin.firestore();
 
-    const isTournament = competitionType === COMPETITION_TYPES.TOURNAMENT;
     const isLadder = competitionType === COMPETITION_TYPES.LADDER;
 
-    // Ladder games live in a match subcollection; league/tournament games live
-    // on the competition doc. Resolve the doc that holds this game's array.
-    const competitionRef = isLadder
-      ? db
-          .collection("ladders")
-          .doc(competitionId)
-          .collection("ladderMatches")
-          .doc(matchId as string)
-      : db
-          .collection(
-            isTournament
-              ? COLLECTION_NAMES.tournaments
-              : COLLECTION_NAMES.leagues,
-          )
-          .doc(competitionId);
+    const competitionRef = gameVideoContainerRef(db, {
+      competitionType,
+      competitionId,
+      matchId,
+    });
+    if (!competitionRef) {
+      throw new functions.https.HttpsError(
+        "invalid-argument",
+        "matchId is required for ladder videos.",
+      );
+    }
     const competitionSnap = await competitionRef.get();
 
     // ── Check if this user already has a video for this game ─────────────
