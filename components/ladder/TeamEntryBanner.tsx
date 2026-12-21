@@ -9,6 +9,7 @@ import type { TeamStats } from "@shared/types";
 import { UserContext } from "../../context/UserContext";
 import { useLadderTeamEntry } from "../../hooks/useLadderTeamEntry";
 import type { LadderTeamEntry } from "../../hooks/useLadderEntryPayment";
+import { SkeletonWrapper } from "../Skeletons/SkeletonComponents";
 
 const partnerName = (team: TeamStats | null, partnerId: string): string => {
   const player = (team?.players ?? []).find((entry) => entry.userId === partnerId);
@@ -21,12 +22,15 @@ const TeamEntryBanner: React.FC<{ ladderId: string }> = ({ ladderId }) => {
   const { currentUser } = useContext(UserContext);
   const { loadTeamEntry } = useLadderTeamEntry();
   const [state, setState] = useState<{ entry: LadderTeamEntry; team: TeamStats | null } | null>(null);
+  const [loaded, setLoaded] = useState(false);
 
   useFocusEffect(
     useCallback(() => {
       let active = true;
-      loadTeamEntry(ladderId).then((loaded) => {
-        if (active) setState(loaded);
+      loadTeamEntry(ladderId).then((result) => {
+        if (!active) return;
+        setState(result);
+        setLoaded(true);
       });
       return () => {
         active = false;
@@ -34,6 +38,13 @@ const TeamEntryBanner: React.FC<{ ladderId: string }> = ({ ladderId }) => {
     }, [ladderId, loadTeamEntry]),
   );
 
+  if (!loaded) {
+    return (
+      <SkeletonSlot testID="ladder-team-entry-banner-skeleton">
+        <SkeletonWrapper show height={44} width="100%" radius={12} />
+      </SkeletonSlot>
+    );
+  }
   if (!state || state.entry.joined || state.entry.status === LADDER_TEAM_ENTRY_STATUS.UNPAID) {
     return null;
   }
@@ -74,6 +85,12 @@ const Banner = styled.TouchableOpacity({
   backgroundColor: "rgba(250, 178, 52, 0.12)",
   borderWidth: 1,
   borderColor: "rgba(250, 178, 52, 0.4)",
+});
+
+const SkeletonSlot = styled.View({
+  marginHorizontal: 20,
+  marginTop: 12,
+  marginBottom: 10,
 });
 
 const BannerText = styled.Text({

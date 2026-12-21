@@ -45,6 +45,7 @@ export default LadderHeroDetails;
 
 const Details = styled.View({
   flex: 1,
+  justifyContent: "center",
   gap: 4,
   paddingRight: 12,
 });

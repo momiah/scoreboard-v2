@@ -238,7 +238,8 @@ const Ladder: React.FC = () => {
           </TabsContainer>
 
           {ladderById.ladderType === LADDER_TYPE.DOUBLES &&
-            isCashLadder(ladderById) && <TeamEntryBanner ladderId={ladderId} />}
+            isCashLadder(ladderById) &&
+            !isParticipant && <TeamEntryBanner ladderId={ladderId} />}
 
           {renderTab()}
         </>
