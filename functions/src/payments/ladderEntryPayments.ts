@@ -742,3 +742,68 @@ export const readPendingLadderTeamShares = async ({
   );
   return shares.filter((share): share is PendingLadderTeamShare => share !== null);
 };
+
+/** One of the caller's ladder entry payments, for the Payment History screen. */
+export interface LadderPaymentHistoryItem {
+  id: string;
+  ladderId: string;
+  ladderName: string;
+  doubles: boolean;
+  status: LadderEntryPayment["status"];
+  entryFee: number;
+  platformFee: number;
+  total: number;
+  currencyType: string;
+  refundedAmount: number | null;
+  refundReason: LadderEntryRefundReason | null;
+  /** When it was paid, or last changed if it never was (ms). */
+  at: number;
+  refundedAt: number | null;
+}
+
+/**
+ * Every ladder entry payment the caller made: paid, refunded and failed,
+ * newest first. A payment sheet that was opened and abandoned took nothing,
+ * so pending ones are left out.
+ */
+export const readLadderPaymentHistory = async ({
+  db,
+  userId,
+}: {
+  db: Db;
+  userId: string;
+}): Promise<LadderPaymentHistoryItem[]> => {
+  const snap = await db
+    .collectionGroup(LADDER_ENTRY_PAYMENTS_COLLECTION)
+    .where("playerIds", "array-contains", userId)
+    .get();
+  const payments = snap.docs
+    .map((doc) => doc.data() as LadderEntryPayment)
+    .filter((payment) => payment.payerId === userId && payment.status !== LADDER_ENTRY_PAYMENT_STATUS.PENDING);
+  const ladderIds = [...new Set(payments.map((payment) => payment.ladderId))];
+  const ladders = new Map(
+    ladderIds.length
+      ? (await db.getAll(...ladderIds.map((ladderId) => ladderRef(db, ladderId)))).map((snap) => [
+          snap.id,
+          snap.data() as Ladder | undefined,
+        ])
+      : [],
+  );
+  return payments
+    .map((payment) => ({
+      id: `${payment.ladderId}-${payment.payerId}`,
+      ladderId: payment.ladderId,
+      ladderName: ladders.get(payment.ladderId)?.name ?? "Ladder",
+      doubles: !!payment.teamKey,
+      status: payment.status,
+      entryFee: payment.entryFee,
+      platformFee: payment.platformFee,
+      total: payment.total,
+      currencyType: payment.currencyType,
+      refundedAmount: payment.refundedAmount ?? null,
+      refundReason: payment.refundReason ?? null,
+      at: toDateMs(payment.paidAt) ?? toDateMs(payment.updatedAt) ?? 0,
+      refundedAt: toDateMs(payment.refundedAt),
+    }))
+    .sort((a, b) => b.at - a.at);
+};

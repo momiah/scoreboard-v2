@@ -22,6 +22,7 @@ import { PopupContext } from "../../../context/PopupContext";
 import { formatCurrency } from "../../../helpers/formatCurrency";
 import { formatDate } from "../../../helpers/dateTimeUtils";
 import { useLadderTeamEntry } from "../../../hooks/useLadderTeamEntry";
+import { useSingleFlight } from "../../../hooks/useSingleFlight";
 import type { LadderTeamShareOutcome } from "../../../hooks/useLadderTeamEntry";
 import type { LadderTeamEntry as TeamEntry } from "../../../hooks/useLadderEntryPayment";
 import { TEAM_JOIN_FAILURE_MESSAGES } from "../../../helpers/teamJoinFailureMessages";
@@ -58,7 +59,7 @@ const LadderTeamEntry: React.FC = () => {
   const [entry, setEntry] = useState<TeamEntry | null>(null);
   const [team, setTeam] = useState<TeamStats | null>(null);
   const [loading, setLoading] = useState(true);
-  const [busy, setBusy] = useState(false);
+  const { busy, run } = useSingleFlight();
   const [reminding, setReminding] = useState(false);
   const [remindAvailableAt, setRemindAvailableAt] = useState<number | null>(null);
 
@@ -96,16 +97,6 @@ const LadderTeamEntry: React.FC = () => {
   const closesOn = ladder?.registrationClosesAt
     ? formatDate(ladder.registrationClosesAt as never, undefined, "D MMM")
     : "";
-
-  const run = async (action: () => Promise<void>) => {
-    if (busy) return;
-    setBusy(true);
-    try {
-      await action();
-    } finally {
-      setBusy(false);
-    }
-  };
 
   const openLadder = () =>
     navigation.dispatch(
@@ -254,7 +245,7 @@ const LadderTeamEntry: React.FC = () => {
     }
     if (entry.status === LADDER_TEAM_ENTRY_STATUS.PAID) {
       return (
-        <PrimaryButton onPress={handleJoin} disabled={busy} testID="team-entry-join">
+        <PrimaryButton onPress={handleJoin} disabled={busy} dimmed={busy} testID="team-entry-join">
           <PrimaryText>{busy ? "Joining…" : "Join ladder"}</PrimaryText>
         </PrimaryButton>
       );
@@ -265,7 +256,7 @@ const LadderTeamEntry: React.FC = () => {
         <SecondaryButton
           onPress={handleRemind}
           disabled={busy || remindAvailableAt !== null}
-          dimmed={remindAvailableAt !== null}
+          dimmed={busy || remindAvailableAt !== null}
           testID="team-entry-remind"
         >
           {reminding ? (
@@ -286,18 +277,18 @@ const LadderTeamEntry: React.FC = () => {
             You can remind {partnerName} again at {formatTime(remindAvailableAt)}.
           </RemindHint>
         )}
-        <SecondaryButton onPress={handleCancel} disabled={busy} testID="team-entry-cancel">
+        <SecondaryButton onPress={handleCancel} disabled={busy} dimmed={busy} testID="team-entry-cancel">
           <DangerText>Cancel and refund</DangerText>
         </SecondaryButton>
       </>
     ) : (
       <>
-        <PrimaryButton onPress={handlePay} disabled={busy} testID="team-entry-pay">
+        <PrimaryButton onPress={handlePay} disabled={busy} dimmed={busy} testID="team-entry-pay">
           <PrimaryText>
             {busy ? "Paying…" : `Pay ${formatCurrency(entry.shares[userId] ?? 0, currencyType)}`}
           </PrimaryText>
         </PrimaryButton>
-        <SecondaryButton onPress={handleDecline} disabled={busy} testID="team-entry-decline">
+        <SecondaryButton onPress={handleDecline} disabled={busy} dimmed={busy} testID="team-entry-decline">
           <DangerText>Decline</DangerText>
         </SecondaryButton>
       </>
@@ -437,12 +428,15 @@ const Footer = styled.View({
   gap: 10,
 });
 
-const PrimaryButton = styled.TouchableOpacity({
-  paddingVertical: 16,
-  borderRadius: 12,
-  backgroundColor: "#00A2FF",
-  alignItems: "center",
-});
+const PrimaryButton = styled.TouchableOpacity<{ dimmed?: boolean }>(
+  ({ dimmed }: { dimmed?: boolean }) => ({
+    paddingVertical: 16,
+    borderRadius: 12,
+    backgroundColor: "#00A2FF",
+    alignItems: "center",
+    opacity: dimmed ? 0.45 : 1,
+  }),
+);
 
 const PrimaryText = styled.Text({
   color: "#ffffff",

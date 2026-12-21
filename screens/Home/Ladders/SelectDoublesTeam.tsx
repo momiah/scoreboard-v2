@@ -26,6 +26,7 @@ import {
 } from "@shared/helpers";
 import { formatCurrency } from "../../../helpers/formatCurrency";
 import { useLadderTeamEntry } from "../../../hooks/useLadderTeamEntry";
+import { useSingleFlight } from "../../../hooks/useSingleFlight";
 import type { LadderTeamShareOutcome } from "../../../hooks/useLadderTeamEntry";
 
 interface SelectDoublesTeamParams {
@@ -48,7 +49,7 @@ const SelectDoublesTeam: React.FC = () => {
   const [teams, setTeams] = useState<TeamStats[]>([]);
   const [loading, setLoading] = useState(true);
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
-  const [joining, setJoining] = useState(false);
+  const { busy: joining, run } = useSingleFlight();
   const { payShareAndJoin } = useLadderTeamEntry();
   const isPaid = isCashLadder(ladder);
 
@@ -75,7 +76,8 @@ const SelectDoublesTeam: React.FC = () => {
     }, [loadTeams]),
   );
 
-  const selectedTeam = teams.find((team) => team.teamKey === selectedKey) ?? null;
+  const selectedTeam =
+    teams.find((team) => team.teamKey === selectedKey) ?? null;
   const share =
     isPaid && currentUser?.userId
       ? getLadderEntryShare({
@@ -102,7 +104,9 @@ const SelectDoublesTeam: React.FC = () => {
       case "awaitingPartner":
       case "processing":
         navigation.dispatch(
-          StackActions.replace("LadderTeamEntry", { ladderId: ladder.ladderId }),
+          StackActions.replace("LadderTeamEntry", {
+            ladderId: ladder.ladderId,
+          }),
         );
         return;
       case "joinFailed":
@@ -121,27 +125,28 @@ const SelectDoublesTeam: React.FC = () => {
     }
   };
 
-  const handleJoin = async () => {
-    if (!selectedTeam || joining) return;
-    const removedMember = (selectedTeam.playerIds ?? []).some((userId) =>
-      isLadderInactivityRemovedUser(ladder, userId),
-    );
-    if (removedMember) {
-      showBottomToast(
-        "A member of this team was removed from this ladder for inactivity, so the team can't join until next season.",
-        "error",
+  const handleJoin = () =>
+    run(async () => {
+      if (!selectedTeam) return;
+      const removedMember = (selectedTeam.playerIds ?? []).some((userId) =>
+        isLadderInactivityRemovedUser(ladder, userId),
       );
-      return;
-    }
-    setJoining(true);
-    try {
+      if (removedMember) {
+        showBottomToast(
+          "A member of this team was removed from this ladder for inactivity, so the team can't join until next season.",
+          "error",
+        );
+        return;
+      }
       const ineligible = await checkLadderEligibility(ladder);
       if (ineligible) {
         showBottomToast(ineligible, "error");
         return;
       }
       if (isPaid) {
-        handleShareOutcome(await payShareAndJoin(ladder.ladderId, selectedTeam));
+        handleShareOutcome(
+          await payShareAndJoin(ladder.ladderId, selectedTeam),
+        );
         return;
       }
       const { success, conflict, reason } = await joinLadderAsTeam(
@@ -163,10 +168,7 @@ const SelectDoublesTeam: React.FC = () => {
           "error",
         );
       }
-    } finally {
-      setJoining(false);
-    }
-  };
+    });
 
   const renderTeam = (item: TeamStats) => {
     const isPending = item.status === TEAM_STATUS.PENDING;
@@ -272,9 +274,10 @@ const SelectDoublesTeam: React.FC = () => {
       <Footer>
         {share && (
           <ShareText testID="select-team-share-price">
-            You pay {formatCurrency(share.total, ladder.currencyType)}: your half of
-            the {formatCurrency(ladder.entryFee, ladder.currencyType)} team entry
-            plus a {formatCurrency(share.platformFee, ladder.currencyType)} platform
+            You pay {formatCurrency(share.total, ladder.currencyType)}: your
+            half of the {formatCurrency(ladder.entryFee, ladder.currencyType)}{" "}
+            team entry plus a{" "}
+            {formatCurrency(share.platformFee, ladder.currencyType)} platform
             fee. Your partner pays their own half, and your team joins once you
             have both paid.
           </ShareText>
@@ -370,18 +373,20 @@ const EmptyText = styled.Text({
 const TeamRow = styled.TouchableOpacity<{
   isSelected: boolean;
   isPending: boolean;
-}>(({ isSelected, isPending }: { isSelected: boolean; isPending: boolean }) => ({
-  flexDirection: "row",
-  alignItems: "center",
-  gap: 12,
-  paddingVertical: 14,
-  paddingHorizontal: 14,
-  borderRadius: 12,
-  backgroundColor: "#0a1929",
-  borderWidth: 1,
-  borderColor: isSelected ? "#00A2FF" : "#1a2b3d",
-  opacity: isPending ? 0.55 : 1,
-}));
+}>(
+  ({ isSelected, isPending }: { isSelected: boolean; isPending: boolean }) => ({
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    paddingVertical: 14,
+    paddingHorizontal: 14,
+    borderRadius: 12,
+    backgroundColor: "#0a1929",
+    borderWidth: 1,
+    borderColor: isSelected ? "#00A2FF" : "#1a2b3d",
+    opacity: isPending ? 0.55 : 1,
+  }),
+);
 
 const OpenTeamButton = styled.TouchableOpacity({
   paddingLeft: 4,

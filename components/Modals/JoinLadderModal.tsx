@@ -15,6 +15,7 @@ import { UserContext } from "../../context/UserContext";
 import { formatCurrency } from "../../helpers/formatCurrency";
 import { checkLadderEligibility } from "../../helpers/ladderEligibility";
 import { useLadderEntryPayment } from "../../hooks/useLadderEntryPayment";
+import { useSingleFlight } from "../../hooks/useSingleFlight";
 
 const screenWidth = Dimensions.get("window").width;
 
@@ -49,7 +50,7 @@ const JoinLadderModal: React.FC<JoinLadderModalProps> = ({
   const eligibilityRule = getLadderEligibilityRule(ladder);
 
   const [acceptedTerms, setAcceptedTerms] = useState(false);
-  const [processing, setProcessing] = useState(false);
+  const { busy: processing, run } = useSingleFlight();
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [confirmationVisible, setConfirmationVisible] = useState(false);
 
@@ -57,7 +58,6 @@ const JoinLadderModal: React.FC<JoinLadderModalProps> = ({
 
   const resetAndClose = () => {
     setAcceptedTerms(false);
-    setProcessing(false);
     setErrorMessage(null);
     setConfirmationVisible(false);
     setModalVisible(false);
@@ -67,16 +67,15 @@ const JoinLadderModal: React.FC<JoinLadderModalProps> = ({
     (reason && JOIN_FAILURE_MESSAGES[reason]) ||
     "Something went wrong joining the ladder.";
 
-  const handleJoin = async () => {
-    if (!canJoin) return;
-    if (!currentUser?.userId) {
-      setErrorMessage("You need to be signed in to join.");
-      return;
-    }
+  const handleJoin = () =>
+    run(async () => {
+      if (!acceptedTerms) return;
+      if (!currentUser?.userId) {
+        setErrorMessage("You need to be signed in to join.");
+        return;
+      }
 
-    setErrorMessage(null);
-    setProcessing(true);
-    try {
+      setErrorMessage(null);
       const ineligible = await checkLadderEligibility(ladder);
       if (ineligible) {
         setErrorMessage(ineligible);
@@ -121,10 +120,7 @@ const JoinLadderModal: React.FC<JoinLadderModalProps> = ({
         return;
       }
       setErrorMessage(joinFailureMessage(reason));
-    } finally {
-      setProcessing(false);
-    }
-  };
+    });
 
   const handleStartPlaying = () => {
     resetAndClose();
@@ -240,7 +236,6 @@ const JoinLadderModal: React.FC<JoinLadderModalProps> = ({
           </ActionButton>
         </ModalContent>
       </ModalContainer>
-
 
       <JoinConfirmationModal
         visible={confirmationVisible}
@@ -434,8 +429,6 @@ const CentredBody = styled.Text({
   lineHeight: 20,
   textAlign: "center",
 });
-
-
 
 const ActionButton = styled.TouchableOpacity<{ isDisabled: boolean }>(
   ({ isDisabled }: { isDisabled: boolean }) => ({

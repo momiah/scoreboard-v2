@@ -33,6 +33,7 @@ import {
   PARTNER_REMINDER_MINUTES,
   recordLadderEntryPaymentIntent,
   readLadderTeamEntry,
+  readLadderPaymentHistory,
   readPendingLadderTeamShares,
   refundLadderEntryWithoutPlace,
   refundLeftLadderEntry,
@@ -488,6 +489,33 @@ describe("doubles split entry", () => {
     await payShare("u1");
     await payShare("u2");
     expect(await readPendingLadderTeamShares({ db, userId: "u2", now })).toEqual([]);
+  });
+
+  it("lists the user's own paid and refunded payments in their history, not their partner's or abandoned ones", async () => {
+    await seedDoubles();
+    await open({ userId: "u2", teamId: "T1" });
+    expect(await readLadderPaymentHistory({ db, userId: "u2" })).toEqual([]);
+    await payShare("u1");
+    expect(await readLadderPaymentHistory({ db, userId: "u1" })).toEqual([
+      expect.objectContaining({
+        ladderId: "L1",
+        ladderName: "North London Ladder",
+        doubles: true,
+        status: LADDER_ENTRY_PAYMENT_STATUS.PAID,
+        total: SHARE.total,
+        refundedAmount: null,
+      }),
+    ]);
+    await withdrawLadderTeamEntry({ db, stripe: fake.stripe, userId: "u1", ladderId: "L1", teamKey: TEAM_KEY, now });
+    expect(await readLadderPaymentHistory({ db, userId: "u1" })).toEqual([
+      expect.objectContaining({
+        status: LADDER_ENTRY_PAYMENT_STATUS.REFUNDED,
+        refundedAmount: SHARE.total,
+        refundReason: LADDER_ENTRY_REFUND_REASON.ENTRY_CANCELLED,
+        refundedAt: now.getTime(),
+      }),
+    ]);
+    expect(await readLadderPaymentHistory({ db, userId: "u2" })).toEqual([]);
   });
 
   it("keeps a half-paid share while the partner can still pay, and refunds it once registration closes", async () => {

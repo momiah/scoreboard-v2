@@ -28,6 +28,8 @@ import Matchmaking from "./tabs/Matchmaking";
 import Schedule from "./tabs/Schedule";
 import LadderPlayoffs from "../../../components/ladder/LadderPlayoffs";
 import TeamEntryBanner from "../../../components/ladder/TeamEntryBanner";
+import LadderHeroDetails from "../../../components/ladder/LadderHeroDetails";
+import { useLadderJoin } from "../../../hooks/useLadderJoin";
 import { isCashLadder } from "@shared/helpers";
 import CompetitionVideos from "../../../components/Feed/CompetitionVideos";
 
@@ -46,6 +48,8 @@ type LadderRouteParams = {
   highlightColor?: string;
 };
 
+const noop = () => undefined;
+
 const Ladder: React.FC = () => {
   const route =
     useRoute<RouteProp<Record<string, LadderRouteParams>, string>>();
@@ -58,6 +62,7 @@ const Ladder: React.FC = () => {
     ladderById,
   } = useContext(LadderContext);
 
+  const { isParticipant } = useLadderJoin(ladderById, noop);
   const [ladderLoading, setLadderLoading] = useState(true);
   const [ladderNotFound, setLadderNotFound] = useState(false);
   const [selectedTab, setSelectedTab] = useState<LadderTab>(tab || "Summary");
@@ -191,6 +196,10 @@ const Ladder: React.FC = () => {
               </OverlayTop>
 
               <OverlayBottom>
+                <LadderHeroDetails
+                  ladder={ladderById}
+                  isParticipant={isParticipant}
+                />
                 <HowToPlayButton
                   ladderId={ladderId}
                   isPlayoffs={ladderById.status === LADDER_STATUS.PLAYOFFS}
@@ -288,6 +297,7 @@ const IconButton = styled.TouchableOpacity({
 const OverlayBottom = styled.View({
   flexDirection: "row",
   justifyContent: "flex-end",
+  alignItems: "flex-end",
   padding: 15,
   marginBottom: 20,
 });

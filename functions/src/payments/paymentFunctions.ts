@@ -13,6 +13,7 @@ import {
   openLadderEntryPayment,
   readEntrantPayments,
   readLadderTeamEntry,
+  readLadderPaymentHistory,
   readPendingLadderTeamShares,
   recordLadderEntryPaymentIntent,
   refundLadderEntryWithoutPlace,
@@ -104,6 +105,11 @@ export const getLadderTeamEntry = onCall(async (request) => {
 /** Doubles: every open ladder where the caller's partner has paid and the caller still owes a share. */
 export const getPendingLadderTeamShares = onCall(async (request) =>
   readPendingLadderTeamShares({ db: db(), userId: requireUser(request) }),
+);
+
+/** The caller's ladder entry payments (paid, refunded, failed), newest first. */
+export const getLadderPaymentHistory = onCall(async (request) =>
+  readLadderPaymentHistory({ db: db(), userId: requireUser(request) }),
 );
 
 /** Doubles: reminds the partner to pay their share. */

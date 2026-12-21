@@ -26,6 +26,17 @@ onFlowStart:
       id: "ladder-team-entry-banner"
       text: ".*Maestro has paid their share. Pay yours to join.*"
     timeout: 30000
+# The hero names the ladder, where and when it runs; the user isn't in it yet.
+- assertVisible:
+    id: "ladder-hero-name"
+    text: "Maestro Join Doubles"
+- assertVisible:
+    id: "ladder-hero-location"
+- assertVisible:
+    id: "ladder-hero-season"
+    text: "Season .*"
+- assertNotVisible:
+    id: "ladder-hero-joined"
 - tapOn:
     id: "ladder-team-entry-banner"
 - extendedWaitUntil:

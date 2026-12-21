@@ -3,7 +3,11 @@ import { getFunctions, httpsCallable } from "firebase/functions";
 import { useStripe } from "@stripe/stripe-react-native";
 
 import { LADDER_ENTRY_PAYMENT_STATUS } from "@shared/types";
-import type { LadderTeamEntryStatus } from "@shared/types";
+import type {
+  LadderEntryPaymentStatus,
+  LadderEntryRefundReason,
+  LadderTeamEntryStatus,
+} from "@shared/types";
 import {
   STRIPE_MERCHANT_NAME,
   STRIPE_RETURN_URL,
@@ -57,6 +61,34 @@ export const fetchPendingLadderTeamShares = async (): Promise<PendingLadderTeamS
   } catch (error) {
     console.error("Loading pending team shares failed:", error);
     return [];
+  }
+};
+
+/** One of the user's ladder entry payments (getLadderPaymentHistory). */
+export interface LadderPaymentHistoryItem {
+  id: string;
+  ladderId: string;
+  ladderName: string;
+  doubles: boolean;
+  status: LadderEntryPaymentStatus;
+  entryFee: number;
+  platformFee: number;
+  total: number;
+  currencyType: string;
+  refundedAmount: number | null;
+  refundReason: LadderEntryRefundReason | null;
+  /** When it was paid, or last changed if it never was (ms). */
+  at: number;
+  refundedAt: number | null;
+}
+
+/** The user's ladder entry payments, newest first; null when they couldn't be loaded. */
+export const fetchLadderPaymentHistory = async (): Promise<LadderPaymentHistoryItem[] | null> => {
+  try {
+    return (await httpsCallable(getFunctions(), "getLadderPaymentHistory")()).data as LadderPaymentHistoryItem[];
+  } catch (error) {
+    console.error("Loading payment history failed:", error);
+    return null;
   }
 };
 
