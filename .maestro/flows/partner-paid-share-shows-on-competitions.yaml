@@ -36,7 +36,7 @@ onFlowStart:
     id: "ladder-hero-season"
     text: "Season .*"
 - assertNotVisible:
-    id: "ladder-hero-joined"
+    id: "ladder-hero-participant"
 - tapOn:
     id: "ladder-team-entry-banner"
 - extendedWaitUntil:

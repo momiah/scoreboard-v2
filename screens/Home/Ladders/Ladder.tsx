@@ -29,6 +29,7 @@ import Schedule from "./tabs/Schedule";
 import LadderPlayoffs from "../../../components/ladder/LadderPlayoffs";
 import TeamEntryBanner from "../../../components/ladder/TeamEntryBanner";
 import LadderHeroDetails from "../../../components/ladder/LadderHeroDetails";
+import UserRoleTag from "../../../components/UserRoleTag";
 import { useLadderJoin } from "../../../hooks/useLadderJoin";
 import { isCashLadder } from "@shared/helpers";
 import CompetitionVideos from "../../../components/Feed/CompetitionVideos";
@@ -195,23 +196,25 @@ const Ladder: React.FC = () => {
                 </IconButton>
               </OverlayTop>
 
-              <OverlayBottom>
-                <LadderHeroDetails
-                  ladder={ladderById}
-                  isParticipant={isParticipant}
-                />
-                <HowToPlayButton
-                  ladderId={ladderId}
-                  isPlayoffs={ladderById.status === LADDER_STATUS.PLAYOFFS}
-                  onPress={() =>
-                    navigation.navigate("LadderHowToPlay", {
-                      ladderId,
-                      maxPlayers: ladderById.maxPlayers,
-                      playoffs: ladderById.status === LADDER_STATUS.PLAYOFFS,
-                    })
-                  }
-                />
-              </OverlayBottom>
+              <OverlayContent>
+                <LadderHeroDetails ladder={ladderById} />
+                <HeroActions>
+                  {isParticipant && (
+                    <UserRoleTag userRole="participant" testID="ladder-hero-participant" />
+                  )}
+                  <HowToPlayButton
+                    ladderId={ladderId}
+                    isPlayoffs={ladderById.status === LADDER_STATUS.PLAYOFFS}
+                    onPress={() =>
+                      navigation.navigate("LadderHowToPlay", {
+                        ladderId,
+                        maxPlayers: ladderById.maxPlayers,
+                        playoffs: ladderById.status === LADDER_STATUS.PLAYOFFS,
+                      })
+                    }
+                  />
+                </HeroActions>
+              </OverlayContent>
             </LadderImage>
           </Overview>
 
@@ -294,12 +297,18 @@ const IconButton = styled.TouchableOpacity({
   justifyContent: "center",
 });
 
-const OverlayBottom = styled.View({
+const OverlayContent = styled.View({
+  flex: 1,
   flexDirection: "row",
+  paddingTop: 20,
+  paddingHorizontal: 15,
+  paddingBottom: 35,
+});
+
+const HeroActions = styled.View({
   justifyContent: "flex-end",
   alignItems: "flex-end",
-  padding: 15,
-  marginBottom: 20,
+  gap: 10,
 });
 
 const TabsContainer = styled.View({

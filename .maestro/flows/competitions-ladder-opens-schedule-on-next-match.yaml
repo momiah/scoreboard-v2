@@ -32,10 +32,11 @@ onFlowStart:
     timeout: 20000
 - assertNotVisible:
     id: "schedule-card-maestro-competitions-ladder-awaiting"
-# The user is in this ladder, so the hero shows the "You're in" tick pill.
+# The user is in this ladder, so the hero shows the Participant tick tag above How to play.
 - assertVisible:
-    id: "ladder-hero-joined"
-    text: "You're in"
+    id: "ladder-hero-participant"
+- assertVisible:
+    text: "PARTICIPANT"
 - tapOn:
     id: "schedule-card-maestro-competitions-ladder-next"
 - extendedWaitUntil:
