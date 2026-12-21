@@ -11,7 +11,14 @@ import {
   notificationTypes,
   renderDefaultNotification,
 } from "@shared";
-import { formatLadderPrizeWon, getLadderPlacePrize, LADDER_MIN_PLAYOFF_SIZE } from "@shared/helpers";
+import {
+  LADDER_MIN_PLAYOFF_SIZE,
+  LADDER_PRIZE_CLAIM_REMINDER_DAYS_LEFT,
+  formatLadderPrizeClaimDeadline,
+  formatLadderPrizeWon,
+  getLadderPlacePrize,
+  getLadderPrizeClaimDeadline,
+} from "@shared/helpers";
 import { MAESTRO_PO_COURT_IDS, maestroPlayoffPayoutStructure } from "./seedLadderPlayoffs";
 
 export const MAESTRO_PRIZE_CASH_LADDER_ID = "maestro-prize-cash-ladder";
@@ -24,7 +31,16 @@ const TIE_ID = "final";
 const NO_PRIZE = { cash: 0, cp: 0 };
 
 const payoutId = (userId) => `${TIE_ID}-${userId}`;
-const notificationId = (userId) => `prize-bank-details-${payoutId(userId)}`;
+const notificationIds = (userId) => [
+  `prize-bank-details-${payoutId(userId)}-${MAESTRO_PRIZE_CASH_LADDER_ID}-${userId}`,
+  ...LADDER_PRIZE_CLAIM_REMINDER_DAYS_LEFT.map(
+    (days) => `prize-claim-reminder-${days}-${payoutId(userId)}-${MAESTRO_PRIZE_CASH_LADDER_ID}-${userId}`,
+  ),
+];
+
+/** FINISHED: won yesterday, first notification only. REMINDER: a week before the claim deadline, as the reminder sweep leaves it. */
+export const PRIZE_CASH_VARIANT = { FINISHED: "finished", REMINDER: "reminder" };
+const REMINDER_DAYS_LEFT = 7;
 
 /**
  * A paid ladder that finished yesterday, won by the test user, paid as completeAndPayLadder pays
@@ -32,7 +48,7 @@ const notificationId = (userId) => `prize-bank-details-${payoutId(userId)}`;
  * (cashStatus awaitingAccount) and sendLadderPrizeCash's notification asks
  * them to add their bank details.
  */
-export const seedPrizeCashWaiting = async ({ testUser }) => {
+export const seedPrizeCashWaiting = async ({ testUser, variant = PRIZE_CASH_VARIANT.FINISHED }) => {
   if (!testUser?.userId) {
     throw new Error("seedPrizeCashWaiting: testUser with a userId is required");
   }
@@ -41,7 +57,13 @@ export const seedPrizeCashWaiting = async ({ testUser }) => {
     PLACE,
   );
   const now = new Date();
-  const finishedAt = new Date(now.getTime() - DAY_MS);
+  const reminder = variant === PRIZE_CASH_VARIANT.REMINDER;
+  const sixMonthsBack = getLadderPrizeClaimDeadline(now).getTime() - now.getTime();
+  const finishedAt = reminder
+    ? new Date(now.getTime() - sixMonthsBack + REMINDER_DAYS_LEFT * DAY_MS)
+    : new Date(now.getTime() - DAY_MS);
+  const deadline = formatLadderPrizeClaimDeadline(getLadderPrizeClaimDeadline(finishedAt));
+  const remindersSent = LADDER_PRIZE_CLAIM_REMINDER_DAYS_LEFT.filter((days) => days >= REMINDER_DAYS_LEFT);
   const id = payoutId(testUser.userId);
   await setDoc(doc(db, "ladders", MAESTRO_PRIZE_CASH_LADDER_ID), {
     ladderId: MAESTRO_PRIZE_CASH_LADDER_ID,
@@ -54,11 +76,11 @@ export const seedPrizeCashWaiting = async ({ testUser }) => {
     genderType: "Mixed",
     courtIds: MAESTRO_PO_COURT_IDS,
     status: LADDER_STATUS.COMPLETED,
-    registrationOpensAt: new Date(now.getTime() - 120 * DAY_MS),
-    registrationClosesAt: new Date(now.getTime() - 60 * DAY_MS),
-    seasonStartsAt: new Date(now.getTime() - 90 * DAY_MS),
-    seasonStartedAt: new Date(now.getTime() - 90 * DAY_MS),
-    playoffStartsAt: new Date(now.getTime() - 30 * DAY_MS),
+    registrationOpensAt: new Date(finishedAt.getTime() - 120 * DAY_MS),
+    registrationClosesAt: new Date(finishedAt.getTime() - 60 * DAY_MS),
+    seasonStartsAt: new Date(finishedAt.getTime() - 90 * DAY_MS),
+    seasonStartedAt: new Date(finishedAt.getTime() - 90 * DAY_MS),
+    playoffStartsAt: new Date(finishedAt.getTime() - 30 * DAY_MS),
     entryFee: ENTRY_FEE,
     payoutStructure: maestroPlayoffPayoutStructure(ENTRY_FEE),
     currencyType: "GBP",
@@ -67,7 +89,7 @@ export const seedPrizeCashWaiting = async ({ testUser }) => {
     participantCount: SIZE,
     prizesDistributed: true,
     createdBy: testUser.userId,
-    createdAt: now,
+    createdAt: finishedAt,
     updatedBy: testUser.userId,
     updatedAt: finishedAt,
   });
@@ -86,6 +108,8 @@ export const seedPrizeCashWaiting = async ({ testUser }) => {
     paid: prize,
     status: LADDER_PRIZE_PAYOUT_STATUS.PAID,
     cashStatus: LADDER_PRIZE_CASH_STATUS.AWAITING_ACCOUNT,
+    cashDueSince: finishedAt,
+    claimRemindersSent: reminder ? remindersSent : [],
     cashSent: 0,
     reason: null,
     review: null,
@@ -93,25 +117,41 @@ export const seedPrizeCashWaiting = async ({ testUser }) => {
     updatedAt: finishedAt,
   });
   const prizeText = formatLadderPrizeWon({ cash: prize.cash, cp: 0 }, "GBP");
-  await setDoc(doc(db, "users", testUser.userId, "notifications", notificationId(testUser.userId)), {
-    ...notificationSchema,
-    createdAt: finishedAt,
-    recipientId: testUser.userId,
-    senderId: "system",
-    ...renderDefaultNotification("ladderPrizes.bankDetailsNeeded", { prize: prizeText }),
-    type: notificationTypes.INFORMATION.LADDER.TYPE,
-    data: {
-      ladderId: MAESTRO_PRIZE_CASH_LADDER_ID,
-      tab: "Summary",
-      action: LADDER_PRIZE_BANK_DETAILS_NOTIFICATION_ACTION,
-    },
-  });
-  return { payoutId: id, cash: prize.cash, prize: prizeText };
+  const notify = (id, key, createdAt) =>
+    setDoc(doc(db, "users", testUser.userId, "notifications", id), {
+      ...notificationSchema,
+      createdAt,
+      recipientId: testUser.userId,
+      senderId: "system",
+      ...renderDefaultNotification(key, { prize: prizeText, deadline }),
+      type: notificationTypes.INFORMATION.LADDER.TYPE,
+      data: {
+        ladderId: MAESTRO_PRIZE_CASH_LADDER_ID,
+        tab: "Summary",
+        action: LADDER_PRIZE_BANK_DETAILS_NOTIFICATION_ACTION,
+      },
+    });
+  const [bankDetailsId, ...reminderIds] = notificationIds(testUser.userId);
+  await notify(bankDetailsId, "ladderPrizes.bankDetailsNeeded", finishedAt);
+  if (reminder) {
+    await Promise.all(
+      remindersSent.map((days) =>
+        notify(
+          reminderIds[LADDER_PRIZE_CLAIM_REMINDER_DAYS_LEFT.indexOf(days)],
+          "ladderPrizes.claimReminder",
+          new Date(getLadderPrizeClaimDeadline(finishedAt).getTime() - days * DAY_MS),
+        ),
+      ),
+    );
+  }
+  return { payoutId: id, cash: prize.cash, prize: prizeText, deadline };
 };
 
 export const deletePrizeCashWaiting = async ({ testUser }) => {
   if (!testUser?.userId) return null;
-  await deleteDoc(doc(db, "users", testUser.userId, "notifications", notificationId(testUser.userId)));
+  await Promise.all(
+    notificationIds(testUser.userId).map((id) => deleteDoc(doc(db, "users", testUser.userId, "notifications", id))),
+  );
   await deleteDoc(doc(db, "ladders", MAESTRO_PRIZE_CASH_LADDER_ID, LADDER_PRIZE_PAYOUTS_COLLECTION, payoutId(testUser.userId)));
   await deleteDoc(doc(db, "ladders", MAESTRO_PRIZE_CASH_LADDER_ID));
   return { ladderId: MAESTRO_PRIZE_CASH_LADDER_ID };

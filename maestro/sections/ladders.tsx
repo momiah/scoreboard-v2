@@ -114,7 +114,10 @@ import {
 } from "../seeds/seedLadderPlayoffJourney";
 import { getPlayoffPrizeExpected } from "../seeds/playoffPrizeExpected";
 import { mockLadderHeldPrize } from "../seeds/mockLadderHeldPrize";
-import { seedPrizeCashWaiting } from "../seeds/seedPrizeCashWaiting";
+import {
+  PRIZE_CASH_VARIANT,
+  seedPrizeCashWaiting,
+} from "../seeds/seedPrizeCashWaiting";
 import {
   assertTieChatDelivered,
   mockOpponentArrangesLeg,
@@ -1518,6 +1521,16 @@ const LadderButtons = memo(({ currentUser }: { currentUser: UserProfile }) => (
         label: "Seed Prize Cash Waiting For Bank Details",
         title: "Seeded",
         run: () => seedPrizeCashWaiting({ testUser: currentUser }),
+      },
+      {
+        id: "maestro-seed-prize-claim-reminder",
+        label: "Seed Prize Claim Reminder (1 Week Left)",
+        title: "Seeded",
+        run: () =>
+          seedPrizeCashWaiting({
+            testUser: currentUser,
+            variant: PRIZE_CASH_VARIANT.REMINDER,
+          }),
       },
       {
         id: "maestro-seed-payment-history",

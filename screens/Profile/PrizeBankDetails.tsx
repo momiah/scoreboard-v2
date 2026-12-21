@@ -1,5 +1,5 @@
 import React, { useCallback, useContext, useState } from "react";
-import { ActivityIndicator, View } from "react-native";
+import { ActivityIndicator, Image, View } from "react-native";
 import styled from "styled-components/native";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useFocusEffect, useNavigation } from "@react-navigation/native";
@@ -8,18 +8,27 @@ import { UserContext } from "../../context/UserContext";
 import { fetchPrizeCashWaiting, usePrizeBankAccount } from "../../hooks/usePrizeBankAccount";
 import type { PrizeBankStatus, PrizeCashWaiting } from "../../hooks/usePrizeBankAccount";
 import { formatCurrency } from "../../helpers/formatCurrency";
+import { formatLadderPrizeClaimDeadline } from "@shared/helpers";
+import { CourtChampLogoIcon } from "../../assets";
 
-const WAITING_NOTE: Record<PrizeBankStatus, string> = {
-  none: "Add your bank details to receive it.",
-  checking: "It's sent as soon as Stripe has checked your details.",
-  ready: "It's on its way to your bank.",
+const waitingNote = (status: PrizeBankStatus, deadline: string | null): string => {
+  if (status === "ready") return "It's on its way to your bank.";
+  const claim = deadline ? ` Unclaimed prizes are forfeited after ${deadline}.` : "";
+  return status === "checking"
+    ? `It's sent as soon as Stripe has checked your details.${claim}`
+    : deadline
+      ? `Add your bank details by ${deadline} to receive it. After that it's forfeited.`
+      : "Add your bank details to receive it.";
 };
 
 const WaitingPrizes: React.FC<{ items: PrizeCashWaiting[]; status: PrizeBankStatus }> = ({ items, status }) => {
   const currency = items[0].currencyType;
   const total = items.reduce((sum, item) => sum + (item.currencyType === currency ? item.cash : 0), 0);
+  const deadlines = items.map((item) => item.claimDeadline).filter((ms): ms is number => typeof ms === "number");
+  const deadline = deadlines.length ? formatLadderPrizeClaimDeadline(new Date(Math.min(...deadlines))) : null;
   return (
     <WaitingCard testID="prize-bank-waiting">
+      <WaitingLogo source={CourtChampLogoIcon} resizeMode="contain" testID="prize-bank-waiting-logo" />
       <WaitingLabel>Prize money waiting</WaitingLabel>
       <WaitingTotal testID="prize-bank-waiting-total">{formatCurrency(total, currency)}</WaitingTotal>
       {items.map((item) => (
@@ -28,7 +37,7 @@ const WaitingPrizes: React.FC<{ items: PrizeCashWaiting[]; status: PrizeBankStat
           <WaitingAmount>{formatCurrency(item.cash, item.currencyType)}</WaitingAmount>
         </WaitingRow>
       ))}
-      <WaitingNote testID="prize-bank-waiting-note">{WAITING_NOTE[status]}</WaitingNote>
+      <WaitingNote testID="prize-bank-waiting-note">{waitingNote(status, deadline)}</WaitingNote>
     </WaitingCard>
   );
 };
@@ -158,6 +167,14 @@ const WaitingCard = styled.View({
   borderColor: "rgba(250, 178, 52, 0.35)",
   padding: 18,
   gap: 8,
+});
+
+const WaitingLogo = styled(Image)({
+  position: "absolute",
+  top: 14,
+  right: 14,
+  width: 34,
+  height: 34,
 });
 
 const WaitingLabel = styled.Text({

@@ -26,6 +26,7 @@ import {
   readLadderPrizeCashWaiting,
   sendAwaitingLadderPrizeCash,
   sendLadderPrizeCash,
+  settleLadderPrizeClaims,
 } from "./ladderPrizeCash";
 import { STRIPE_CONNECT_WEBHOOK_SECRET, STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET, getStripe, requireStripe } from "./stripe";
 import { refundCancelledLadderEntries, refundUnjoinedLadderEntries } from "./settleLadderPayments";
@@ -277,15 +278,18 @@ export const onLadderTeamLeft = onDocumentDeleted(
 );
 
 /**
- * Hourly: refunds cancelled ladders' entries and paid entries that never took
- * a place, and retries prize transfers that failed.
+ * Hourly: reminds winners without bank details and forfeits prizes past the
+ * claim window, refunds cancelled ladders' entries and paid entries that never
+ * took a place, and retries prize transfers that failed.
  */
 export const settleLadderPayments = onSchedule(
   { schedule: "every 60 minutes", timeoutSeconds: 540, secrets: [STRIPE_SECRET_KEY] },
   async () => {
+    const now = new Date();
+    const claims = await settleLadderPrizeClaims({ db: db(), now });
+    console.log(`💸 Prize claims: ${claims.reminded} reminded, ${claims.forfeited} forfeited.`);
     const stripe = getStripe();
     if (!stripe) return;
-    const now = new Date();
     const cancelled = await refundCancelledLadderEntries({ db: db(), stripe, now });
     const unjoined = await refundUnjoinedLadderEntries({ db: db(), stripe, now });
     const failed = await db()

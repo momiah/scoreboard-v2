@@ -17,8 +17,10 @@ import {
   getLadderEntryShare,
   getLadderTeamEntryStatus,
   toMinorUnits,
+  getLadderPrizeClaimDeadline,
   NOTIFICATION_CATALOGUE,
 } from "courtchamps-shared/helpers";
+import { TERMS_EFFECTIVE_DATE } from "courtchamps-shared";
 
 const PROJECT_ID = "demo-courtchamps";
 
@@ -42,6 +44,7 @@ import {
 } from "./ladderEntryPayments";
 import {
   readLadderPrizeCashWaiting,
+  settleLadderPrizeClaims,
   sendAwaitingLadderPrizeCash,
   sendLadderPrizeCash,
   ladderPrizePayoutRef,
@@ -669,6 +672,47 @@ describe("prize cash", () => {
     await db.doc("paymentAccounts/u1").set({ userId: "u1", stripeAccountId: "acct_1", payoutsEnabled: true });
     await sendAwaitingLadderPrizeCash({ db, stripe: fake.stripe, userId: "u1", now });
     expect(await readLadderPrizeCashWaiting({ db, userId: "u1" })).toEqual([]);
+  });
+
+  it("reminds a winner without bank details as the deadline nears, once each, then forfeits the prize", async () => {
+    await seedLadder();
+    await seedPayout();
+    await send();
+    const deadline = getLadderPrizeClaimDeadline((await payoutData())?.cashDueSince.toDate());
+    const daysBefore = (days: number) => new Date(deadline.getTime() - days * 24 * 60 * 60 * 1000);
+    const titles = async () =>
+      (await db.collection("users/u1/notifications").get()).docs.map((doc) => doc.data().title).sort();
+
+    expect(await settleLadderPrizeClaims({ db, now: daysBefore(160) })).toEqual({ reminded: 0, forfeited: 0 });
+    expect(await settleLadderPrizeClaims({ db, now: daysBefore(150) })).toEqual({ reminded: 1, forfeited: 0 });
+    expect(await settleLadderPrizeClaims({ db, now: daysBefore(149) })).toEqual({ reminded: 0, forfeited: 0 });
+    expect(await settleLadderPrizeClaims({ db, now: daysBefore(5) })).toEqual({ reminded: 1, forfeited: 0 });
+    expect((await payoutData())?.claimRemindersSent).toEqual([150, 7]);
+    expect(await titles()).toEqual(
+      [titleOf("ladderPrizes.bankDetailsNeeded"), titleOf("ladderPrizes.claimReminder"), titleOf("ladderPrizes.claimReminder")].sort(),
+    );
+
+    expect(await settleLadderPrizeClaims({ db, now: deadline })).toEqual({ reminded: 0, forfeited: 1 });
+    expect((await payoutData())?.cashStatus).toBe(LADDER_PRIZE_CASH_STATUS.FORFEITED);
+    expect(await titles()).toContain(titleOf("ladderPrizes.claimForfeited"));
+    expect(await readLadderPrizeCashWaiting({ db, userId: "u1" })).toEqual([]);
+
+    await db.doc("paymentAccounts/u1").set({ userId: "u1", stripeAccountId: "acct_1", payoutsEnabled: true });
+    expect(await sendAwaitingLadderPrizeCash({ db, stripe: fake.stripe, userId: "u1", now })).toBe(0);
+    expect(await send()).toBe("nothing_due");
+    expect(fake.transfers).toHaveLength(0);
+  });
+
+  it("starts the claim window of a prize from before it existed at the Terms that introduced it", async () => {
+    await seedLadder();
+    await seedPayout({
+      cashStatus: LADDER_PRIZE_CASH_STATUS.AWAITING_ACCOUNT,
+      createdAt: new Date("2026-12-01T00:00:00Z"),
+    });
+    const [waiting] = await readLadderPrizeCashWaiting({ db, userId: "u1" });
+    expect(new Date(waiting.claimDeadline!).toISOString()).toBe(
+      getLadderPrizeClaimDeadline(new Date(`${TERMS_EFFECTIVE_DATE}T00:00:00Z`)).toISOString(),
+    );
   });
 
   it("never pays twice, even when a retry runs after the transfer went through", async () => {

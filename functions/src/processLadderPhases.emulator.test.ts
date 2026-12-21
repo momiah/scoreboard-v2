@@ -22,7 +22,7 @@ if (!process.env.FIRESTORE_EMULATOR_HOST) {
 
 if (admin.apps.length === 0) admin.initializeApp({ projectId: PROJECT_ID });
 
-import { getLadderMatchStartMs } from "courtchamps-shared/helpers";
+import { getLadderMatchStartMs, renderDefaultNotification } from "courtchamps-shared/helpers";
 import {
   processLadderPhases,
   runProcessLadderPhases,
@@ -315,8 +315,7 @@ describe("a ladder with fewer than 128 registrations", () => {
       title: "Ladder cancelled",
       senderId: "system",
       type: "ladder",
-      message:
-        "Emulator 127 has been cancelled because not enough players signed up before registration closed. If you paid an entry fee, it will be refunded to you in full.",
+      message: renderDefaultNotification("ladderSeason.registrationCancelled", { ladder: "Emulator 127" }).message,
       data: { ladderId: "L127", tab: "Summary" },
     });
     expect(pushRequests).toHaveLength(127);

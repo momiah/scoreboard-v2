@@ -16,6 +16,7 @@ export type PrizeCashWaiting = {
   cash: number;
   currencyType: string;
   cashStatus: string;
+  claimDeadline: number | null;
 };
 
 /** Prize cash the user has won that has not reached their bank yet; [] when it can't be loaded. */

@@ -2,9 +2,9 @@ appId: com.courtchamp
 onFlowStart:
   - runFlow: ../login.yaml
 ---
-# A winner with no bank account gets the "Add your bank details" notification.
-# It opens Prize Bank Details, which shows the prize money waiting for them,
-# the ladder it came from, and that adding bank details releases it.
+# A winner with no bank account gets the "Add your bank details" notification,
+# with the date their claim window ends. It opens Prize Bank Details, which
+# shows the prize money waiting, the ladder it came from and that date.
 - runFlow:
     file: ../utilities/playoffs/harness.yaml
     env:
@@ -12,9 +12,9 @@ onFlowStart:
 - runFlow:
     file: ../utilities/playoffs/open-notifications.yaml
 - extendedWaitUntil:
-    visible: ".*Add your bank details in your profile to receive your £.* prize.*"
+    visible: ".*Add your bank details in your profile by \\d{1,2} [A-Z][a-z]+ \\d{4} to receive your £.* prize.*"
     timeout: 30000
-- tapOn: ".*Add your bank details in your profile to receive your £.* prize.*"
+- tapOn: ".*Add your bank details in your profile by \\d{1,2} [A-Z][a-z]+ \\d{4} to receive your £.* prize.*"
 - extendedWaitUntil:
     visible:
       id: "prize-bank-waiting"
@@ -25,8 +25,10 @@ onFlowStart:
     text: "£.*"
 - assertVisible: "Maestro Prize Cash Ladder"
 - assertVisible:
+    id: "prize-bank-waiting-logo"
+- assertVisible:
     id: "prize-bank-waiting-note"
-    text: "Add your bank details to receive it."
+    text: "Add your bank details by \\d{1,2} [A-Z][a-z]+ \\d{4} to receive it. After that it's forfeited."
 - assertVisible:
     id: "prize-bank-status-none"
 - assertNotVisible:

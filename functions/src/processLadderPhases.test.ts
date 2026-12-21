@@ -147,6 +147,7 @@ import {
   getLadderSeasonCancelledNotification,
   getLadderSeasonExtendedNotification,
   getLadderSeasonStartedNotification,
+  renderDefaultNotification,
 } from "courtchamps-shared/helpers";
 import { runProcessLadderPhases } from "./processLadderPhases";
 
@@ -935,8 +936,7 @@ describe("notifications", () => {
     expect(sent()[0]).toMatchObject({
       senderId: "system",
       title: "Ladder cancelled",
-      message:
-        "North London Ladder has been cancelled because not enough players signed up before registration closed. If you paid an entry fee, it will be refunded to you in full.",
+      message: renderDefaultNotification("ladderSeason.registrationCancelled", { ladder: "North London Ladder" }).message,
       type: "ladder",
       data: { ladderId: "L1", tab: "Summary" },
     });
