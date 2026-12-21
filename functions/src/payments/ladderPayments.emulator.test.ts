@@ -40,7 +40,12 @@ import {
   remindLadderTeamPartner,
   withdrawLadderTeamEntry,
 } from "./ladderEntryPayments";
-import { sendAwaitingLadderPrizeCash, sendLadderPrizeCash, ladderPrizePayoutRef } from "./ladderPrizeCash";
+import {
+  readLadderPrizeCashWaiting,
+  sendAwaitingLadderPrizeCash,
+  sendLadderPrizeCash,
+  ladderPrizePayoutRef,
+} from "./ladderPrizeCash";
 import { refundCancelledLadderEntries, refundUnjoinedLadderEntries } from "./settleLadderPayments";
 
 const db = admin.firestore();
@@ -650,6 +655,20 @@ describe("prize cash", () => {
     expect(fake.transfers).toEqual([expect.objectContaining({ amount: 29200, currency: "gbp", destination: "acct_1" })]);
     expect(await payoutData()).toMatchObject({ cashSent: 292, cashStatus: LADDER_PRIZE_CASH_STATUS.SENT });
     expect(await cashWon()).toBe(292);
+  });
+
+  it("lists the prize cash still waiting for the player's bank, and nothing once it is sent", async () => {
+    await seedLadder();
+    await seedPayout();
+    await send();
+    const ladderName = (await db.doc("ladders/L1").get()).data()?.name;
+    expect(await readLadderPrizeCashWaiting({ db, userId: "u1" })).toEqual([
+      expect.objectContaining({ payoutId: "tie1-u1", ladderId: "L1", ladderName, cash: 292, currencyType: "GBP" }),
+    ]);
+    expect(await readLadderPrizeCashWaiting({ db, userId: "u2" })).toEqual([]);
+    await db.doc("paymentAccounts/u1").set({ userId: "u1", stripeAccountId: "acct_1", payoutsEnabled: true });
+    await sendAwaitingLadderPrizeCash({ db, stripe: fake.stripe, userId: "u1", now });
+    expect(await readLadderPrizeCashWaiting({ db, userId: "u1" })).toEqual([]);
   });
 
   it("never pays twice, even when a retry runs after the transfer went through", async () => {

@@ -171,3 +171,43 @@ export const sendAwaitingLadderPrizeCash = async ({
   }
   return sent;
 };
+
+export interface LadderPrizeCashWaiting {
+  payoutId: string;
+  ladderId: string;
+  ladderName: string;
+  cash: number;
+  currencyType: string;
+  cashStatus: string;
+}
+
+/** Prize cash the player has won that has not reached their bank yet. */
+export const readLadderPrizeCashWaiting = async ({
+  db,
+  userId,
+}: {
+  db: Db;
+  userId: string;
+}): Promise<LadderPrizeCashWaiting[]> => {
+  const snapshot = await db
+    .collectionGroup(LADDER_PRIZE_PAYOUTS_COLLECTION)
+    .where("userId", "==", userId)
+    .where("cashStatus", "in", [LADDER_PRIZE_CASH_STATUS.AWAITING_ACCOUNT, LADDER_PRIZE_CASH_STATUS.FAILED])
+    .get();
+  const due = snapshot.docs
+    .map((doc) => doc.data() as LadderPrizePayout)
+    .map((payout) => ({ payout, cash: getLadderPrizeCashDue(payout) }))
+    .filter(({ cash }) => cash > 0);
+  if (!due.length) return [];
+  const ladderIds = [...new Set(due.map(({ payout }) => payout.ladderId))];
+  const ladders = await db.getAll(...ladderIds.map((id) => db.collection("ladders").doc(id)));
+  const names = new Map(ladders.map((ladder) => [ladder.id, (ladder.data()?.name as string | undefined) ?? "Ladder"]));
+  return due.map(({ payout, cash }) => ({
+    payoutId: payout.payoutId,
+    ladderId: payout.ladderId,
+    ladderName: names.get(payout.ladderId) ?? "Ladder",
+    cash,
+    currencyType: payout.currencyType,
+    cashStatus: payout.cashStatus ?? LADDER_PRIZE_CASH_STATUS.AWAITING_ACCOUNT,
+  }));
+};

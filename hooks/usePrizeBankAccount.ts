@@ -9,6 +9,26 @@ import { db } from "../services/firebase.config";
 
 export type PrizeBankStatus = "none" | "checking" | "ready";
 
+export type PrizeCashWaiting = {
+  payoutId: string;
+  ladderId: string;
+  ladderName: string;
+  cash: number;
+  currencyType: string;
+  cashStatus: string;
+};
+
+/** Prize cash the user has won that has not reached their bank yet; [] when it can't be loaded. */
+export const fetchPrizeCashWaiting = async (): Promise<PrizeCashWaiting[]> => {
+  try {
+    const { data } = await httpsCallable(getFunctions(), "getPrizeCashWaiting")({});
+    return (data as { items: PrizeCashWaiting[] }).items ?? [];
+  } catch (loadError) {
+    console.error("Loading waiting prize cash failed:", loadError);
+    return [];
+  }
+};
+
 export const getPrizeBankStatus = (account: PaymentAccount | null): PrizeBankStatus =>
   account?.payoutsEnabled ? "ready" : account?.stripeAccountId ? "checking" : "none";
 

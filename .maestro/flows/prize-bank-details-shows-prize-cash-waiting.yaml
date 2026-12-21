@@ -1,0 +1,33 @@
+appId: com.courtchamp
+onFlowStart:
+  - runFlow: ../login.yaml
+---
+# A winner with no bank account gets the "Add your bank details" notification.
+# It opens Prize Bank Details, which shows the prize money waiting for them,
+# the ladder it came from, and that adding bank details releases it.
+- runFlow:
+    file: ../utilities/playoffs/harness.yaml
+    env:
+      BUTTON: "maestro-seed-prize-cash-waiting"
+- runFlow:
+    file: ../utilities/playoffs/open-notifications.yaml
+- extendedWaitUntil:
+    visible: ".*Add your bank details in your profile to receive your £.* prize.*"
+    timeout: 30000
+- tapOn: ".*Add your bank details in your profile to receive your £.* prize.*"
+- extendedWaitUntil:
+    visible:
+      id: "prize-bank-waiting"
+    timeout: 30000
+- assertVisible: "Prize money waiting"
+- assertVisible:
+    id: "prize-bank-waiting-total"
+    text: "£.*"
+- assertVisible: "Maestro Prize Cash Ladder"
+- assertVisible:
+    id: "prize-bank-waiting-note"
+    text: "Add your bank details to receive it."
+- assertVisible:
+    id: "prize-bank-status-none"
+- assertNotVisible:
+    id: "ladder-burger"

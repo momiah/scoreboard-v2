@@ -80,6 +80,8 @@ import {
   cleanupTeamDisbandTestData,
 } from "./seedTeamDisbandFlow";
 
+import { deletePrizeCashWaiting } from "./seedPrizeCashWaiting";
+
 const LADDER_SUBCOLLECTIONS = [
   "entryPayments",
   "ladderMatches",
@@ -158,6 +160,7 @@ export const cleanupLadderTestData = async ({
   const playoffs = await cleanupLadderPlayoffsTestData();
   const preRegistrationLaunch = await cleanupPreRegistrationLaunch();
   const join = await cleanupLadderJoinTestData();
+  await deletePrizeCashWaiting({ testUser });
   const seasonStart = await cleanupLadderSeasonStartTestData(testUser);
   await cleanupLadderEligibilityFixtures({ testUser });
   const inactivity = await cleanupLadderInactivityTestData({ testUser });

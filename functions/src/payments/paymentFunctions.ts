@@ -21,7 +21,12 @@ import {
   remindLadderTeamPartner,
   withdrawLadderTeamEntry,
 } from "./ladderEntryPayments";
-import { getLadderPrizeCashDue, sendAwaitingLadderPrizeCash, sendLadderPrizeCash } from "./ladderPrizeCash";
+import {
+  getLadderPrizeCashDue,
+  readLadderPrizeCashWaiting,
+  sendAwaitingLadderPrizeCash,
+  sendLadderPrizeCash,
+} from "./ladderPrizeCash";
 import { STRIPE_CONNECT_WEBHOOK_SECRET, STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET, getStripe, requireStripe } from "./stripe";
 import { refundCancelledLadderEntries, refundUnjoinedLadderEntries } from "./settleLadderPayments";
 
@@ -156,6 +161,12 @@ const refreshConnectedAccount = async (stripe: Stripe, account: Stripe.Account):
   }
   return recorded?.payoutsEnabled ?? false;
 };
+
+/** Prize cash the player has won that is still waiting to reach their bank. */
+export const getPrizeCashWaiting = onCall(async (request) => {
+  const userId = requireUser(request);
+  return { items: await readLadderPrizeCashWaiting({ db: db(), userId }) };
+});
 
 /** Called when the player comes back from the bank details page. */
 export const refreshPrizeBankAccount = onCall({ secrets: [STRIPE_SECRET_KEY] }, async (request) => {

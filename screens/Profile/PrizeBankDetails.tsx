@@ -1,12 +1,37 @@
-import React, { useContext } from "react";
+import React, { useCallback, useContext, useState } from "react";
 import { ActivityIndicator, View } from "react-native";
 import styled from "styled-components/native";
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { useNavigation } from "@react-navigation/native";
+import { useFocusEffect, useNavigation } from "@react-navigation/native";
 
 import { UserContext } from "../../context/UserContext";
-import { usePrizeBankAccount } from "../../hooks/usePrizeBankAccount";
-import type { PrizeBankStatus } from "../../hooks/usePrizeBankAccount";
+import { fetchPrizeCashWaiting, usePrizeBankAccount } from "../../hooks/usePrizeBankAccount";
+import type { PrizeBankStatus, PrizeCashWaiting } from "../../hooks/usePrizeBankAccount";
+import { formatCurrency } from "../../helpers/formatCurrency";
+
+const WAITING_NOTE: Record<PrizeBankStatus, string> = {
+  none: "Add your bank details to receive it.",
+  checking: "It's sent as soon as Stripe has checked your details.",
+  ready: "It's on its way to your bank.",
+};
+
+const WaitingPrizes: React.FC<{ items: PrizeCashWaiting[]; status: PrizeBankStatus }> = ({ items, status }) => {
+  const currency = items[0].currencyType;
+  const total = items.reduce((sum, item) => sum + (item.currencyType === currency ? item.cash : 0), 0);
+  return (
+    <WaitingCard testID="prize-bank-waiting">
+      <WaitingLabel>Prize money waiting</WaitingLabel>
+      <WaitingTotal testID="prize-bank-waiting-total">{formatCurrency(total, currency)}</WaitingTotal>
+      {items.map((item) => (
+        <WaitingRow key={item.payoutId} testID={`prize-bank-waiting-${item.payoutId}`}>
+          <WaitingLadder numberOfLines={1}>{item.ladderName}</WaitingLadder>
+          <WaitingAmount>{formatCurrency(item.cash, item.currencyType)}</WaitingAmount>
+        </WaitingRow>
+      ))}
+      <WaitingNote testID="prize-bank-waiting-note">{WAITING_NOTE[status]}</WaitingNote>
+    </WaitingCard>
+  );
+};
 
 type IoniconName = React.ComponentProps<typeof Ionicons>["name"];
 
@@ -39,6 +64,19 @@ const PrizeBankDetails: React.FC = () => {
   const { currentUser } = useContext(UserContext);
   const { status, opening, error, openBankDetails } = usePrizeBankAccount(currentUser?.userId);
   const copy = STATUS_COPY[status];
+  const [waiting, setWaiting] = useState<PrizeCashWaiting[]>([]);
+
+  useFocusEffect(
+    useCallback(() => {
+      let active = true;
+      fetchPrizeCashWaiting().then((items) => {
+        if (active) setWaiting(items);
+      });
+      return () => {
+        active = false;
+      };
+    }, [status]),
+  );
 
   return (
     <Container>
@@ -55,6 +93,8 @@ const PrizeBankDetails: React.FC = () => {
         <CardTitle>{copy.title}</CardTitle>
         <CardBody>{copy.body}</CardBody>
       </Card>
+
+      {waiting.length > 0 && <WaitingPrizes items={waiting} status={status} />}
 
       <Note>
         Your bank details are held by Stripe, not Court Champs. Stripe may ask for
@@ -109,6 +149,51 @@ const Card = styled.View({
   padding: 24,
   alignItems: "center",
   gap: 10,
+});
+
+const WaitingCard = styled.View({
+  backgroundColor: "rgba(250, 178, 52, 0.08)",
+  borderRadius: 16,
+  borderWidth: 1,
+  borderColor: "rgba(250, 178, 52, 0.35)",
+  padding: 18,
+  gap: 8,
+});
+
+const WaitingLabel = styled.Text({
+  color: "#FAB234",
+  fontSize: 13,
+  fontWeight: "600",
+});
+
+const WaitingTotal = styled.Text({
+  color: "#ffffff",
+  fontSize: 28,
+  fontWeight: "bold",
+});
+
+const WaitingRow = styled.View({
+  flexDirection: "row",
+  justifyContent: "space-between",
+  gap: 12,
+});
+
+const WaitingLadder = styled.Text({
+  flex: 1,
+  color: "#c9d6e3",
+  fontSize: 14,
+});
+
+const WaitingAmount = styled.Text({
+  color: "#ffffff",
+  fontSize: 14,
+  fontWeight: "600",
+});
+
+const WaitingNote = styled.Text({
+  color: "#9fb8c8",
+  fontSize: 12,
+  marginTop: 4,
 });
 
 const CardTitle = styled.Text({

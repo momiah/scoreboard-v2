@@ -5,6 +5,7 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import type { Ladder } from "@shared/types";
 import { getLadderLocation } from "@shared/helpers";
 import { formatDate } from "../../helpers/dateTimeUtils";
+import UserRoleTag from "../UserRoleTag";
 
 const seasonDates = (ladder: Ladder): string => {
   const starts = formatDate(ladder.seasonStartsAt as never, undefined, "D MMM");
@@ -12,8 +13,8 @@ const seasonDates = (ladder: Ladder): string => {
   return starts && playoffs ? `${starts} – ${playoffs}` : starts || playoffs;
 };
 
-/** The ladder's name, location and season over its hero image. */
-const LadderHeroDetails: React.FC<{ ladder: Ladder }> = ({ ladder }) => {
+/** The ladder's name, location and season over its hero image, with the Participant tag once the user is in it. */
+const LadderHeroDetails: React.FC<{ ladder: Ladder; isParticipant: boolean }> = ({ ladder, isParticipant }) => {
   const location = getLadderLocation(ladder);
   const season = seasonDates(ladder);
   return (
@@ -37,6 +38,11 @@ const LadderHeroDetails: React.FC<{ ladder: Ladder }> = ({ ladder }) => {
           </Meta>
         </MetaRow>
       )}
+      {isParticipant && (
+        <ParticipantSlot>
+          <UserRoleTag userRole="participant" testID="ladder-hero-participant" />
+        </ParticipantSlot>
+      )}
     </Details>
   );
 };
@@ -48,6 +54,11 @@ const Details = styled.View({
   justifyContent: "center",
   gap: 4,
   paddingRight: 12,
+});
+
+const ParticipantSlot = styled.View({
+  alignSelf: "flex-start",
+  marginTop: 6,
 });
 
 const Name = styled.Text({

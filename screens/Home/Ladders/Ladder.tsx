@@ -29,7 +29,6 @@ import Schedule from "./tabs/Schedule";
 import LadderPlayoffs from "../../../components/ladder/LadderPlayoffs";
 import TeamEntryBanner from "../../../components/ladder/TeamEntryBanner";
 import LadderHeroDetails from "../../../components/ladder/LadderHeroDetails";
-import UserRoleTag from "../../../components/UserRoleTag";
 import { useLadderJoin } from "../../../hooks/useLadderJoin";
 import { isCashLadder } from "@shared/helpers";
 import CompetitionVideos from "../../../components/Feed/CompetitionVideos";
@@ -197,11 +196,8 @@ const Ladder: React.FC = () => {
               </OverlayTop>
 
               <OverlayContent>
-                <LadderHeroDetails ladder={ladderById} />
+                <LadderHeroDetails ladder={ladderById} isParticipant={isParticipant} />
                 <HeroActions>
-                  {isParticipant && (
-                    <UserRoleTag userRole="participant" testID="ladder-hero-participant" />
-                  )}
                   <HowToPlayButton
                     ladderId={ladderId}
                     isPlayoffs={ladderById.status === LADDER_STATUS.PLAYOFFS}
