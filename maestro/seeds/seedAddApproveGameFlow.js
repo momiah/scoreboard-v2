@@ -23,6 +23,7 @@ import {
   notificationTypes,
   notificationSchema,
   PAYOUT_STRUCTURE,
+  planLadderGameApproval,
 } from "@shared";
 import { baselineProfileDetail, toPlayer } from "./seedRejectGameFlow";
 import { deleteFixtureLadderRoster } from "./fixtureUserCleanup";
@@ -36,6 +37,99 @@ export const MAESTRO_AG_DISPUTE_ID = "maestro-add-game-flow-dispute";
 
 const DAYS_UNTIL_PLAYOFFS = 50;
 
+const priorMatchId = (meeting) => `${MAESTRO_AG_MATCH_ID}-prior-${meeting}`;
+
+/**
+ * Plays `count` earlier matches between the test user and the opponent through
+ * planLadderGameApproval, the scoring production runs, one a day before today:
+ * the test user reports each game won 21-15 and the opponent approves it, until
+ * the match is decided. Returns the completed matches and the participants and
+ * users as that scoring left them, opponentMeetings included.
+ */
+export const playPriorLadderMeetings = async ({
+  count,
+  testUser,
+  opponent,
+  participants,
+  users,
+  bestOf,
+  ladderStatus,
+  matchFields,
+}) => {
+  let currentParticipants = participants;
+  let currentUsers = users;
+  const matches = [];
+  for (let meeting = 1; meeting <= count; meeting += 1) {
+    const playedAt = moment().subtract(count - meeting + 1, "days");
+    const ladderMatchId = priorMatchId(meeting);
+    let match = {
+      ...matchFields,
+      ladderMatchId,
+      bestOf,
+      matchDate: playedAt.format("DD-MM-YYYY"),
+      createdAt: playedAt.toDate(),
+      acceptedAt: playedAt.toDate(),
+      checkIn: {
+        checkedInBy: [testUser.userId, opponent.userId],
+        checkedInAt: {
+          [testUser.userId]: playedAt.toDate(),
+          [opponent.userId]: playedAt.toDate(),
+        },
+        completed: true,
+        completedAt: playedAt.toDate(),
+      },
+      games: createLadderMatchGames(bestOf, ladderMatchId),
+      matchStatus: LADDER_MATCH_STATUS.ACCEPTED,
+      lastUpdated: playedAt.toDate(),
+    };
+    for (let index = 0; index < bestOf; index += 1) {
+      const reportedAt = playedAt.clone().add(index * 20, "minutes");
+      const games = [...match.games];
+      games[index] = {
+        ...games[index],
+        team1: { player1: toPlayer(testUser), player2: null, score: 21 },
+        team2: { player1: toPlayer(opponent), player2: null, score: 15 },
+        gamescore: "21-15",
+        date: reportedAt.format("DD-MM-YYYY"),
+        reportedAt: reportedAt.toDate(),
+        reportedTime: reportedAt.format("HH:mm"),
+        result: {
+          winner: { team: "Team 1", players: [testUser.userId], score: 21 },
+          loser: { team: "Team 2", players: [opponent.userId], score: 15 },
+        },
+        approvalStatus: "Pending",
+        reporter: testUser.userId,
+        numberOfApprovals: 0,
+        numberOfDeclines: 0,
+        approvers: [],
+      };
+      const plan = await planLadderGameApproval({
+        match: { ...match, games },
+        gameId: games[index].gameId,
+        actor: {
+          kind: "user",
+          userId: opponent.userId,
+          username: opponent.username,
+        },
+        ladderStatus,
+        participants: currentParticipants,
+        users: currentUsers,
+        ladderTeams: [],
+        now: reportedAt.toDate(),
+      });
+      if (!plan.ok) {
+        throw new Error(`playPriorLadderMeetings: ${plan.reason}`);
+      }
+      match = plan.nextMatch;
+      currentParticipants = plan.participants;
+      currentUsers = plan.users;
+      if (plan.matchCompleted) break;
+    }
+    matches.push(match);
+  }
+  return { matches, participants: currentParticipants, users: currentUsers };
+};
+
 export const seedAddApproveGameFlow = async ({
   testUser,
   withReportedGame = false,
@@ -48,6 +142,7 @@ export const seedAddApproveGameFlow = async ({
     null
   ),
   playoffStartsInDays = /** @type {number | null} */ (DAYS_UNTIL_PLAYOFFS),
+  priorMeetings = 0,
 }) => {
   if (!testUser?.userId) {
     throw new Error(
@@ -62,15 +157,58 @@ export const seedAddApproveGameFlow = async ({
     username: "maestro_ag_opponent",
   };
 
+  const matchFields = {
+    court: {
+      courtId: "maestro-test-court",
+      courtName: "Maestro Test Court",
+      location: {
+        city: "Test",
+        country: "United Kingdom",
+        countryCode: "GB",
+        ...(courtCoords ?? {}),
+      },
+    },
+    matchTime: { start: "18:00" },
+    courtFee: 0,
+    currencyType: "GBP",
+    participants: [testUser.userId, opponent.userId],
+    shuttleType: "Feather",
+    createdBy: opponent.userId,
+    acceptedBy: testUser.userId,
+    ladderType: LADDER_TYPE.SINGLES,
+  };
+
+  const prior = await playPriorLadderMeetings({
+    count: priorMeetings,
+    testUser,
+    opponent,
+    participants: [
+      buildLadderParticipant(testUser),
+      buildLadderParticipant(opponent),
+    ],
+    users: [testUser, opponent].map((user) => ({
+      userId: user.userId,
+      username: user.username,
+      profileDetail: baselineProfileDetail(100),
+    })),
+    bestOf: BEST_OF,
+    ladderStatus,
+    matchFields,
+  });
+  const profileDetailOf = (userId) =>
+    prior.users.find((user) => user.userId === userId).profileDetail;
+  const participantOf = (userId) =>
+    prior.participants.find((participant) => participant.userId === userId);
+
   await writeFixtureUser({
     ...opponent,
     email: "maestro-add-game-opponent@example.com",
-    profileDetail: baselineProfileDetail(100),
+    profileDetail: profileDetailOf(opponent.userId),
   });
 
   await setDoc(
     doc(db, "users", testUser.userId),
-    { profileDetail: baselineProfileDetail(100) },
+    { profileDetail: profileDetailOf(testUser.userId) },
     { merge: true },
   );
 
@@ -140,6 +278,9 @@ export const seedAddApproveGameFlow = async ({
     }
     return shell;
   });
+  const seasonStart = priorMeetings
+    ? moment().subtract(priorMeetings + 1, "days").toDate()
+    : new Date();
   await deleteFixtureLadderRoster(MAESTRO_AG_LADDER_ID);
   await setDoc(doc(db, "ladders", MAESTRO_AG_LADDER_ID), {
     ladderId: MAESTRO_AG_LADDER_ID,
@@ -153,10 +294,10 @@ export const seedAddApproveGameFlow = async ({
     genderType: "Mixed",
     courtIds: [],
     status: ladderStatus,
-    registrationOpensAt: new Date(),
+    registrationOpensAt: seasonStart,
     registrationClosesAt: new Date(),
-    seasonStartsAt: new Date(),
-    seasonStartedAt: new Date(),
+    seasonStartsAt: seasonStart,
+    seasonStartedAt: seasonStart,
     playoffStartsAt:
       playoffStartsInDays === null
         ? new Date()
@@ -182,7 +323,7 @@ export const seedAddApproveGameFlow = async ({
       "ladderParticipants",
       testUser.userId,
     ),
-    buildLadderParticipant(testUser),
+    participantOf(testUser.userId),
   );
   await setDoc(
     doc(
@@ -192,42 +333,34 @@ export const seedAddApproveGameFlow = async ({
       "ladderParticipants",
       opponent.userId,
     ),
-    buildLadderParticipant(opponent),
+    participantOf(opponent.userId),
+  );
+
+  const matchesRef = collection(
+    db,
+    "ladders",
+    MAESTRO_AG_LADDER_ID,
+    "ladderMatches",
+  );
+  const staleMatches = await getDocs(matchesRef);
+  await Promise.all(staleMatches.docs.map((d) => deleteDoc(d.ref)));
+  await Promise.all(
+    prior.matches.map((match) =>
+      setDoc(doc(matchesRef, match.ladderMatchId), match),
+    ),
   );
 
   const now = new Date();
   await setDoc(
-    doc(
-      db,
-      "ladders",
-      MAESTRO_AG_LADDER_ID,
-      "ladderMatches",
-      MAESTRO_AG_MATCH_ID,
-    ),
+    doc(matchesRef, MAESTRO_AG_MATCH_ID),
     {
+      ...matchFields,
       ladderMatchId: MAESTRO_AG_MATCH_ID,
-      court: {
-        courtId: "maestro-test-court",
-        courtName: "Maestro Test Court",
-        location: {
-          city: "Test",
-          country: "United Kingdom",
-          countryCode: "GB",
-          ...(courtCoords ?? {}),
-        },
-      },
       bestOf: BEST_OF,
       matchDate: today,
-      matchTime: { start: "18:00" },
-      courtFee: 0,
-      currencyType: "GBP",
-      participants: [testUser.userId, opponent.userId],
       games,
       matchStatus: LADDER_MATCH_STATUS.ACCEPTED,
-      shuttleType: "Feather",
-      createdBy: opponent.userId,
       createdAt: now,
-      acceptedBy: testUser.userId,
       acceptedAt: now,
       checkIn: allCheckedIn
         ? {
@@ -241,7 +374,6 @@ export const seedAddApproveGameFlow = async ({
             checkedInAt: { [opponent.userId]: now },
             completed: false,
           },
-      ladderType: LADDER_TYPE.SINGLES,
       lastUpdated: now,
     },
   );
