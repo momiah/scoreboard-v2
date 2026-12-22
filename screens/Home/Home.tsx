@@ -44,6 +44,7 @@ import HomeTournamentSection from "../../components/Home/HomeTournamentSection";
 import HomeClubsSection from "../../components/Home/HomeClubsSection";
 import HomeLadderSection from "../../components/Home/HomeLadderSection";
 import { LadderContext } from "../../context/LadderContext";
+import { useStartupStep } from "../../context/StartupContext";
 import { GameVideo } from "@shared/types";
 import { useGameVideoFeed } from "@/hooks/useGameVideoFeed";
 import { isInVideoLoadWindow } from "@/helpers/videoLoadWindow";
@@ -77,6 +78,7 @@ const Home = () => {
   const [sortedUsers, setSortedUsers] = useState([]);
   const [refreshing, setRefreshing] = useState(false);
   const [loading, setLoading] = useState(true);
+  useStartupStep("home", !loading);
   // const [selectedVideo, setSelectedVideo] = useState<GameVideo | null>(null);
   const [addLeagueModalVisible, setAddLeagueModalVisible] = useState(false);
   const [addTournamentModalVisible, setAddTournamentModalVisible] =
