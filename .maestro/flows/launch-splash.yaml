@@ -22,6 +22,7 @@ appId: com.courtchamp
 - extendedWaitUntil:
     visible: "(Sign In|Hello, .*)"
     timeout: 30000
+- assertNotVisible: "Backfill ladder payout structure"
 - tapOn: "See All Players"
 - extendedWaitUntil:
     notVisible: "(Sign In|Hello, .*)"
