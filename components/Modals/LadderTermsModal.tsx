@@ -41,7 +41,7 @@ export default LadderTermsModal;
 
 const Backdrop = styled(BlurView).attrs({ intensity: 80, tint: "dark" })({
   flex: 1,
-  backgroundColor: "rgba(0, 21, 43, 0.96)",
+  backgroundColor: "rgba(3, 16, 31, 0.96)",
 });
 
 const TopBar = styled.View({

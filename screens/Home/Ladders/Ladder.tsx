@@ -28,6 +28,7 @@ import Matchmaking from "./tabs/Matchmaking";
 import Schedule from "./tabs/Schedule";
 import LadderPlayoffs from "../../../components/ladder/LadderPlayoffs";
 import CompetitionVideos from "../../../components/Feed/CompetitionVideos";
+import { SCREEN_BG } from "../../../components/ladder/howToPlayTheme";
 
 type LadderTab =
   | "Summary"
@@ -236,7 +237,7 @@ const { width: screenWidth } = Dimensions.get("window");
 
 const Screen = styled.View({
   flex: 1,
-  backgroundColor: "#00152B",
+  backgroundColor: SCREEN_BG,
 });
 
 const NotFound = styled.View({
@@ -289,7 +290,7 @@ const OverlayBottom = styled.View({
 
 const TabsContainer = styled.View({
   width: "100%",
-  backgroundColor: "#00152B",
+  backgroundColor: SCREEN_BG,
   borderTopLeftRadius: 30,
   borderTopRightRadius: 30,
   paddingTop: 25,

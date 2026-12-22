@@ -120,6 +120,33 @@ const renderLadderScreens = () => (
   </>
 );
 
+// The Ladders list and its pre-registration screens, opened from Home and from
+// "Join a Ladder" in Competitions.
+const renderLadderListScreens = () => (
+  <>
+    <Stack.Screen
+      name="LadderPreRegistrations"
+      component={LadderPreRegistrations}
+    />
+    <Stack.Screen
+      name="LadderPreRegistrationSignup"
+      component={LadderPreRegistrationSignup}
+    />
+    <Stack.Screen
+      name="LadderPreRegistrationHowToPlay"
+      component={LadderPreRegistrationHowToPlay}
+    />
+    <Stack.Screen
+      name="LadderPreRegistrationRules"
+      component={LadderPreRegistrationRules}
+    />
+    <Stack.Screen
+      name="LadderPreRegistrationTerms"
+      component={LadderPreRegistrationTerms}
+    />
+  </>
+);
+
 const HomeStack = () => {
   return (
     <Stack.Navigator
@@ -172,26 +199,7 @@ const HomeStack = () => {
       />
       <Stack.Screen name="TournamentSettings" component={TournamentSettings} />
       <Stack.Screen name="EditTournament" component={EditTournament} />
-      <Stack.Screen
-        name="LadderPreRegistrations"
-        component={LadderPreRegistrations}
-      />
-      <Stack.Screen
-        name="LadderPreRegistrationSignup"
-        component={LadderPreRegistrationSignup}
-      />
-      <Stack.Screen
-        name="LadderPreRegistrationHowToPlay"
-        component={LadderPreRegistrationHowToPlay}
-      />
-      <Stack.Screen
-        name="LadderPreRegistrationRules"
-        component={LadderPreRegistrationRules}
-      />
-      <Stack.Screen
-        name="LadderPreRegistrationTerms"
-        component={LadderPreRegistrationTerms}
-      />
+      {renderLadderListScreens()}
 
       <Stack.Screen name="Login" component={Login} />
       <Stack.Screen name="SignupIntro" component={SignupIntroScreen} />
@@ -361,6 +369,7 @@ const CompetitionsStack = () => {
       <Stack.Screen name="EditTournament" component={EditTournament} />
       <Stack.Screen name="Notifications" component={Notifications} />
       {renderLadderScreens()}
+      {renderLadderListScreens()}
     </Stack.Navigator>
   );
 };

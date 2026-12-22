@@ -1,8 +1,8 @@
 /** All times are in seconds since the splash started moving. */
-export const SPIN_START = 0.55;
+export const SPIN_START = 0.1;
 export const TURN_SECONDS = 1.25;
 const LOCK_LEAD = 0.25;
-const EXIT_DELAY = 0.45;
+const EXIT_DELAY = 0.8;
 const EXIT_SECONDS = 0.4;
 
 export const clamp01 = (value: number) => {
@@ -43,19 +43,17 @@ export const getSpin = (time: number, lockTime: number | null) => {
   return { degrees: 360 * smooth(turn), speed: 4 * turn * (1 - turn) };
 };
 
-/** 0 is the static launch logo, 1 is the enlarged mark in the middle. */
+/** 1 is the enlarged mark in the middle, 0 is the finished logo. */
 export const getSpread = (time: number, lockTime: number | null) => {
   "worklet";
-  const leave = smooth((time - 0.3) / 0.55);
-  if (lockTime === null) return leave;
-  return leave * (1 - smooth((time - lockTime + LOCK_LEAD) / 0.42));
+  if (lockTime === null) return 1;
+  return 1 - smooth((time - lockTime + LOCK_LEAD) / 0.42);
 };
 
 export const getWordOpacity = (time: number, lockTime: number | null) => {
   "worklet";
-  const hidden = 1 - clamp01((time - 0.25) / 0.25);
-  if (lockTime === null) return hidden;
-  return Math.max(hidden, clamp01((time - lockTime - 0.15) / 0.2));
+  if (lockTime === null) return 0;
+  return clamp01((time - lockTime - 0.15) / 0.2);
 };
 
 export const getGlowOpacity = (time: number, lockTime: number | null) => {
@@ -65,7 +63,7 @@ export const getGlowOpacity = (time: number, lockTime: number | null) => {
     lockTime === null
       ? 0
       : 0.9 * Math.exp(-(((time - lockTime - 0.18) / 0.16) ** 2));
-  return smooth((time - 0.35) / 0.5) * Math.max(0.3 + 0.3 * speed, flare);
+  return smooth(time / 0.4) * Math.max(0.3 + 0.3 * speed, flare);
 };
 
 export const getExit = (time: number, lockTime: number | null) => {

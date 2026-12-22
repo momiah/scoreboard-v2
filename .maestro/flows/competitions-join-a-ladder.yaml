@@ -1,0 +1,39 @@
+appId: com.courtchamp
+onFlowStart:
+  - runFlow: ../login.yaml
+---
+# "Join a Ladder" in the add-competition sheet opens the Ladders list, and Back returns to Competitions.
+- runFlow:
+    when:
+      notVisible:
+        id: "tab-competitions"
+    commands:
+      - hideKeyboard
+- tapOn:
+    id: "tab-competitions"
+- extendedWaitUntil:
+    visible:
+      id: "competitions-add"
+    timeout: 30000
+- tapOn:
+    id: "competitions-add"
+- scrollUntilVisible:
+    element:
+      id: "add-competition-join-ladder"
+    direction: DOWN
+    timeout: 15000
+- tapOn:
+    id: "add-competition-join-ladder"
+- extendedWaitUntil:
+    visible:
+      id: "ladder-pre-registration-back"
+    timeout: 20000
+- assertVisible: "Ladders"
+- assertNotVisible:
+    id: "add-competition-join-ladder"
+- tapOn:
+    id: "ladder-pre-registration-back"
+- extendedWaitUntil:
+    visible:
+      id: "competitions-add"
+    timeout: 10000

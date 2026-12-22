@@ -1,6 +1,7 @@
 import React, { ComponentType } from "react";
 import { Platform, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { SCREEN_BG } from "./howToPlayTheme";
 
 export const withStatusBarInset = <Props extends object>(
   Screen: ComponentType<Props>,
@@ -11,7 +12,7 @@ export const withStatusBarInset = <Props extends object>(
       <View
         style={{
           flex: 1,
-          backgroundColor: "#00152B",
+          backgroundColor: SCREEN_BG,
           paddingTop: Platform.OS === "android" ? top : 0,
         }}
       >
