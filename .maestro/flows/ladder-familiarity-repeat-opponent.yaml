@@ -1,0 +1,116 @@
+appId: com.courtchamp
+onFlowStart:
+  - runFlow: ../login.yaml
+---
+- runFlow:
+    file: ../utilities/playoffs/harness.yaml
+    env:
+      BUTTON: "maestro-seed-add-game-flow-familiar"
+
+- tapOn:
+    id: "tab-competitions"
+- tapOn:
+    id: "competitions-notifications-button"
+- extendedWaitUntil:
+    visible: ".*has just reported a score.*"
+    timeout: 15000
+- tapOn: ".*has just reported a score.*"
+- assertVisible:
+    id: "game-approval-modal"
+- tapOn:
+    id: "game-approval-accept"
+
+- tapOn:
+    id: "tab-competitions"
+- tapOn:
+    id: "competitions-notifications-button"
+- extendedWaitUntil:
+    visible: ".*accepted your ladder match.*"
+    timeout: 15000
+- tapOn: ".*accepted your ladder match.*"
+- extendedWaitUntil:
+    visible:
+      id: "ladder-tab-Summary"
+    timeout: 15000
+
+- tapOn:
+    id: "ladder-tab-Summary"
+- scrollUntilVisible:
+    element:
+      id: "ladder-familiarity-maestro-add-game-flow-opponent"
+    direction: DOWN
+    timeout: 20000
+- assertVisible:
+    id: "ladder-familiarity-maestro-add-game-flow-opponent-played"
+    text: "${MAESTRO_FAMILIARITY_FIRST_REDUCED_MEETING} played"
+- assertVisible:
+    id: "ladder-familiarity-maestro-add-game-flow-opponent-next"
+    text: "Next ${MAESTRO_FAMILIARITY_NEXT_SHARE} CP"
+- assertVisible:
+    id: "ladder-familiarity-maestro-add-game-flow-opponent"
+    text: ".*Reporter.*|.*maestro_ag_opponent.*"
+- takeScreenshot: familiarity-ladder-summary
+
+- scrollUntilVisible:
+    element:
+      id: "ladder-tab-Performance"
+    direction: UP
+- tapOn:
+    id: "ladder-tab-Performance"
+- extendedWaitUntil:
+    visible:
+      id: "performance-row-maestro-add-game-flow-opponent"
+    timeout: 15000
+- tapOn:
+    id: "performance-row-maestro-add-game-flow-opponent"
+- extendedWaitUntil:
+    visible:
+      id: "player-details-screen"
+    timeout: 15000
+- scrollUntilVisible:
+    element:
+      id: "player-details-familiarity"
+    direction: DOWN
+- assertVisible:
+    id: "player-details-familiarity-.*-played"
+    text: "${MAESTRO_FAMILIARITY_FIRST_REDUCED_MEETING} played"
+- assertVisible:
+    id: "player-details-familiarity-.*-next"
+    text: "Next ${MAESTRO_FAMILIARITY_NEXT_SHARE} CP"
+- takeScreenshot: familiarity-player-details
+- tapOn:
+    id: "player-details-back"
+
+- tapOn:
+    id: "ladder-tab-Schedule"
+- scrollUntilVisible:
+    element:
+      id: "schedule-card-maestro-add-game-flow-match"
+    direction: DOWN
+- tapOn:
+    id: "schedule-card-maestro-add-game-flow-match"
+- scrollUntilVisible:
+    element:
+      id: "ladder-game-maestro-add-game-flow-match-g1"
+    direction: DOWN
+    centerElement: true
+- tapOn:
+    id: "ladder-game-maestro-add-game-flow-match-g1"
+- extendedWaitUntil:
+    visible:
+      id: "game-screen-tab-CP Breakdown"
+    timeout: 20000
+- tapOn:
+    id: "game-screen-tab-CP Breakdown"
+- extendedWaitUntil:
+    visible:
+      id: "game-cp-breakdown"
+    timeout: 10000
+- assertVisible:
+    id: "game-cp-line-familiarity"
+- assertVisible: ".*played often · ${MAESTRO_FAMILIARITY_FIRST_REDUCED_SHARE} of the CP.*"
+- takeScreenshot: familiarity-game-cp-breakdown
+- tapOn:
+    id: "game-screen-back"
+
+- runFlow: ../utilities/cleanup-ladder-test-data.yaml
