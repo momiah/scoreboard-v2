@@ -1,4 +1,4 @@
-import React, { useEffect, useContext } from "react";
+import React, { useEffect, useContext, useState } from "react";
 import * as ScreenOrientation from "expo-screen-orientation";
 import { Platform } from "react-native";
 import SafeAreaView from "./components/SafeAreaView";
@@ -24,6 +24,7 @@ import Tabs from "./navigation/tabs";
 import { linking } from "./navigation/linking";
 import BottomToast from "./components/Toasts/BottomToast";
 import { PopupContext } from "./context/PopupContext";
+import { StartupProvider, useStartupStep } from "./context/StartupContext";
 import { initAppCheck } from "./services/appCheck";
 import { openPushNotification } from "./helpers/notificationDestination";
 
@@ -59,7 +60,10 @@ const handleNavigationReady = async () => {
 // ── Inner component — has access to UserContext ───────────────────────────────
 
 const AppContent = () => {
-  const { currentUser } = useContext(UserContext);
+  const { currentUser, authInitializing } = useContext(UserContext);
+  const [navigationReady, setNavigationReady] = useState(false);
+  useStartupStep("session", !authInitializing);
+  useStartupStep("navigation", navigationReady);
   const { pendingUploads } = usePendingUpload(currentUser?.userId);
   const {
     bottomToastVisible,
@@ -78,7 +82,10 @@ const AppContent = () => {
     <NavigationContainer
       ref={navigationRef}
       linking={linking}
-      onReady={handleNavigationReady}
+      onReady={() => {
+        setNavigationReady(true);
+        handleNavigationReady();
+      }}
     >
       <BottomSheetModalProvider>
         <SafeAreaView style={{ flex: 1, backgroundColor: "rgb(3, 16, 31)" }}>
@@ -169,17 +176,19 @@ export default function App() {
 
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
-      <PopupProvider>
-        <UserProvider>
-          <LeagueProvider>
-            <LadderProvider>
-              <GameProvider>
-                <AppContent />
-              </GameProvider>
-            </LadderProvider>
-          </LeagueProvider>
-        </UserProvider>
-      </PopupProvider>
+      <StartupProvider>
+        <PopupProvider>
+          <UserProvider>
+            <LeagueProvider>
+              <LadderProvider>
+                <GameProvider>
+                  <AppContent />
+                </GameProvider>
+              </LadderProvider>
+            </LeagueProvider>
+          </UserProvider>
+        </PopupProvider>
+      </StartupProvider>
     </GestureHandlerRootView>
   );
 }
