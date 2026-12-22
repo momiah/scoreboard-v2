@@ -270,6 +270,7 @@ Prize payouts' cash fields (`cashStatus`, `cashSent`, `transferIds`) and
 |---|---|---|
 | `ladders/{ladderId}/entryPayments/{userId}` (one per paying player; a doubles partner can read the other's share) | A player named in its `playerIds` | On a paid ladder (`entryFee > 0`), the `ladderParticipants/{userId}` create needs `entryPayments/{userId}` with `status == "paid"`. The `ladderTeams/{teamKey}` create needs `entryPayments/{playerId}` with `status == "paid"` and `teamKey == teamKey` for **both** players: each partner pays their own share. No client writes. |
 | `paymentAccounts/{userId}` | That player | No client writes. |
+| `ladders/{ladderId}/entryCards/{fingerprint}` | Nobody but staff | The entry each card (by Stripe card fingerprint) paid for in the ladder, for the one-card-per-entry check. Written by Cloud Functions only; no client reads or writes. Maestro staff seeds rewrite it (`seedEntryCardUsedByOther`). |
 | `ladders/{ladderId}` `entryRefundsDue`, `entryRefundsSettledAt` | Anyone who reads the ladder | Set by `processLadderPhases` when it cancels a paid ladder, cleared by `settleLadderPayments`. An admin cancelling a paid ladder from the website must also set `entryRefundsDue: true`. |
 
 ## Account strikes

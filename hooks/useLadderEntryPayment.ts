@@ -2,8 +2,9 @@ import { useCallback, useState } from "react";
 import { getFunctions, httpsCallable } from "firebase/functions";
 import { useStripe } from "@stripe/stripe-react-native";
 
-import { LADDER_ENTRY_PAYMENT_STATUS } from "@shared/types";
+import { LADDER_ENTRY_FAILURE_REASON, LADDER_ENTRY_PAYMENT_STATUS } from "@shared/types";
 import type {
+  LadderEntryFailureReason,
   LadderEntryPaymentStatus,
   LadderEntryRefundReason,
   LadderTeamEntryStatus,
@@ -15,6 +16,9 @@ import {
 } from "../services/stripe";
 
 export const PAYMENTS_UNAVAILABLE_MESSAGE = "Payments aren't available yet. Please try again later.";
+
+export const CARD_ALREADY_USED_MESSAGE =
+  "This card has already paid for someone else's entry in this ladder, so you haven't been charged. Please pay with a different card.";
 
 interface CreateLadderEntryPaymentResult {
   alreadyPaid: boolean;
@@ -155,7 +159,10 @@ export const useLadderEntryPayment = () => {
             ladderId,
             entrantKey: created.entrantKey,
           })
-        ).data as { status: string };
+        ).data as { status: string; reason?: LadderEntryFailureReason | null };
+        if (confirmed.reason === LADDER_ENTRY_FAILURE_REASON.CARD_ALREADY_USED) {
+          return { status: "failed", message: CARD_ALREADY_USED_MESSAGE };
+        }
         return confirmed.status === LADDER_ENTRY_PAYMENT_STATUS.PAID
           ? { status: "paid", entrantKey: created.entrantKey }
           : { status: "processing", entrantKey: created.entrantKey };

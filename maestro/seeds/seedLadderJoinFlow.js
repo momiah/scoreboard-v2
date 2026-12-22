@@ -9,6 +9,7 @@ import {
 } from "firebase/firestore";
 import { db } from "../../services/firebase.config";
 import {
+  LADDER_ENTRY_CARDS_COLLECTION,
   LADDER_STATUS,
   LADDER_TYPE,
   TEAM_STATUS,
@@ -45,6 +46,7 @@ export const MAESTRO_JOIN_FIXTURE_USER_IDS = [
 const FIXTURE_TAG = "join";
 const GHOST_TEAM_KEY = "maestro-join-ghost-team";
 const LADDER_SUBCOLLECTIONS = [
+  LADDER_ENTRY_CARDS_COLLECTION,
   "entryPayments",
   "ladderMatches",
   "ladderParticipants",
@@ -83,6 +85,8 @@ const other = {
   lastName: "Other",
   username: "maestro_join_other",
 };
+
+export { other as otherPlayer };
 
 const deleteAllDocs = async (colRef) => {
   const snap = await getDocs(colRef);

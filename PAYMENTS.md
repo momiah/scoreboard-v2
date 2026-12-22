@@ -128,8 +128,11 @@ Stripe. Free ladders pay CP only and never touch Stripe. The code is in
   listens to connected accounts). A value that is not a real Stripe key leaves
   payments off: the callables refuse, and cash prizes stay due.
 - Webhook endpoint: the `stripeWebhook` function, for
-  `payment_intent.succeeded`, `payment_intent.payment_failed`,
-  `payment_intent.canceled` and (Connect) `account.updated`.
+  `payment_intent.amount_capturable_updated`, `payment_intent.succeeded`,
+  `payment_intent.payment_failed`, `payment_intent.canceled` and (Connect)
+  `account.updated`. Without `amount_capturable_updated`, an entry whose app
+  closed before confirming stays held until the player opens the sheet again,
+  or until Stripe drops the hold after 7 days.
 - Connect: Express accounts, transfers only. Players add their bank details on
   a Stripe-hosted page; Stripe checks their identity.
 - App: the publishable key goes in `EXPO_PUBLIC_STRIPE_PUBLISHABLE_KEY` (the EAS
@@ -153,7 +156,25 @@ Stripe. Free ladders pay CP only and never touch Stripe. The code is in
    their own payment; its `entrantKey` is the place it pays for (the userId in
    singles, the teamKey in doubles).
 2. The app shows Stripe's payment sheet, then calls `confirmLadderEntryPayment`
-   (the webhook records the same result if the app never gets that far).
+   (the webhook records the same result if the app never gets that far). The
+   PaymentIntent is `capture_method: "manual"`, so the sheet only holds the
+   money. Settling the hold (`recordLadderEntryPaymentIntent`) checks the
+   card first: one card pays for one entry in each ladder.
+   - The card's Stripe fingerprint is claimed in
+     `ladders/{ladderId}/entryCards/{fingerprint}` (functions only).
+   - If the card already paid for another entrant whose payment still stands
+     (`paid`, or `pending` on the same PaymentIntent), the hold is cancelled
+     with `cancellation_reason: "duplicate"`. Nothing is charged, the payment
+     is `failed`, and `confirmLadderEntryPayment` returns
+     `reason: LADDER_ENTRY_FAILURE_REASON.CARD_ALREADY_USED`. The app asks for
+     a different card.
+   - Otherwise the hold is captured and the payment is `paid`. Doubles partners
+     may pay both shares of their own team with one card. A refunded or failed
+     entry frees its card.
+   - A payment with no card (no fingerprint) is captured.
+   - Apple Pay and Google Pay fingerprint the device's card number, so the same
+     card in the wallets of two different phones counts as two cards. Two
+     accounts on one phone are caught.
 3. With the payment `paid`, the app's existing join runs; the security rules
    allow it on a paid ladder only when every player's payment is `paid`, so
    there is never a joined-but-unpaid player. `onLadderParticipantJoined` /

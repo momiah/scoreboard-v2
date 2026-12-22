@@ -65,6 +65,7 @@ import {
   seedLadderJoinFlowDoubles,
   seedLadderJoinFlowSingles,
 } from "../seeds/seedLadderJoinFlow";
+import { seedEntryCardUsedByOther } from "../seeds/seedEntryCardUsedByOther";
 import { seedPreRegistrationLaunch } from "../seeds/seedPreRegistrationLaunch";
 import { seedHomeCourtFlowDoubles } from "../seeds/seedHomeCourtFlowDoubles";
 import {
@@ -1044,6 +1045,11 @@ const LadderButtons = memo(({ currentUser }: { currentUser: UserProfile }) => (
         run: () =>
           seedLadderJoinFlowSingles({ testUser: currentUser, variant }),
       })),
+      {
+        id: "maestro-seed-entry-card-used-by-other",
+        label: "Hand Paid Entry and Card to Another Player",
+        run: () => seedEntryCardUsedByOther({ testUser: currentUser }),
+      },
       {
         id: "maestro-seed-prereg-launch",
         label: "Seed Pre-registration Launch",

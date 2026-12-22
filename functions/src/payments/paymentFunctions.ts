@@ -4,7 +4,11 @@ import { onDocumentCreated, onDocumentDeleted, onDocumentWritten } from "firebas
 import { onSchedule } from "firebase-functions/v2/scheduler";
 import type Stripe from "stripe";
 import { COURT_CHAMPS_SITE_URL } from "courtchamps-shared/helpers";
-import { LADDER_PRIZE_CASH_STATUS, LADDER_PRIZE_PAYOUTS_COLLECTION } from "courtchamps-shared/types";
+import {
+  LADDER_ENTRY_PAYMENT_STATUS,
+  LADDER_PRIZE_CASH_STATUS,
+  LADDER_PRIZE_PAYOUTS_COLLECTION,
+} from "courtchamps-shared/types";
 import type { LadderEntryPayment, LadderPrizePayout } from "courtchamps-shared/types";
 
 import { ensureStripeConnectedAccount, readPaymentAccount, recordConnectedAccount } from "./paymentAccounts";
@@ -15,6 +19,7 @@ import {
   readLadderTeamEntry,
   readLadderPaymentHistory,
   readPendingLadderTeamShares,
+  ladderEntryFailureReason,
   recordLadderEntryPaymentIntent,
   refundLadderEntryWithoutPlace,
   refundLeftLadderEntry,
@@ -68,10 +73,16 @@ export const confirmLadderEntryPayment = onCall({ secrets: [STRIPE_SECRET_KEY] }
   const stripe = requireStripe();
   const recorded = await recordLadderEntryPaymentIntent({
     db: db(),
+    stripe,
     paymentIntent: await stripe.paymentIntents.retrieve(payment.paymentIntentId),
     now: new Date(),
   });
-  return { status: recorded?.status ?? payment.status };
+  const status = recorded?.status ?? payment.status;
+  const reason =
+    status === LADDER_ENTRY_PAYMENT_STATUS.FAILED
+      ? ladderEntryFailureReason(await stripe.paymentIntents.retrieve(payment.paymentIntentId))
+      : null;
+  return { status, reason };
 });
 
 /** Refunds an entry that no longer holds a place: after leaving, or a join that never happened. */
@@ -211,10 +222,11 @@ export const stripeWebhook = onRequest(
       return;
     }
     switch (event.type) {
+      case "payment_intent.amount_capturable_updated":
       case "payment_intent.succeeded":
       case "payment_intent.payment_failed":
       case "payment_intent.canceled":
-        await recordLadderEntryPaymentIntent({ db: db(), paymentIntent: event.data.object, now: new Date() });
+        await recordLadderEntryPaymentIntent({ db: db(), stripe, paymentIntent: event.data.object, now: new Date() });
         break;
       case "account.updated":
         await refreshConnectedAccount(stripe, event.data.object);

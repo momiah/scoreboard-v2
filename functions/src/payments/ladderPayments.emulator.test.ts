@@ -1,6 +1,8 @@
 import * as admin from "firebase-admin";
 import type Stripe from "stripe";
 import {
+  LADDER_ENTRY_CARDS_COLLECTION,
+  LADDER_ENTRY_FAILURE_REASON,
   LADDER_ENTRY_PAYMENT_STATUS,
   LADDER_ENTRY_REFUND_REASON,
   LADDER_PRIZE_CASH_STATUS,
@@ -31,6 +33,7 @@ if (!process.env.FIRESTORE_EMULATOR_HOST) {
 if (admin.apps.length === 0) admin.initializeApp({ projectId: PROJECT_ID });
 
 import {
+  ladderEntryFailureReason,
   openLadderEntryPayment,
   PARTNER_REMINDER_MINUTES,
   recordLadderEntryPaymentIntent,
@@ -69,10 +72,27 @@ interface FakeStripe {
   refunds: Array<{ payment_intent: string; amount: number; key?: string }>;
   transfers: Stripe.Transfer[];
   failTransfers: boolean;
+  captured: string[];
+  released: string[];
+  cardOf: Map<string, string>;
 }
 
 const fakeStripe = (): FakeStripe => {
-  const fake: FakeStripe = { stripe: null as unknown as Stripe, intents: new Map(), refunds: [], transfers: [], failTransfers: false };
+  const fake: FakeStripe = {
+    stripe: null as unknown as Stripe,
+    intents: new Map(),
+    refunds: [],
+    transfers: [],
+    failTransfers: false,
+    captured: [],
+    released: [],
+    cardOf: new Map(),
+  };
+  const settle = (id: string, change: Partial<Stripe.PaymentIntent>) => {
+    const intent = { ...fake.intents.get(id)!, ...change } as Stripe.PaymentIntent;
+    fake.intents.set(id, intent);
+    return intent;
+  };
   let seq = 0;
   fake.stripe = {
     getApiField: () => "2026-11-18.endive",
@@ -85,12 +105,26 @@ const fakeStripe = (): FakeStripe => {
           client_secret: `pi_secret_${seq}`,
           status: "requires_payment_method",
           amount: params.amount,
+          capture_method: params.capture_method,
           metadata: params.metadata,
         } as unknown as Stripe.PaymentIntent;
         fake.intents.set(intent.id, intent);
         return intent;
       },
       retrieve: async (id: string) => fake.intents.get(id),
+      capture: async (id: string) => {
+        if (fake.intents.get(id)?.status !== "requires_capture") return fake.intents.get(id);
+        fake.captured.push(id);
+        return settle(id, { status: "succeeded" });
+      },
+      cancel: async (id: string, params: Stripe.PaymentIntentCancelParams) => {
+        if (fake.intents.get(id)?.status !== "requires_capture") return fake.intents.get(id);
+        fake.released.push(id);
+        return settle(id, { status: "canceled", cancellation_reason: params.cancellation_reason ?? null });
+      },
+    },
+    paymentMethods: {
+      retrieve: async (id: string) => ({ id, card: { fingerprint: fake.cardOf.get(id) } }),
     },
     refunds: {
       create: async (params: { payment_intent: string; amount: number }, options?: { idempotencyKey?: string }) => {
@@ -112,6 +146,14 @@ const fakeStripe = (): FakeStripe => {
     },
   } as unknown as Stripe;
   return fake;
+};
+
+/** The payment sheet succeeded with this card: Stripe holds the money until it is captured. */
+const hold = (fake: FakeStripe, id: string, fingerprint: string) => {
+  fake.cardOf.set(`pm_${id}`, fingerprint);
+  const intent = { ...fake.intents.get(id)!, status: "requires_capture", payment_method: `pm_${id}` } as Stripe.PaymentIntent;
+  fake.intents.set(id, intent);
+  return intent;
 };
 
 const succeed = (fake: FakeStripe, id: string) => {
@@ -205,18 +247,98 @@ describe("entry payments", () => {
     await seedLadder();
     await open();
     const [id] = [...fake.intents.keys()];
-    await recordLadderEntryPaymentIntent({ db, paymentIntent: fake.intents.get(id)!, now });
+    await recordLadderEntryPaymentIntent({ db, stripe: fake.stripe, paymentIntent: fake.intents.get(id)!, now });
     expect((await payment())?.status).toBe(LADDER_ENTRY_PAYMENT_STATUS.PENDING);
-    await recordLadderEntryPaymentIntent({ db, paymentIntent: succeed(fake, id), now });
+    await recordLadderEntryPaymentIntent({ db, stripe: fake.stripe, paymentIntent: succeed(fake, id), now });
     expect(await payment()).toMatchObject({ status: LADDER_ENTRY_PAYMENT_STATUS.PAID });
     expect(await open()).toMatchObject({ alreadyPaid: true });
+  });
+});
+
+const intentOf = async (userId: string) => (await payment(userId))?.paymentIntentId as string;
+
+/** The player pays through the sheet with this card, and the app confirms. */
+const payWithCard = async (userId: string, fingerprint: string, over: Partial<Parameters<typeof open>[0]> = {}) => {
+  await open({ userId, ...over });
+  const id = await intentOf(userId);
+  await recordLadderEntryPaymentIntent({ db, stripe: fake.stripe, paymentIntent: hold(fake, id, fingerprint), now });
+  return id;
+};
+
+describe("one card per entry", () => {
+  it("holds the entry fee and charges it once the card is checked", async () => {
+    await seedLadder();
+    const id = await payWithCard("u1", "card_A");
+    expect(fake.intents.get(id)?.capture_method).toBe("manual");
+    expect(fake.captured).toEqual([id]);
+    expect(await payment("u1")).toMatchObject({ status: LADDER_ENTRY_PAYMENT_STATUS.PAID });
+    expect((await db.doc(`ladders/L1/${LADDER_ENTRY_CARDS_COLLECTION}/card_A`).get()).data()).toMatchObject({ payerId: "u1", entrantKey: "u1" });
+  });
+
+  it("releases the hold without charging when the card already paid for another player's entry", async () => {
+    await seedLadder();
+    await payWithCard("u1", "card_A");
+    const second = await payWithCard("u2", "card_A");
+    expect(fake.captured).not.toContain(second);
+    expect(fake.released).toEqual([second]);
+    expect(await payment("u2")).toMatchObject({ status: LADDER_ENTRY_PAYMENT_STATUS.FAILED });
+    expect(ladderEntryFailureReason(fake.intents.get(second)!)).toBe(LADDER_ENTRY_FAILURE_REASON.CARD_ALREADY_USED);
+    expect((await db.doc(`ladders/L1/${LADDER_ENTRY_CARDS_COLLECTION}/card_A`).get()).data()).toMatchObject({ payerId: "u1" });
+
+    const other = await payWithCard("u2", "card_B");
+    expect(fake.captured).toContain(other);
+    expect(await payment("u2")).toMatchObject({ status: LADDER_ENTRY_PAYMENT_STATUS.PAID });
+  });
+
+  it("decides once, however many times Stripe and the app report the same hold", async () => {
+    await seedLadder();
+    const id = await payWithCard("u1", "card_A");
+    await recordLadderEntryPaymentIntent({ db, stripe: fake.stripe, paymentIntent: hold(fake, id, "card_A"), now });
+    expect(fake.captured).toEqual([id]);
+    expect(fake.released).toEqual([]);
+    expect(await payment("u1")).toMatchObject({ status: LADDER_ENTRY_PAYMENT_STATUS.PAID });
+  });
+
+  it("lets the card pay again once the entry it paid for was refunded or never charged", async () => {
+    await seedLadder();
+    await payWithCard("u1", "card_A");
+    await refundLadderEntryWithoutPlace({ db, stripe: fake.stripe, userId: "u1", ladderId: "L1", now });
+    const second = await payWithCard("u2", "card_A");
+    expect(fake.captured).toContain(second);
+    expect(await payment("u2")).toMatchObject({ status: LADDER_ENTRY_PAYMENT_STATUS.PAID });
+  });
+
+  it("lets the same player pay with their card again after leaving", async () => {
+    await seedLadder();
+    await payWithCard("u1", "card_A");
+    await db.doc("ladders/L1/entryPayments/u1").update({ status: LADDER_ENTRY_PAYMENT_STATUS.REFUNDED });
+    const again = await payWithCard("u1", "card_A");
+    expect(fake.captured).toContain(again);
+  });
+
+  it("settles a held payment when the player reopens the sheet, instead of opening another", async () => {
+    await seedLadder();
+    await open();
+    hold(fake, await intentOf("u1"), "card_A");
+    expect(await open()).toMatchObject({ alreadyPaid: true });
+    expect(fake.intents.size).toBe(1);
+    expect(await payment("u1")).toMatchObject({ status: LADDER_ENTRY_PAYMENT_STATUS.PAID });
+  });
+
+  it("charges a payment with no card to check, such as a bank payment", async () => {
+    await seedLadder();
+    await open();
+    const id = await intentOf("u1");
+    fake.intents.set(id, { ...fake.intents.get(id)!, status: "requires_capture", payment_method: null } as Stripe.PaymentIntent);
+    await recordLadderEntryPaymentIntent({ db, stripe: fake.stripe, paymentIntent: fake.intents.get(id)!, now });
+    expect(fake.captured).toEqual([id]);
   });
 });
 
 const paidEntry = async (over: Record<string, unknown> = {}) => {
   await open();
   const [id] = [...fake.intents.keys()];
-  await recordLadderEntryPaymentIntent({ db, paymentIntent: succeed(fake, id), now });
+  await recordLadderEntryPaymentIntent({ db, stripe: fake.stripe, paymentIntent: succeed(fake, id), now });
   if (Object.keys(over).length) await db.doc("ladders/L1/entryPayments/u1").update(over);
   return id;
 };
@@ -343,7 +465,7 @@ const seedDoubles = async (over: Record<string, unknown> = {}) => {
 const payShare = async (userId: string, paidAt = now) => {
   await open({ userId, teamId: "T1" });
   const { paymentIntentId } = (await payment(userId)) as { paymentIntentId: string };
-  await recordLadderEntryPaymentIntent({ db, paymentIntent: succeed(fake, paymentIntentId), now });
+  await recordLadderEntryPaymentIntent({ db, stripe: fake.stripe, paymentIntent: succeed(fake, paymentIntentId), now });
   await db.doc(`ladders/L1/entryPayments/${userId}`).update({ paidAt });
   return paymentIntentId;
 };
@@ -398,6 +520,23 @@ describe("doubles split entry", () => {
     await payShare("u2");
     expect(await teamStatus()).toBe(LADDER_TEAM_ENTRY_STATUS.PAID);
     expect(await notificationsOf("u1")).toHaveLength(0);
+  });
+
+  it("lets partners pay both shares of their team with one card, but not another team's", async () => {
+    await seedDoubles();
+    await payWithCard("u1", "card_A", { teamId: "T1" });
+    await payWithCard("u2", "card_A", { teamId: "T1" });
+    expect(await teamStatus()).toBe(LADDER_TEAM_ENTRY_STATUS.PAID);
+
+    const others = [
+      { userId: "u3", username: "three" },
+      { userId: "u4", username: "four" },
+    ];
+    await db.doc("teams/T2").set({ players: others, playerIds: ["u3", "u4"], createdBy: "u3", status: "active" });
+    await db.doc("users/u3").set({ profileDetail: {} });
+    const blocked = await payWithCard("u3", "card_A", { teamId: "T2" });
+    expect(fake.released).toEqual([blocked]);
+    expect(await payment("u3")).toMatchObject({ status: LADDER_ENTRY_PAYMENT_STATUS.FAILED });
   });
 
   it("refuses a player who already paid for another team on the ladder", async () => {

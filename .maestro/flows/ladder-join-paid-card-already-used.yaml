@@ -1,0 +1,78 @@
+appId: com.courtchamp
+tags:
+  - needs-stripe-keys
+onFlowStart:
+  - runFlow: ../login.yaml
+---
+# Needs Stripe test keys. The user pays with the test card and takes their
+# place. The harness then hands that paid entry, and the card, to another
+# player, as if a second account had paid with it. Paying again with the same
+# card is refused: the hold is released, nothing is charged, and the user is
+# asked for a different card.
+- runFlow:
+    file: ../utilities/playoffs/harness.yaml
+    env:
+      BUTTON: "maestro-seed-join-singles-paid"
+- runFlow:
+    file: ../utilities/playoffs/open-notifications.yaml
+- extendedWaitUntil:
+    visible: ".*open Maestro Join Singles on Summary.*"
+    timeout: 30000
+- tapOn: ".*open Maestro Join Singles on Summary.*"
+- scrollUntilVisible:
+    element:
+      id: "ladder-summary-join"
+    direction: DOWN
+    centerElement: true
+- tapOn:
+    id: "ladder-summary-join"
+- extendedWaitUntil:
+    visible:
+      id: "join-ladder-modal"
+    timeout: 10000
+- tapOn:
+    id: "join-ladder-terms"
+- tapOn:
+    id: "join-ladder-confirm"
+- runFlow: ../utilities/payments/pay-with-test-card.yaml
+- extendedWaitUntil:
+    visible:
+      id: "join-ladder-confirmation"
+    timeout: 60000
+- tapOn:
+    id: "join-ladder-start-playing"
+
+- runFlow:
+    file: ../utilities/playoffs/harness.yaml
+    env:
+      BUTTON: "maestro-seed-entry-card-used-by-other"
+- runFlow:
+    file: ../utilities/playoffs/open-notifications.yaml
+- extendedWaitUntil:
+    visible: ".*open Maestro Join Singles on Summary.*"
+    timeout: 30000
+- tapOn: ".*open Maestro Join Singles on Summary.*"
+- scrollUntilVisible:
+    element:
+      id: "ladder-summary-join"
+    direction: DOWN
+    centerElement: true
+- tapOn:
+    id: "ladder-summary-join"
+- extendedWaitUntil:
+    visible:
+      id: "join-ladder-modal"
+    timeout: 10000
+- tapOn:
+    id: "join-ladder-terms"
+- tapOn:
+    id: "join-ladder-confirm"
+- runFlow: ../utilities/payments/pay-with-test-card.yaml
+- extendedWaitUntil:
+    visible: "This card has already paid for someone else's entry in this ladder, so you haven't been charged. Please pay with a different card."
+    timeout: 60000
+- assertNotVisible:
+    id: "join-ladder-confirmation"
+- takeScreenshot: join-ladder-card-already-used
+
+- runFlow: ../utilities/cleanup-ladder-test-data.yaml

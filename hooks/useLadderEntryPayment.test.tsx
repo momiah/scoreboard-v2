@@ -1,6 +1,7 @@
 import { act, renderHook } from "@testing-library/react-native";
 
-import { useLadderEntryPayment, PAYMENTS_UNAVAILABLE_MESSAGE } from "./useLadderEntryPayment";
+import { LADDER_ENTRY_FAILURE_REASON, LADDER_ENTRY_PAYMENT_STATUS } from "@shared/types";
+import { useLadderEntryPayment, CARD_ALREADY_USED_MESSAGE, PAYMENTS_UNAVAILABLE_MESSAGE } from "./useLadderEntryPayment";
 
 const { __callables: callables } = jest.requireMock("firebase/functions");
 const { __stripe: stripe } = jest.requireMock("@stripe/stripe-react-native");
@@ -72,6 +73,13 @@ describe("useLadderEntryPayment", () => {
   it("reports a payment still processing", async () => {
     callables.confirmLadderEntryPayment.mockResolvedValue({ data: { status: "pending" } });
     expect(await pay()).toEqual({ status: "processing", entrantKey: "user-1" });
+  });
+
+  it("tells the user to use another card when theirs already paid for someone else's entry", async () => {
+    callables.confirmLadderEntryPayment.mockResolvedValue({
+      data: { status: LADDER_ENTRY_PAYMENT_STATUS.FAILED, reason: LADDER_ENTRY_FAILURE_REASON.CARD_ALREADY_USED },
+    });
+    expect(await pay()).toEqual({ status: "failed", message: CARD_ALREADY_USED_MESSAGE });
   });
 
   it("does nothing without a publishable key", async () => {
