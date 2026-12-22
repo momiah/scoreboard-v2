@@ -5,6 +5,7 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 
 import LadderTermsList from "./LadderTermsContent";
 import { useAndroidTopInset } from "../../hooks/useAndroidTopInset";
+import { SCREEN_BG } from "./howToPlayTheme";
 
 const LadderTermsView: React.FC<{ onBack: () => void }> = ({ onBack }) => {
   const topInset = useAndroidTopInset();
@@ -29,7 +30,7 @@ export default LadderTermsView;
 
 const Screen = styled.View({
   flex: 1,
-  backgroundColor: "#00152B",
+  backgroundColor: SCREEN_BG,
 });
 
 const TopBar = styled.View({
