@@ -36,8 +36,9 @@ import {
 } from "./splashTimeline";
 
 
-// Pixel positions inside assets/court-champ-logo.png, the native launch image,
-// so the first frame sits exactly on top of it.
+// Pixel positions inside assets/court-champ-logo.png. The native launch image,
+// assets/splash/launch-mark.png, is the same canvas with the enlarged mark
+// where the spin starts, so change MARK_ZOOM or MARK_RISE and it together.
 const LOGO = { width: 1890, height: 1417 };
 const MARK = { x: 371, y: 707 };
 const WORD = { x: 640, y: 460, width: 1120, height: 500 };
@@ -45,6 +46,7 @@ const CRESCENT_SIZE = 640;
 const GLOW_SIZE = 1120;
 
 const MARK_ZOOM = 1.45;
+const MARK_RISE = 0.056;
 const TRAIL_LENGTH = 7;
 const TRAIL_LAG_SECONDS = 0.034;
 const TRAIL_OPACITY = 0.42;
@@ -193,7 +195,7 @@ const LaunchSplash = ({ progress, ready, onFinished }: LaunchSplashProps) => {
       transform: [
         { translateX: mix(markX, 0, spread) - markX * zoom },
         {
-          translateY: mix(markY, -0.056 * logoWidth, spread) - markY * zoom,
+          translateY: mix(markY, -MARK_RISE * logoWidth, spread) - markY * zoom,
         },
         { scale: zoom },
       ],
@@ -205,7 +207,7 @@ const LaunchSplash = ({ progress, ready, onFinished }: LaunchSplashProps) => {
   }));
 
   const trackStyle = useAnimatedStyle(() => ({
-    opacity: clamp01((time.value - 0.45) / 0.35),
+    opacity: clamp01(time.value / 0.3),
   }));
 
   const fillStyle = useAnimatedStyle(() => ({

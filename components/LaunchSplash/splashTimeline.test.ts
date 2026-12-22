@@ -11,12 +11,16 @@ import {
 } from "./splashTimeline";
 
 describe("splashTimeline", () => {
-  it("starts on the static launch logo", () => {
+  it("opens on the crescents in the middle, without the name", () => {
+    expect(getSpread(0, null)).toBe(1);
+    expect(getWordOpacity(0, null)).toBe(0);
     expect(getSpin(0, null).degrees).toBe(0);
-    expect(getSpread(0, null)).toBe(0);
-    expect(getWordOpacity(0, null)).toBe(1);
     expect(getGlowOpacity(0, null)).toBe(0);
     expect(getExit(0, null)).toBe(0);
+  });
+
+  it("starts spinning within the first moments", () => {
+    expect(getSpin(0.4, null).degrees).toBeGreaterThan(0);
   });
 
   it("always plays one full turn, then locks on a whole turn", () => {
