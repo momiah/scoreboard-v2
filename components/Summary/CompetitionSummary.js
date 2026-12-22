@@ -293,7 +293,7 @@ const CompetitionSummary = memo(
           {hasPrizesDistributed ? (
             <>
               <SectionTitle>Prize Winners</SectionTitle>
-              <Ionicons name="checkmark-circle" size={20} color="green" />
+              <Ionicons name="checkmark-circle-outline" size={20} color="green" />
             </>
           ) : (
             <>
