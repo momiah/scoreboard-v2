@@ -81,6 +81,16 @@ import { withStatusBarInset } from "../components/ladder/withStatusBarInset";
 const Tab = createBottomTabNavigator();
 const Stack = createStackNavigator();
 
+const UNREAD_DOT_BADGE_STYLE = {
+  backgroundColor: "red",
+  minWidth: 16,
+  maxHeight: 16,
+  borderRadius: 8,
+  borderWidth: 2,
+  borderColor: "rgb(3, 16, 31)",
+  transform: [{ translateX: -2 }, { translateY: 4 }],
+};
+
 // Ladder screens are reachable from notifications/chats/profile, so they must be
 // registered in every stack (like League/Tournament). Centralised here to avoid
 // per-stack drift.
@@ -450,15 +460,7 @@ const Tabs = () => {
           options={{
             tabBarButtonTestID: "tab-competitions",
             tabBarBadge: hasUnreadNotifications ? "" : null,
-            tabBarBadgeStyle: {
-              backgroundColor: "red",
-              minWidth: 16,
-              maxHeight: 16,
-              borderRadius: 8,
-              borderWidth: 2,
-              borderColor: "rgb(3, 16, 31)",
-              transform: [{ translateX: -2 }, { translateY: 4 }],
-            },
+            tabBarBadgeStyle: UNREAD_DOT_BADGE_STYLE,
           }}
         />
 
@@ -467,11 +469,8 @@ const Tabs = () => {
           component={ChatsStack}
           options={{
             tabBarButtonTestID: "tab-chats",
-            tabBarBadge: unreadChats > 0 ? unreadChats : null,
-            tabBarBadgeStyle: {
-              backgroundColor: "red",
-              color: "white",
-            },
+            tabBarBadge: unreadChats > 0 ? "" : null,
+            tabBarBadgeStyle: UNREAD_DOT_BADGE_STYLE,
           }}
         />
         <Tab.Screen
