@@ -1,0 +1,28 @@
+appId: com.courtchamp
+---
+# A cold start shows the crescent splash, which then gives way to a Home that takes taps.
+- launchApp:
+    clearState: false
+- runFlow:
+    when:
+      visible: ${MAESTRO_METRO_URL}
+    commands:
+      - tapOn: ${MAESTRO_METRO_URL}
+- extendedWaitUntil:
+    visible:
+      id: "launch-splash"
+    timeout: 180000
+- extendedWaitUntil:
+    notVisible:
+      id: "launch-splash"
+    timeout: 20000
+- tapOn:
+    text: "Not Now"
+    optional: true
+- extendedWaitUntil:
+    visible: "(Sign In|Hello, .*)"
+    timeout: 30000
+- tapOn: "See All Players"
+- extendedWaitUntil:
+    notVisible: "(Sign In|Hello, .*)"
+    timeout: 10000
