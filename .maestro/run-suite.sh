@@ -27,6 +27,9 @@ export MAESTRO_LONG_DISTANCE_TOP_MULTIPLIER="$(node -p "require('courtchamps-sha
 export MAESTRO_BOUNTY_TOP_XP="$(node -p "require('courtchamps-shared').BOUNTY_XP[0].xp")"
 export MAESTRO_BOUNTY_SMALLEST_XP="$(node -p "const b=require('courtchamps-shared').BOUNTY_XP;b[b.length-1].xp")"
 export MAESTRO_GAME_LOSS_CP="$(node -p "Math.abs(require('courtchamps-shared').GAME_XP_BASE.LOSS)")"
+export MAESTRO_FAMILIARITY_FIRST_REDUCED_MEETING="$(node -p "require('courtchamps-shared').LADDER_FAMILIARITY_FULL_CP_MEETINGS + 1")"
+export MAESTRO_FAMILIARITY_FIRST_REDUCED_SHARE="$(node -p "const s=require('courtchamps-shared');s.formatLadderCpShare(s.getLadderFamiliarityCpShare(s.LADDER_FAMILIARITY_FULL_CP_MEETINGS + 1))")"
+export MAESTRO_FAMILIARITY_NEXT_SHARE="$(node -p "const s=require('courtchamps-shared');s.formatLadderCpShare(s.getLadderFamiliarityCpShare(s.LADDER_FAMILIARITY_FULL_CP_MEETINGS + 2))")"
 pattern="${1:-}"
 device=(); [ -n "${MAESTRO_DEVICE:-}" ] && device=(--device "$MAESTRO_DEVICE")
 forward() {

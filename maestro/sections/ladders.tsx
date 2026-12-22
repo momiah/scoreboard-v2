@@ -1,7 +1,7 @@
 import React, { memo } from "react";
 import { View } from "react-native";
 import type { UserProfile } from "@shared/types";
-import { LADDER_STATUS } from "@shared";
+import { LADDER_FAMILIARITY_FULL_CP_MEETINGS, LADDER_STATUS } from "@shared";
 import { SeedButton } from "../harness/HarnessButton";
 import { seedCompetitionsLadder } from "../seeds/seedCompetitionsLadder";
 import type { HarnessSection } from "./types";
@@ -965,6 +965,18 @@ const LadderButtons = memo(({ currentUser }: { currentUser: UserProfile }) => (
         seedAddApproveGameFlow({
           testUser: currentUser,
           withReportedGame: true,
+        })
+      }
+    />
+
+    <SeedButton
+      id="maestro-seed-add-game-flow-familiar"
+      label="Seed Add-Game Flow (Familiar Opponent)"
+      run={() =>
+        seedAddApproveGameFlow({
+          testUser: currentUser,
+          withReportedGame: true,
+          priorMeetings: LADDER_FAMILIARITY_FULL_CP_MEETINGS,
         })
       }
     />
