@@ -19,6 +19,8 @@ import Animated, {
 import {
   SplashCrescentDark,
   SplashCrescentLight,
+  SplashFlareDark,
+  SplashFlareLight,
   SplashGlowDark,
   SplashGlowLight,
   SplashWordmark,
@@ -27,6 +29,7 @@ import {
   clamp01,
   getExit,
   getExitEnd,
+  getFlareOpacity,
   getGlowOpacity,
   getLockTime,
   getSpin,
@@ -63,7 +66,7 @@ interface Clock {
 }
 
 interface LayerProps extends Clock {
-  kind: "crescent" | "trail" | "glow";
+  kind: "crescent" | "trail" | "glow" | "flare";
   source: ImageSourcePropType;
   direction: 1 | -1;
   scale: number;
@@ -82,7 +85,8 @@ const Layer = ({
   lockTime,
   still,
 }: LayerProps) => {
-  const size = (kind === "glow" ? GLOW_SIZE : CRESCENT_SIZE) * scale;
+  const size =
+    (kind === "glow" || kind === "flare" ? GLOW_SIZE : CRESCENT_SIZE) * scale;
 
   const animatedStyle = useAnimatedStyle(() => {
     if (still) {
@@ -95,6 +99,9 @@ const Layer = ({
     const { degrees } = getSpin(time.value - lag, lockTime.value);
     let opacity = 1;
     if (kind === "glow") opacity = getGlowOpacity(time.value, lockTime.value);
+    if (kind === "flare") {
+      opacity = getFlareOpacity(time.value, lockTime.value);
+    }
     if (kind === "trail") {
       const { speed } = getSpin(time.value, lockTime.value);
       opacity = speed * TRAIL_OPACITY * (1 - trailIndex / TRAIL_LENGTH);
@@ -260,6 +267,7 @@ const LaunchSplash = ({ progress, ready, onFinished }: LaunchSplashProps) => {
           direction={-1}
           onLoadEnd={handleImageLoaded}
         />
+        <Layer {...clock} kind="flare" source={SplashFlareLight} direction={-1} />
         <Layer
           {...clock}
           kind="crescent"
@@ -267,6 +275,7 @@ const LaunchSplash = ({ progress, ready, onFinished }: LaunchSplashProps) => {
           direction={1}
           onLoadEnd={handleImageLoaded}
         />
+        <Layer {...clock} kind="flare" source={SplashFlareDark} direction={1} />
         <Animated.View
           style={[
             styles.layer,

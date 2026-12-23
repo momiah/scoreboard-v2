@@ -66,6 +66,14 @@ export const getGlowOpacity = (time: number, lockTime: number | null) => {
   return smooth(time / 0.4) * Math.max(0.26 + 0.26 * speed, flare);
 };
 
+/** The light on each crescent, gone again once the logo is complete. */
+export const getFlareOpacity = (time: number, lockTime: number | null) => {
+  "worklet";
+  const appear = smooth(time / 0.4);
+  if (lockTime === null) return appear;
+  return appear * (1 - smooth((time - lockTime - 0.1) / 0.35));
+};
+
 export const getExit = (time: number, lockTime: number | null) => {
   "worklet";
   if (lockTime === null) return 0;
