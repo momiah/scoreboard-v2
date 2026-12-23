@@ -7,7 +7,6 @@ import React, {
   useCallback,
 } from "react";
 import {
-  Alert,
   Image,
   Text,
   TouchableOpacity,
@@ -49,7 +48,6 @@ import { GameVideo } from "@shared/types";
 import { useGameVideoFeed } from "@/hooks/useGameVideoFeed";
 import { isInVideoLoadWindow } from "@/helpers/videoLoadWindow";
 import LadderPreRegistrationBanner from "../../components/Home/LadderPreRegistrationBanner";
-import { backfillConductHistory } from "@/devFunctions/backfillConductHistory";
 import { useLikeVideo } from "@/hooks/useLikeVideo";
 import { useFocusEffect } from "@react-navigation/native";
 const MaestroHarness = __DEV__
@@ -273,21 +271,6 @@ const Home = () => {
           </TouchableOpacity>
         )}
 
-        <TouchableOpacity
-          testID="dev-backfill-conduct-history"
-          onPress={async () => {
-            try {
-              const result = await backfillConductHistory();
-              Alert.alert("Conduct history backfill", JSON.stringify(result));
-            } catch (error) {
-              Alert.alert("Conduct history backfill failed", String(error));
-            }
-          }}
-        >
-          <Text style={{ color: "white", marginVertical: 10 }}>
-            Backfill conduct history
-          </Text>
-        </TouchableOpacity>
         <LadderPreRegistrationBanner />
 
         <HomeLeagueSection
