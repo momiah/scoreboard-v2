@@ -167,7 +167,6 @@ const ProfileMenu = ({ navigation }) => {
             key={option.label}
             testID={`profile-menu-${option.action}`}
             onPress={() => handlePress(option.action)}
-            testID={`profile-menu-${option.action}`}
           >
             <LeftContainer>
               <Ionicons
