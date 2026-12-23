@@ -7,7 +7,6 @@ import React, {
   useCallback,
 } from "react";
 import {
-  Alert,
   Image,
   Text,
   TouchableOpacity,
@@ -44,11 +43,11 @@ import HomeTournamentSection from "../../components/Home/HomeTournamentSection";
 import HomeClubsSection from "../../components/Home/HomeClubsSection";
 import HomeLadderSection from "../../components/Home/HomeLadderSection";
 import { LadderContext } from "../../context/LadderContext";
+import { useStartupStep } from "../../context/StartupContext";
 import { GameVideo } from "@shared/types";
 import { useGameVideoFeed } from "@/hooks/useGameVideoFeed";
 import { isInVideoLoadWindow } from "@/helpers/videoLoadWindow";
 import LadderPreRegistrationBanner from "../../components/Home/LadderPreRegistrationBanner";
-import { backfillLadderPayoutStructure } from "@/devFunctions/backfillLadderPayoutStructure";
 import { useLikeVideo } from "@/hooks/useLikeVideo";
 import { useFocusEffect } from "@react-navigation/native";
 
@@ -73,6 +72,7 @@ const Home = () => {
   const [sortedUsers, setSortedUsers] = useState([]);
   const [refreshing, setRefreshing] = useState(false);
   const [loading, setLoading] = useState(true);
+  useStartupStep("home", !loading);
   // const [selectedVideo, setSelectedVideo] = useState<GameVideo | null>(null);
   const [addLeagueModalVisible, setAddLeagueModalVisible] = useState(false);
   const [addTournamentModalVisible, setAddTournamentModalVisible] =
@@ -263,21 +263,6 @@ const Home = () => {
           </TouchableOpacity>
         )}
 
-        <TouchableOpacity
-          testID="dev-backfill-ladder-payout-structure"
-          onPress={async () => {
-            try {
-              const result = await backfillLadderPayoutStructure();
-              Alert.alert("Payout structure backfill", JSON.stringify(result));
-            } catch (error) {
-              Alert.alert("Payout structure backfill failed", String(error));
-            }
-          }}
-        >
-          <Text style={{ color: "white", marginVertical: 10 }}>
-            Backfill ladder payout structure
-          </Text>
-        </TouchableOpacity>
         <LadderPreRegistrationBanner />
 
         <HomeLeagueSection

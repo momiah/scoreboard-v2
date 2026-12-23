@@ -47,6 +47,7 @@ import { buildCourtMapsUrl } from "../../../helpers/courtMapsUrl";
 import { useForfeitLabel } from "../../../helpers/useForfeitLabel";
 import { isLadderMatchCalledOff } from "../../../helpers/ladderMatchCancellation";
 import { useLadderMatchBonuses } from "../../../hooks/useLadderMatchBonuses";
+import { SCREEN_BG } from "../../../components/ladder/howToPlayTheme";
 
 type LobbyTab = "Chat Room" | "Game Lobby" | "Videos";
 
@@ -304,7 +305,7 @@ export default MatchDetails;
 
 const Screen = styled.View({
   flex: 1,
-  backgroundColor: "#00152B",
+  backgroundColor: SCREEN_BG,
 });
 
 const Header = styled.View({

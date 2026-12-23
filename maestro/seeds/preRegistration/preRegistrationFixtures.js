@@ -6,6 +6,7 @@ import {
   formatCurrency,
   getLadderPlayoffStructure,
   getLadderPrizePlaces,
+  PAID_LADDER_AGE_DISCLAIMER,
 } from "@shared";
 import { Country } from "country-state-city";
 import {
@@ -220,7 +221,7 @@ export const expectedFor = (key, { registrantCount }) => {
   };
   if (cash) {
     const last = table[table.length - 1];
-    values.footnote = `18+ only. ${getPlatformFeeFootnote(ladder)}`;
+    values.footnote = `${PAID_LADDER_AGE_DISCLAIMER} ${getPlatformFeeFootnote(ladder)}`;
     values.lastCash = last.cash > 0 ? formatCurrency(last.cash, ladder.currencyType) : "–";
   }
   else values.eligibilityRule = getLadderEligibilityRule(ladder);
