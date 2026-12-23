@@ -63,7 +63,7 @@ const styles = StyleSheet.create({
 const Container = styled.View({
   alignItems: "center",
   gap: 4,
-  marginTop: 6,
+  marginTop: 12,
 });
 
 const Pill = styled.View({

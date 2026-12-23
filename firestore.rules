@@ -57,7 +57,8 @@ service cloud.firestore {
         && zeroPlacings(detail.get('tournamentStats', null));
     }
 
-    // Placings and cash won are written by Cloud Functions only. Clients
+    // Placings and cash won are written by Cloud Functions only. So are
+    // conduct (website admins, as staff) and sportsmanship (released ratings). Clients
     // rewrite the whole profileDetail map when scoring a game, so these must
     // come back unchanged.
     function functionOnlyStatsUnchanged() {
@@ -86,6 +87,8 @@ service cloud.firestore {
       // profileViews when they open the profile.
       allow update: if signedIn()
         && functionOnlyStatsUnchanged()
+        && !changes('conduct')
+        && !changes('sportsmanship')
         && (uid() == userId
           || (changedKeys().hasOnly(['profileDetail', 'profileViews'])
             && profileViewIncrement()));
@@ -323,6 +326,41 @@ service cloud.firestore {
         && userId in team.playerIds;
     }
 
+    // ------------------------------------------------ sportsmanship ratings
+
+    function ladderMatchData(ladderId, matchId) {
+      return get(/databases/$(database)/documents/ladders/$(ladderId)/ladderMatches/$(matchId)).data;
+    }
+
+    // Must match SPORTSMANSHIP_RATING_WINDOW_HOURS in courtchamps-shared.
+    function ratingClosesAt(fixture) {
+      return fixture.completedAt + duration.value(72, 'h');
+    }
+
+    function ratingsUnlocked(ladderId, matchId) {
+      let fixture = ladderMatchData(ladderId, matchId);
+      return uid() in fixture.get('participants', [])
+        && (exists(/databases/$(database)/documents/ladders/$(ladderId)/ladderMatches/$(matchId)/ratings/$(uid()))
+          || request.time >= ratingClosesAt(fixture));
+    }
+
+    function ratingCreateValid(ladderId, matchId) {
+      let fixture = ladderMatchData(ladderId, matchId);
+      let rating = request.resource.data;
+      return fixture.get('matchStatus', '') == 'completed'
+        && fixture.get('walkover', false) != true
+        && fixture.get('completedAt', null) is timestamp
+        && uid() in fixture.get('participants', [])
+        && request.time < ratingClosesAt(fixture)
+        && rating.keys().hasOnly(['stars', 'tags', 'createdAt'])
+        && rating.stars is int
+        && rating.stars >= 1
+        && rating.stars <= 5
+        && rating.get('tags', []) is list
+        && rating.get('tags', []).size() <= 12
+        && rating.createdAt == request.time;
+    }
+
     match /ladders/{ladderId} {
       allow read: if true;
       // Joining and leaving move participantCount by one; every other ladder
@@ -381,6 +419,17 @@ service cloud.firestore {
         allow create: if signedIn() && request.resource.data.get('playoffLeg', 0) != 3;
         allow update: if signedIn()
           && request.resource.data.get('playoffLeg', 0) == resource.data.get('playoffLeg', 0);
+
+        // Post-match star ratings, one per rater. Hidden from the rated side
+        // until they rate back or the window closes, so neither side sees the
+        // other's stars first.
+        match /ratings/{raterId} {
+          allow get: if signedIn() && uid() == raterId;
+          allow read: if signedIn() && ratingsUnlocked(ladderId, matchId);
+          allow create: if signedIn()
+            && uid() == raterId
+            && ratingCreateValid(ladderId, matchId);
+        }
       }
 
       match /playoffTies/{tieId} {
