@@ -1,0 +1,103 @@
+appId: com.courtchamp
+onFlowStart:
+  - runFlow: ../login.yaml
+onFlowComplete:
+  - runFlow: ../utilities/ladders/cleanup-ladder-list-filters.yaml
+---
+# Format and Gender each take one choice (tapping the chosen chip again
+# clears it), they combine with each other, the modal's Clear resets every
+# choice before applying, closing the modal keeps the applied filters, the
+# filters stay on when switching tabs, and Clear all removes every pill.
+- runFlow: ../utilities/ladders/open-ladder-list-filters.yaml
+
+- scrollUntilVisible:
+    element:
+      id: "ladder-filters-open"
+    direction: UP
+- tapOn:
+    id: "ladder-filters-open"
+- tapOn:
+    id: "ladder-filter-gender-Womens"
+- tapOn:
+    id: "ladder-filter-format-Singles"
+- tapOn:
+    id: "ladder-filters-apply"
+- assertVisible:
+    id: "ladder-filters-count"
+    text: "2"
+- assertVisible:
+    id: "ladder-filter-pill-gender"
+    text: ".*Womens.*"
+- assertVisible:
+    id: "ladder-filter-pill-format"
+    text: ".*Singles.*"
+- scrollUntilVisible:
+    element:
+      id: "ladder-option-maestro-list-filter-filling-up"
+    direction: DOWN
+- assertNotVisible:
+    id: "ladder-option-maestro-list-filter-in-season"
+
+- scrollUntilVisible:
+    element:
+      id: "ladder-filters-open"
+    direction: UP
+- tapOn:
+    id: "ladder-filters-open"
+- tapOn:
+    id: "ladder-filter-gender-Womens"
+- assertVisible:
+    id: "ladder-filter-gender-Womens"
+    selected: false
+- tapOn:
+    id: "ladder-filter-gender-Mens"
+- tapOn:
+    id: "ladder-filter-format-Doubles"
+- tapOn:
+    id: "ladder-filters-apply"
+- assertVisible:
+    id: "ladder-filter-pill-format"
+    text: ".*Doubles.*"
+- assertNotVisible:
+    id: "ladder-option-maestro-list-filter-in-season"
+- assertNotVisible:
+    id: "ladder-option-maestro-list-filter-filling-up"
+
+- tapOn:
+    id: "ladder-filters-open"
+- assertVisible:
+    id: "ladder-filter-format-Doubles"
+    selected: true
+- tapOn:
+    id: "ladder-filters-clear"
+- assertVisible:
+    id: "ladder-filter-format-Doubles"
+    selected: false
+- assertVisible:
+    id: "ladder-filter-gender-Mens"
+    selected: false
+- tapOn:
+    id: "ladder-filters-close"
+- assertVisible:
+    id: "ladder-filter-pill-format"
+    text: ".*Doubles.*"
+
+- tapOn:
+    id: "ladders-tab-cash"
+- assertVisible:
+    id: "ladder-filter-pill-format"
+- tapOn:
+    id: "ladders-tab-community"
+
+- tapOn:
+    id: "ladder-filters-clear-all"
+- assertNotVisible:
+    id: "ladder-filter-pill-format"
+- assertNotVisible:
+    id: "ladder-filter-pill-gender"
+- assertNotVisible:
+    id: "ladder-filters-count"
+- scrollUntilVisible:
+    element:
+      id: "ladder-option-maestro-list-filter-in-season"
+    direction: DOWN

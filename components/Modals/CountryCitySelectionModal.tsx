@@ -38,6 +38,8 @@ interface CountrySelectorProps {
    * stacks on top of the country list instead of replacing it.
    */
   children?: ReactNode;
+  /** The countries to list instead of every country, e.g. only those with ladders. */
+  options?: LocationOption[];
 }
 
 export const CountrySelector = ({
@@ -45,6 +47,7 @@ export const CountrySelector = ({
   onClose,
   onSelect,
   children,
+  options,
 }: CountrySelectorProps) => {
   const [search, setSearch] = useState("");
   const [countries, setCountries] = useState<LocationOption[]>([]);
@@ -53,6 +56,11 @@ export const CountrySelector = ({
   useEffect(() => {
     if (!visible) {
       setSearch("");
+      return;
+    }
+
+    if (options) {
+      setCountries(options);
       return;
     }
 
@@ -68,7 +76,7 @@ export const CountrySelector = ({
     }, 0);
 
     return () => clearTimeout(timeout);
-  }, [visible, countries.length]);
+  }, [visible, countries.length, options]);
 
   const filteredCountries = useMemo(() => {
     const term = search.toLowerCase().trim();
@@ -161,6 +169,8 @@ interface CitySelectorProps {
   countryCode: string | null;
   /** Fires with the chosen city. */
   onSelect: (city: LocationOption) => void;
+  /** The cities to list instead of every city in the country. */
+  options?: LocationOption[];
 }
 
 export const CitySelector = ({
@@ -168,6 +178,7 @@ export const CitySelector = ({
   onBack,
   countryCode,
   onSelect,
+  options,
 }: CitySelectorProps) => {
   const [search, setSearch] = useState("");
   const [cities, setCities] = useState<LocationOption[]>([]);
@@ -176,6 +187,11 @@ export const CitySelector = ({
   useEffect(() => {
     if (!visible) {
       setSearch("");
+      return;
+    }
+
+    if (options) {
+      setCities(options);
       return;
     }
 
@@ -200,7 +216,7 @@ export const CitySelector = ({
     });
 
     return () => task.cancel();
-  }, [visible, countryCode]);
+  }, [visible, countryCode, options]);
 
   const filteredCities = useMemo(() => {
     const term = search.toLowerCase().trim();

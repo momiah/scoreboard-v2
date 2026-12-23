@@ -1,0 +1,9 @@
+appId: com.courtchamp
+---
+# onFlowComplete for the ladder-list-filters flows: the seeded ladders are on
+# the live list, so they come off it even when the flow failed.
+- runFlow: ../../login.yaml
+- runFlow:
+    file: ../playoffs/harness.yaml
+    env:
+      BUTTON: "maestro-cleanup-ladder-list-filters"
