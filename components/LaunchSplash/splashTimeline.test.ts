@@ -3,6 +3,7 @@ import {
   TURN_SECONDS,
   getExit,
   getExitEnd,
+  getFlareOpacity,
   getGlowOpacity,
   getLockTime,
   getSpin,
@@ -21,6 +22,13 @@ describe("splashTimeline", () => {
 
   it("starts spinning within the first moments", () => {
     expect(getSpin(0.4, null).degrees).toBeGreaterThan(0);
+  });
+
+  it("lights the crescents while they spin and leaves the logo clean", () => {
+    expect(getFlareOpacity(0, null)).toBe(0);
+    expect(getFlareOpacity(1, null)).toBe(1);
+    expect(getFlareOpacity(3.5, 3)).toBe(0);
+    expect(getExit(3.5, 3)).toBe(0);
   });
 
   it("always plays one full turn, then locks on a whole turn", () => {
