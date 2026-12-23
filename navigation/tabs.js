@@ -81,6 +81,16 @@ import { useNavigation } from "@react-navigation/native";
 const Tab = createBottomTabNavigator();
 const Stack = createStackNavigator();
 
+const UNREAD_DOT_BADGE_STYLE = {
+  backgroundColor: "red",
+  minWidth: 16,
+  maxHeight: 16,
+  borderRadius: 8,
+  borderWidth: 2,
+  borderColor: "rgb(3, 16, 31)",
+  transform: [{ translateX: -2 }, { translateY: 4 }],
+};
+
 // Ladder screens are reachable from notifications/chats/profile, so they must be
 // registered in every stack (like League/Tournament). Centralised here to avoid
 // per-stack drift.
@@ -102,6 +112,33 @@ const renderLadderScreens = () => (
     <Stack.Screen name="PlayoffMatchDetails" component={PlayoffMatchDetails} />
     <Stack.Screen name="MatchDetailsMenu" component={MatchDetailsMenu} />
     <Stack.Screen name="MatchFeedback" component={MatchFeedback} />
+  </>
+);
+
+// The Ladders list and its pre-registration screens, opened from Home and from
+// "Join a Ladder" in Competitions.
+const renderLadderListScreens = () => (
+  <>
+    <Stack.Screen
+      name="LadderPreRegistrations"
+      component={LadderPreRegistrations}
+    />
+    <Stack.Screen
+      name="LadderPreRegistrationSignup"
+      component={LadderPreRegistrationSignup}
+    />
+    <Stack.Screen
+      name="LadderPreRegistrationHowToPlay"
+      component={LadderPreRegistrationHowToPlay}
+    />
+    <Stack.Screen
+      name="LadderPreRegistrationRules"
+      component={LadderPreRegistrationRules}
+    />
+    <Stack.Screen
+      name="LadderPreRegistrationTerms"
+      component={LadderPreRegistrationTerms}
+    />
   </>
 );
 
@@ -157,26 +194,7 @@ const HomeStack = () => {
       />
       <Stack.Screen name="TournamentSettings" component={TournamentSettings} />
       <Stack.Screen name="EditTournament" component={EditTournament} />
-      <Stack.Screen
-        name="LadderPreRegistrations"
-        component={LadderPreRegistrations}
-      />
-      <Stack.Screen
-        name="LadderPreRegistrationSignup"
-        component={LadderPreRegistrationSignup}
-      />
-      <Stack.Screen
-        name="LadderPreRegistrationHowToPlay"
-        component={LadderPreRegistrationHowToPlay}
-      />
-      <Stack.Screen
-        name="LadderPreRegistrationRules"
-        component={LadderPreRegistrationRules}
-      />
-      <Stack.Screen
-        name="LadderPreRegistrationTerms"
-        component={LadderPreRegistrationTerms}
-      />
+      {renderLadderListScreens()}
 
       <Stack.Screen name="Login" component={Login} />
       <Stack.Screen name="SignupIntro" component={SignupIntroScreen} />
@@ -346,6 +364,7 @@ const CompetitionsStack = () => {
       <Stack.Screen name="EditTournament" component={EditTournament} />
       <Stack.Screen name="Notifications" component={Notifications} />
       {renderLadderScreens()}
+      {renderLadderListScreens()}
     </Stack.Navigator>
   );
 };
@@ -445,15 +464,7 @@ const Tabs = () => {
           options={{
             tabBarButtonTestID: "tab-competitions",
             tabBarBadge: hasUnreadNotifications ? "" : null,
-            tabBarBadgeStyle: {
-              backgroundColor: "red",
-              minWidth: 16,
-              maxHeight: 16,
-              borderRadius: 8,
-              borderWidth: 2,
-              borderColor: "rgb(3, 16, 31)",
-              transform: [{ translateX: -2 }, { translateY: 4 }],
-            },
+            tabBarBadgeStyle: UNREAD_DOT_BADGE_STYLE,
           }}
         />
 
@@ -462,11 +473,8 @@ const Tabs = () => {
           component={ChatsStack}
           options={{
             tabBarButtonTestID: "tab-chats",
-            tabBarBadge: unreadChats > 0 ? unreadChats : null,
-            tabBarBadgeStyle: {
-              backgroundColor: "red",
-              color: "white",
-            },
+            tabBarBadge: unreadChats > 0 ? "" : null,
+            tabBarBadgeStyle: UNREAD_DOT_BADGE_STYLE,
           }}
         />
         <Tab.Screen

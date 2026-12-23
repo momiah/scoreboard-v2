@@ -54,6 +54,7 @@ import { toMoment } from "../../../helpers/ladderPhases";
 import { formatTimeLeft } from "../../../helpers/ladderMatchTime";
 import { formatLadderMatchClashMessage } from "../../../helpers/ladderMatchClash";
 import { isLadderMatchCalledOff } from "../../../helpers/ladderMatchCancellation";
+import { SCREEN_BG } from "../../../components/ladder/howToPlayTheme";
 
 type TieTab = "Chat Room" | "Tie Lobby" | "Videos";
 const TIE_TABS: TieTab[] = ["Chat Room", "Tie Lobby", "Videos"];
@@ -571,7 +572,7 @@ export default PlayoffMatchDetails;
 
 const Screen = styled.View({
   flex: 1,
-  backgroundColor: "#00152B",
+  backgroundColor: SCREEN_BG,
 });
 
 const Body = styled.View({
