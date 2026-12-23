@@ -19,6 +19,8 @@ import Animated, {
 import {
   SplashCrescentDark,
   SplashCrescentLight,
+  SplashFlareDark,
+  SplashFlareLight,
   SplashGlowDark,
   SplashGlowLight,
   SplashWordmark,
@@ -27,6 +29,7 @@ import {
   clamp01,
   getExit,
   getExitEnd,
+  getFlareOpacity,
   getGlowOpacity,
   getLockTime,
   getSpin,
@@ -38,13 +41,15 @@ import {
 
 // Pixel positions inside assets/court-champ-logo.png. The native launch image,
 // assets/splash/launch-mark.png, is the same canvas with the enlarged mark
-// where the spin starts, so change MARK_ZOOM or MARK_RISE and it together.
+// where the spin starts, so change LOGO_FILL, MARK_ZOOM or MARK_RISE and it
+// together.
 const LOGO = { width: 1890, height: 1417 };
 const MARK = { x: 371, y: 707 };
 const WORD = { x: 640, y: 460, width: 1120, height: 500 };
 const CRESCENT_SIZE = 640;
 const GLOW_SIZE = 1120;
 
+const LOGO_FILL = 0.62;
 const MARK_ZOOM = 1.45;
 const MARK_RISE = 0.056;
 const TRAIL_LENGTH = 7;
@@ -61,7 +66,7 @@ interface Clock {
 }
 
 interface LayerProps extends Clock {
-  kind: "crescent" | "trail" | "glow";
+  kind: "crescent" | "trail" | "glow" | "flare";
   source: ImageSourcePropType;
   direction: 1 | -1;
   scale: number;
@@ -80,7 +85,8 @@ const Layer = ({
   lockTime,
   still,
 }: LayerProps) => {
-  const size = (kind === "glow" ? GLOW_SIZE : CRESCENT_SIZE) * scale;
+  const size =
+    (kind === "glow" || kind === "flare" ? GLOW_SIZE : CRESCENT_SIZE) * scale;
 
   const animatedStyle = useAnimatedStyle(() => {
     if (still) {
@@ -93,6 +99,9 @@ const Layer = ({
     const { degrees } = getSpin(time.value - lag, lockTime.value);
     let opacity = 1;
     if (kind === "glow") opacity = getGlowOpacity(time.value, lockTime.value);
+    if (kind === "flare") {
+      opacity = getFlareOpacity(time.value, lockTime.value);
+    }
     if (kind === "trail") {
       const { speed } = getSpin(time.value, lockTime.value);
       opacity = speed * TRAIL_OPACITY * (1 - trailIndex / TRAIL_LENGTH);
@@ -127,7 +136,8 @@ interface LaunchSplashProps {
 
 const LaunchSplash = ({ progress, ready, onFinished }: LaunchSplashProps) => {
   const { width, height } = useWindowDimensions();
-  const scale = Math.min(width / LOGO.width, height / LOGO.height);
+  const scale =
+    LOGO_FILL * Math.min(width / LOGO.width, height / LOGO.height);
   const logoWidth = LOGO.width * scale;
   const logoHeight = LOGO.height * scale;
   const barWidth = logoWidth * 0.46;
@@ -257,6 +267,7 @@ const LaunchSplash = ({ progress, ready, onFinished }: LaunchSplashProps) => {
           direction={-1}
           onLoadEnd={handleImageLoaded}
         />
+        <Layer {...clock} kind="flare" source={SplashFlareLight} direction={-1} />
         <Layer
           {...clock}
           kind="crescent"
@@ -264,6 +275,7 @@ const LaunchSplash = ({ progress, ready, onFinished }: LaunchSplashProps) => {
           direction={1}
           onLoadEnd={handleImageLoaded}
         />
+        <Layer {...clock} kind="flare" source={SplashFlareDark} direction={1} />
         <Animated.View
           style={[
             styles.layer,
@@ -308,12 +320,12 @@ const styles = StyleSheet.create({
   word: { width: "100%", height: "100%" },
   barRow: { position: "absolute", top: "50%" },
   track: {
-    height: 8,
-    borderRadius: 4,
+    height: 5,
+    borderRadius: 2.5,
     overflow: "hidden",
     backgroundColor: "#17334F",
   },
-  fill: { flex: 1, borderRadius: 4, backgroundColor: "#00A2FF" },
+  fill: { flex: 1, borderRadius: 2.5, backgroundColor: "#00A2FF" },
 });
 
 export default LaunchSplash;
