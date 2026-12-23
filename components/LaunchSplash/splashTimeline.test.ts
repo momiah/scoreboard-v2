@@ -1,5 +1,4 @@
 import {
-  SPIN_START,
   TURN_SECONDS,
   getExit,
   getExitEnd,
@@ -31,17 +30,28 @@ describe("splashTimeline", () => {
     expect(getExit(3.5, 3)).toBe(0);
   });
 
-  it("always plays one full turn, then locks on a whole turn", () => {
-    expect(getLockTime(0)).toBeCloseTo(SPIN_START + TURN_SECONDS);
-    [0.1, 1.5, 1.7, 3, 7.9].forEach((readyTime) => {
+  it("comes to rest on a whole turn, at least one", () => {
+    [0, 0.1, 1.5, 1.7, 3, 7.9].forEach((readyTime) => {
       const lockTime = getLockTime(readyTime);
-      const turns = (lockTime - SPIN_START) / TURN_SECONDS;
+      const turns = getSpin(lockTime, lockTime).degrees / 360;
+      expect(turns).toBeGreaterThan(0.99);
       expect(turns).toBeCloseTo(Math.round(turns));
-      expect(lockTime - readyTime).toBeGreaterThanOrEqual(0.25 - 1e-9);
-      expect(lockTime - readyTime).toBeLessThan(
-        Math.max(SPIN_START + TURN_SECONDS, TURN_SECONDS + 0.25),
-      );
+      expect(getSpin(readyTime, lockTime)).toEqual(getSpin(readyTime, null));
+      expect(lockTime - readyTime).toBeLessThan(2 * TURN_SECONDS);
     });
+  });
+
+  it("spins in one motion, without stopping between turns", () => {
+    const lockTime = getLockTime(4);
+    const step = 0.02;
+    let previous = getSpin(0.5, lockTime);
+    for (let time = 0.5 + step; time < lockTime - step; time += step) {
+      const spin = getSpin(time, lockTime);
+      expect(spin.degrees).toBeGreaterThan(previous.degrees);
+      expect(spin.speed).toBeLessThanOrEqual(previous.speed);
+      previous = spin;
+    }
+    expect(getSpin(4, lockTime).speed).toBe(1);
   });
 
   it("keeps spinning with the name hidden until the app is ready", () => {
