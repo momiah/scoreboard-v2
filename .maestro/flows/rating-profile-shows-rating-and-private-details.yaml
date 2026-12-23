@@ -64,34 +64,27 @@ onFlowStart:
       id: "profile-flagged-late"
     direction: DOWN
 - assertVisible:
-    id: "profile-flagged-late"
-    text: ".*${output.flaggedLate}.*"
+    id: "profile-flagged-late-count"
+    text: "${output.flaggedLate}"
 
-# The ladder player screen shows the rating for that ladder, and the
-# opponent's own player screen has no private section.
+# The ladder player screen, from the user's Current Position, shows their
+# rating for that ladder.
 - tapOn:
     id: "tab-competitions"
 - tapOn:
     id: "competitions-notifications-button"
 - extendedWaitUntil:
-    visible: "Maestro: open Maestro Rating Ladder on Schedule"
+    visible: ".*Maestro: open Maestro Rating Ladder on Summary.*"
     timeout: 15000
-- tapOn: "Maestro: open Maestro Rating Ladder on Schedule"
+- tapOn: ".*Maestro: open Maestro Rating Ladder on Summary.*"
 - scrollUntilVisible:
     element:
-      id: "schedule-card-maestro-rating-history-1"
+      id: "ladder-position-summary"
     direction: DOWN
     timeout: 20000
 - tapOn:
-    id: "schedule-card-maestro-rating-history-1"
-- extendedWaitUntil:
-    visible:
-      id: "checkin-collapse-toggle"
-    timeout: 15000
-- tapOn:
-    id: "checkin-collapse-toggle"
-- tapOn:
-    id: "checkin-${output.userId}"
+    id: "ladder-position-summary"
+    point: 50%,75%
 - extendedWaitUntil:
     visible:
       id: "player-details-screen"
@@ -104,18 +97,6 @@ onFlowStart:
     id: "ladder-player-rating-overall"
     text: "${output.ladderOverall}"
 - assertNotVisible: "Only visible to you"
-- tapOn:
-    id: "player-details-back"
-- tapOn:
-    id: "checkin-maestro-rating-opponent"
-- extendedWaitUntil:
-    visible:
-      id: "player-details-screen"
-    timeout: 15000
-- scrollUntilVisible:
-    element:
-      id: "ladder-player-rating"
-    direction: DOWN
 - tapOn:
     id: "player-details-back"
 

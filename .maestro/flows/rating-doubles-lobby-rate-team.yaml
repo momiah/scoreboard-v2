@@ -9,15 +9,18 @@ onFlowStart:
 - copyTextFrom:
     id: "maestro-expected-rating-opponent"
 - evalScript: ${output.opponent = maestro.copiedText}
+- copyTextFrom:
+    id: "maestro-expected-rating-opponent-screen"
+- evalScript: ${output.opponentScreen = maestro.copiedText}
 
 - tapOn:
     id: "tab-competitions"
 - tapOn:
     id: "competitions-notifications-button"
 - extendedWaitUntil:
-    visible: "Maestro: open Maestro Rating Doubles Ladder on Schedule"
+    visible: ".*Maestro: open Maestro Rating Doubles Ladder on Schedule.*"
     timeout: 15000
-- tapOn: "Maestro: open Maestro Rating Doubles Ladder on Schedule"
+- tapOn: ".*Maestro: open Maestro Rating Doubles Ladder on Schedule.*"
 - extendedWaitUntil:
     visible:
       id: "schedule-card-maestro-rating-doubles-match"
@@ -30,7 +33,9 @@ onFlowStart:
     element:
       id: "lobby-rate-opponent"
     direction: DOWN
-- assertVisible: "Rate Team"
+- assertVisible:
+    id: "lobby-rate-opponent"
+    text: ".*Rate Team.*"
 - assertVisible: "Closes in .*"
 - tapOn:
     id: "lobby-rate-opponent"
@@ -39,7 +44,7 @@ onFlowStart:
       id: "feedback-screen"
     timeout: 15000
 - assertVisible: "Rate Team"
-- assertVisible: "How was playing against ${output.opponent}?"
+- assertVisible: "How was playing against ${output.opponentScreen}\\?"
 - tapOn:
     id: "feedback-star-4"
 - tapOn:
@@ -56,4 +61,6 @@ onFlowStart:
     element:
       id: "lobby-rate-opponent"
     direction: DOWN
-- assertVisible: "See feedback"
+- assertVisible:
+    id: "lobby-rate-opponent"
+    text: ".*See feedback.*"

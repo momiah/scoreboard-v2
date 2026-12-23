@@ -1,4 +1,4 @@
-import React, { useContext, useEffect, useState } from "react";
+import React, { useCallback, useContext, useEffect, useState } from "react";
 import {
   ScrollView,
   LayoutAnimation,
@@ -6,7 +6,7 @@ import {
   UIManager,
   View,
 } from "react-native";
-import { useNavigation } from "@react-navigation/native";
+import { useFocusEffect, useNavigation } from "@react-navigation/native";
 import type { NavigationProp, ParamListBase } from "@react-navigation/native";
 import styled from "styled-components/native";
 import moment from "moment";
@@ -132,16 +132,18 @@ const GameLobby: React.FC<GameLobbyProps> = ({
   const ratingClosesAt = isParticipant ? getSportsmanshipRatingClosesAt(match) : null;
   const canRate = !!ratingClosesAt;
   const [userHasRated, setUserHasRated] = useState<boolean | null>(null);
-  useEffect(() => {
-    if (!canRate || !currentUserId || !match.ladderMatchId) return;
-    let active = true;
-    fetchUserSportsmanshipRating({ ladderId, matchId: match.ladderMatchId, userId: currentUserId })
-      .then((rating) => active && setUserHasRated(!!rating))
-      .catch(() => active && setUserHasRated(null));
-    return () => {
-      active = false;
-    };
-  }, [ladderId, match.ladderMatchId, currentUserId, canRate]);
+  useFocusEffect(
+    useCallback(() => {
+      if (!canRate || !currentUserId || !match.ladderMatchId) return;
+      let active = true;
+      fetchUserSportsmanshipRating({ ladderId, matchId: match.ladderMatchId, userId: currentUserId })
+        .then((rating) => active && setUserHasRated(!!rating))
+        .catch(() => active && setUserHasRated(null));
+      return () => {
+        active = false;
+      };
+    }, [ladderId, match.ladderMatchId, currentUserId, canRate]),
+  );
   const ratingOpen = !!ratingClosesAt && Date.now() < ratingClosesAt.getTime();
   const ratingHoursLeft = ratingClosesAt
     ? Math.max(1, Math.ceil((ratingClosesAt.getTime() - Date.now()) / 3_600_000))

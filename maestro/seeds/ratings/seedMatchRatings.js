@@ -32,9 +32,11 @@ import {
   renderDefaultNotification,
 } from "@shared";
 import { getGlobalPlayerRating, getLadderPlayerRating } from "../../../helpers/playerRatings";
+import { formatDisplayName } from "../../../helpers/formatDisplayName";
 import { fetchLadderMatchesPlayed } from "../../../services/playerRatings";
 
 const HOUR_MS = 60 * 60 * 1000;
+const MINUTE_MS = 60 * 1000;
 
 export const MAESTRO_RATING_LADDER_ID = "maestro-rating-ladder";
 export const MAESTRO_RATING_DOUBLES_LADDER_ID = "maestro-rating-doubles-ladder";
@@ -174,15 +176,15 @@ const writeNotification = async ({ key, recipientId, opponent, ladderId, matchId
   });
 };
 
-const writeLadderOpenNotification = async ({ testUser, ladderId, ladderName, matchId }) => {
+const writeLadderOpenNotification = async ({ testUser, ladderId, ladderName, matchId, tab = "Schedule" }) => {
   await setDoc(doc(db, "users", testUser.userId, "notifications", `maestro-rating-open-${ladderId}`), {
     ...notificationSchema,
     createdAt: new Date(),
     recipientId: testUser.userId,
     senderId: "system",
     type: notificationTypes.INFORMATION.LADDER.TYPE,
-    message: `Maestro: open ${ladderName} on Schedule`,
-    data: { ladderId, tab: "Schedule", matchId },
+    message: `Maestro: open ${ladderName} on ${tab}`,
+    data: { ladderId, tab, matchId },
   });
 };
 
@@ -254,8 +256,8 @@ export const seedMatchRating = async ({ testUser, stage = "open", format = "sing
 
   const completedAt =
     stage === "closed"
-      ? new Date(Date.now() - (SPORTSMANSHIP_RATING_WINDOW_HOURS + 1) * HOUR_MS)
-      : new Date(Date.now() - HOUR_MS);
+      ? new Date(Date.now() - SPORTSMANSHIP_RATING_WINDOW_HOURS * HOUR_MS - 2 * MINUTE_MS)
+      : new Date(Date.now() - 2 * MINUTE_MS);
   const match = completedMatch({ matchId, userSide, opponentSide, completedAt, teams, ladderType });
   await setDoc(doc(db, "ladders", ladderId, "ladderMatches", matchId), match);
   await clearRatings(ladderId, matchId);
@@ -267,10 +269,16 @@ export const seedMatchRating = async ({ testUser, stage = "open", format = "sing
     { merge: true },
   );
 
-  const opponentName = opponentSide.map((u) => u.firstName).join(" & ");
+  const opponentDocs = await Promise.all(
+    opponentSide.map(async (u) => (await getDoc(doc(db, "users", u.userId))).data() ?? u),
+  );
+  const opponentName = opponentDocs
+    .map((u) => u.displayName || u.firstName || u.username || "your opponent")
+    .join(" & ");
+  const opponentScreenName = opponentDocs.map((u) => formatDisplayName(u)).join(" & ");
   const submissions = [];
   if (stage !== "open") {
-    const ratedAt = new Date(completedAt.getTime() + HOUR_MS / 2);
+    const ratedAt = new Date(completedAt.getTime() + MINUTE_MS);
     for (const rater of opponentSide) {
       const rating = { stars: OPPONENT_STARS, tags: OPPONENT_TAGS, createdAt: ratedAt };
       await setDoc(
@@ -298,7 +306,7 @@ export const seedMatchRating = async ({ testUser, stage = "open", format = "sing
       opponent: opponentName,
       ladderId,
       matchId,
-      createdAt: new Date(completedAt.getTime() + HOUR_MS / 2),
+      createdAt: new Date(completedAt.getTime() + MINUTE_MS),
     });
   }
   if (stage === "closed") {
@@ -324,6 +332,7 @@ export const seedMatchRating = async ({ testUser, stage = "open", format = "sing
   return {
     expected: {
       "rating-opponent": opponentName,
+      "rating-opponent-screen": opponentScreenName,
       "rating-opponent-tag": OPPONENT_TAGS[0],
     },
   };
@@ -435,6 +444,7 @@ export const seedProfileRating = async ({ testUser }) => {
     ladderId: MAESTRO_RATING_LADDER_ID,
     ladderName: "Maestro Rating Ladder",
     matchId: `${HISTORY_MATCH_PREFIX}1`,
+    tab: "Summary",
   });
 
   return {
