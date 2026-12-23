@@ -72,6 +72,10 @@ import {
   seedLadderSeasonStart,
 } from "../seeds/seedLadderSeasonStart";
 import {
+  cleanupLadderListFiltersTestData,
+  seedLadderListFilters,
+} from "../seeds/seedLadderListFilters";
+import {
   findOwnPendingCourtId,
   mockApproveCourtSubmission,
   mockRejectCourtSubmission,
@@ -1023,6 +1027,16 @@ const LadderButtons = memo(({ currentUser }: { currentUser: UserProfile }) => (
         label: `Seed Season Start (${key})`,
         run: () => seedLadderSeasonStart({ testUser: currentUser, variant }),
       })),
+      {
+        id: "maestro-seed-ladder-list-filters",
+        label: "Seed Ladder List Filters",
+        run: () => seedLadderListFilters({ testUser: currentUser }),
+      },
+      {
+        id: "maestro-cleanup-ladder-list-filters",
+        label: "Delete Ladder List Filters Seed",
+        run: () => cleanupLadderListFiltersTestData(),
+      },
       ...[
         ["open", JOIN_VARIANT.OPEN],
         ["full", JOIN_VARIANT.FULL],

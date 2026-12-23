@@ -1,0 +1,124 @@
+appId: com.courtchamp
+onFlowStart:
+  - runFlow: ../login.yaml
+onFlowComplete:
+  - runFlow: ../utilities/ladders/cleanup-ladder-list-filters.yaml
+---
+# Status splits ladders that have started their season from those still
+# filling up; Location opens the country then city selector, listing only
+# places with ladders, so a city always belongs to its country; filters that
+# match nothing show the empty state, and its Clear filters brings every
+# ladder back.
+- runFlow: ../utilities/ladders/open-ladder-list-filters.yaml
+
+- tapOn:
+    id: "ladder-filters-open"
+- extendedWaitUntil:
+    visible:
+      id: "ladder-filters-modal"
+    timeout: 10000
+- tapOn:
+    id: "ladder-filter-status-inSeason"
+- tapOn:
+    id: "ladder-filters-apply"
+- assertVisible:
+    id: "ladder-filter-pill-status"
+    text: ".*In season.*"
+- assertVisible:
+    id: "ladder-filters-count"
+    text: "1"
+- scrollUntilVisible:
+    element:
+      id: "ladder-option-maestro-list-filter-in-season"
+    direction: DOWN
+- assertNotVisible:
+    id: "ladder-option-maestro-list-filter-filling-up"
+
+- scrollUntilVisible:
+    element:
+      id: "ladder-filter-pill-status"
+    direction: UP
+- tapOn:
+    id: "ladder-filter-pill-status"
+- assertNotVisible:
+    id: "ladder-filter-pill-status"
+- scrollUntilVisible:
+    element:
+      id: "ladder-option-maestro-list-filter-filling-up"
+    direction: DOWN
+
+- scrollUntilVisible:
+    element:
+      id: "ladder-filters-open"
+    direction: UP
+- tapOn:
+    id: "ladder-filters-open"
+- tapOn:
+    id: "ladder-filter-status-fillingUp"
+- tapOn:
+    id: "ladder-filter-location"
+- extendedWaitUntil:
+    visible:
+      id: "country-option-FR"
+    timeout: 10000
+- assertVisible:
+    id: "country-option-DK"
+- assertNotVisible:
+    id: "country-option-US"
+- tapOn:
+    id: "country-option-FR"
+- extendedWaitUntil:
+    visible:
+      id: "city-option-Paris"
+    timeout: 10000
+- assertVisible:
+    id: "city-option-All cities"
+- assertNotVisible:
+    id: "city-option-Copenhagen"
+- tapOn:
+    id: "city-option-Paris"
+- assertVisible:
+    id: "ladder-filter-location"
+    text: ".*France · Paris.*"
+- tapOn:
+    id: "ladder-filters-apply"
+- assertVisible:
+    id: "ladder-filter-pill-location"
+    text: ".*France · Paris.*"
+- assertVisible:
+    id: "ladder-filters-count"
+    text: "2"
+- assertVisible:
+    id: "ladder-option-maestro-list-filter-filling-up"
+- assertNotVisible:
+    id: "ladder-option-maestro-list-filter-in-season"
+
+- tapOn:
+    id: "ladder-filters-open"
+- tapOn:
+    id: "ladder-filter-status-inSeason"
+- tapOn:
+    id: "ladder-filter-gender-Womens"
+- assertVisible:
+    id: "ladder-filters-apply"
+    text: "Show 0 ladders"
+- tapOn:
+    id: "ladder-filters-apply"
+- assertVisible:
+    id: "ladder-filters-empty"
+- assertNotVisible:
+    id: "ladder-option-maestro-list-filter-filling-up"
+- tapOn:
+    id: "ladder-filters-empty-clear"
+- assertNotVisible:
+    id: "ladder-filters-count"
+- assertNotVisible:
+    id: "ladder-filter-pill-location"
+- scrollUntilVisible:
+    element:
+      id: "ladder-option-maestro-list-filter-in-season"
+    direction: DOWN
+- scrollUntilVisible:
+    element:
+      id: "ladder-option-maestro-list-filter-filling-up"
+    direction: DOWN
