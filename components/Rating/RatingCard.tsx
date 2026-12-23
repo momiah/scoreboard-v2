@@ -21,8 +21,8 @@ const MUTED = "#9aa7b4";
 export const RatingPill = ({ score, testID }: { score: number | null; testID?: string }) => {
   const color = score === null ? MUTED : ratingColor(score);
   return (
-    <Pill testID={testID} style={{ borderColor: color }}>
-      <PillText style={{ color }}>{score ?? "–"}</PillText>
+    <Pill style={{ borderColor: color }}>
+      <PillText testID={testID} style={{ color }}>{score ?? "–"}</PillText>
     </Pill>
   );
 };
@@ -159,7 +159,9 @@ export const ProfileRatingSection = ({
               {flagged.map((item) => (
                 <CountRow key={item.tag} testID={`profile-flagged-${item.tag.toLowerCase().replace(/[^a-z]+/g, "-")}`}>
                   <Muted style={{ fontSize: 14 }}>{item.tag}</Muted>
-                  <Strong>{item.count}</Strong>
+                  <Strong testID={`profile-flagged-${item.tag.toLowerCase().replace(/[^a-z]+/g, "-")}-count`}>
+                    {item.count}
+                  </Strong>
                 </CountRow>
               ))}
             </>

@@ -9,23 +9,24 @@ onFlowStart:
 - copyTextFrom:
     id: "maestro-expected-rating-opponent"
 - evalScript: ${output.opponent = maestro.copiedText}
+- copyTextFrom:
+    id: "maestro-expected-rating-opponent-screen"
+- evalScript: ${output.opponentScreen = maestro.copiedText}
 
 - tapOn:
     id: "tab-competitions"
 - tapOn:
     id: "competitions-notifications-button"
-- scrollUntilVisible:
-    element:
-      text: "Rate your match against ${output.opponent}"
-    direction: DOWN
-    timeout: 20000
-- tapOn: "Rate your match against ${output.opponent}"
+- extendedWaitUntil:
+    visible: ".*Rate your match against ${output.opponent}.*"
+    timeout: 15000
+- tapOn: ".*Rate your match against ${output.opponent}.*"
 - extendedWaitUntil:
     visible:
       id: "feedback-screen"
     timeout: 15000
 - assertVisible: "Rate Player"
-- assertVisible: "How was playing against ${output.opponent}?"
+- assertVisible: "How was playing against ${output.opponentScreen}\\?"
 
 # 1-2 stars: only what went wrong, and the nudge to report cheating or abuse.
 - tapOn:

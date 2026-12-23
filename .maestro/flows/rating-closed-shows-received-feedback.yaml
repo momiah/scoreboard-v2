@@ -10,6 +10,9 @@ onFlowStart:
     id: "maestro-expected-rating-opponent"
 - evalScript: ${output.opponent = maestro.copiedText}
 - copyTextFrom:
+    id: "maestro-expected-rating-opponent-screen"
+- evalScript: ${output.opponentScreen = maestro.copiedText}
+- copyTextFrom:
     id: "maestro-expected-rating-opponent-tag"
 - evalScript: ${output.tag = maestro.copiedText}
 
@@ -17,12 +20,10 @@ onFlowStart:
     id: "tab-competitions"
 - tapOn:
     id: "competitions-notifications-button"
-- scrollUntilVisible:
-    element:
-      text: "Your feedback from ${output.opponent} is ready to see"
-    direction: DOWN
-    timeout: 20000
-- tapOn: "Your feedback from ${output.opponent} is ready to see"
+- extendedWaitUntil:
+    visible: ".*Your feedback from ${output.opponent} is ready to see.*"
+    timeout: 15000
+- tapOn: ".*Your feedback from ${output.opponent} is ready to see.*"
 - extendedWaitUntil:
     visible:
       id: "feedback-closed"
