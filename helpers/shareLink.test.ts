@@ -6,7 +6,7 @@ import {
   getVideoShareUrl,
   shareLink,
 } from "./shareLink";
-import { sharePreRegistration } from "./ladderPreRegistrationDisplay";
+import { shareLadder, sharePreRegistration } from "./ladderPreRegistrationDisplay";
 
 const countOccurrences = (text: string, part: string) =>
   text.split(part).length - 1;
@@ -40,6 +40,7 @@ describe("share links", () => {
       getCompetitionShareUrl("tournament", "tn-1"),
       "/preview/tournament/tn-1",
     ],
+    ["ladder", getCompetitionShareUrl("ladder", "ld-1"), "/preview/ladder/ld-1"],
     ["video", getVideoShareUrl("game_user"), "/og/videos?v=game_user"],
   ])("builds the %s link on the Court Champs site", (_, url, path) => {
     expect(url).toBe(`https://courtchamps.com${path}`);
@@ -59,6 +60,24 @@ describe("share links", () => {
     shareSpy.mockRejectedValueOnce(new Error("dismissed"));
     await expect(shareLink("text", getClubShareUrl("c"))).resolves.toBeUndefined();
     errorSpy.mockRestore();
+  });
+
+  it.each([
+    ["free", { entryFee: 0, startAtEntrants: 512 }],
+    ["paid", { entryFee: 10 }],
+  ])("a %s ladder invite links to that ladder", async (_, fee) => {
+    await shareLadder({
+      ladderId: "ld-1",
+      name: "Copenhagen Men's Singles",
+      ladderType: "Singles",
+      participantCount: 100,
+      ...fee,
+    });
+    const [content] = shareSpy.mock.calls[0];
+    expect(content.message).toContain("Join me in Copenhagen Men's Singles");
+    expect(
+      content.message.endsWith("https://courtchamps.com/preview/ladder/ld-1"),
+    ).toBe(true);
   });
 
   it("a ladder pre-registration share pastes its preview link once", async () => {

@@ -1,0 +1,32 @@
+appId: com.courtchamp
+onFlowStart:
+  - runFlow: ../login.yaml
+onFlowComplete:
+  - runFlow: ../utilities/deep-link/cleanup.yaml
+---
+# A shared ladder link (https://courtchamps.com/join/ladder/<id>, or
+# /preview/ladder/<id>) opens that free ladder in the app, and Back goes to Home.
+- runFlow:
+    file: ../utilities/playoffs/harness.yaml
+    env:
+      BUTTON: "maestro-seed-season-start-fill-up"
+- runFlow:
+    file: ../utilities/prereg/open-link.yaml
+    env:
+      LINK: "courtchamps://join/ladder/maestro-season-start-ladder"
+- extendedWaitUntil:
+    visible:
+      id: "ladder-fill-up-progress"
+      text: "100 / 512 joined"
+    timeout: 40000
+- runFlow: ../utilities/deep-link/back.yaml
+- runFlow:
+    file: ../utilities/prereg/open-link.yaml
+    env:
+      LINK: "courtchamps://preview/ladder/maestro-season-start-ladder"
+- extendedWaitUntil:
+    visible:
+      id: "ladder-fill-up-progress"
+      text: "100 / 512 joined"
+    timeout: 40000
+- runFlow: ../utilities/deep-link/back.yaml

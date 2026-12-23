@@ -10,6 +10,7 @@ type HomeStackParams = {
   Club: { clubId: string };
   League: { leagueId: string };
   Tournament: { tournamentId: string };
+  Ladder: { ladderId: string };
 };
 
 type TabParams = { Home: NavigatorScreenParams<HomeStackParams> };
@@ -35,12 +36,16 @@ const homeStack: PathConfig<HomeStackParams> = {
       path: "join/tournament/:tournamentId",
       alias: ["preview/tournament/:tournamentId"],
     },
+    Ladder: {
+      path: "join/ladder/:ladderId",
+      alias: ["preview/ladder/:ladderId"],
+    },
   },
 };
 
 /**
- * Links the app opens: the shared pre-registration, club, league and
- * tournament links on courtchamps.com (Universal Links, limited by the site's
+ * Links the app opens: the shared pre-registration, club, league,
+ * tournament and ladder links on courtchamps.com (Universal Links, limited by the site's
  * apple-app-site-association; Android's intent filters in app.json) and the
  * same paths on the courtchamps:// scheme. Back from a linked screen goes to Home.
  */

@@ -44,6 +44,8 @@ describe("linking", () => {
     ["/preview/league/league-1", "League", { leagueId: "league-1" }],
     ["/join/tournament/t-1", "Tournament", { tournamentId: "t-1" }],
     ["/preview/tournament/t-1", "Tournament", { tournamentId: "t-1" }],
+    ["/join/ladder/ladder-1", "Ladder", { ladderId: "ladder-1" }],
+    ["/preview/ladder/ladder-1", "Ladder", { ladderId: "ladder-1" }],
   ])("opens %s on the %s screen, above Home", (path, name, params) => {
     const { stack } = homeRoutes(path);
     expect(stack.map((route) => route.name)).toEqual(["HomeMain", name]);

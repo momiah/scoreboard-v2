@@ -30,21 +30,24 @@ const escapeXml = (value: string): string =>
     .replace(/"/g, "&quot;")
     .replace(/'/g, "&#39;");
 
-export interface LadderPreRegistrationCard {
+export interface LadderCard {
   title: string;
   prizePool: string;
   cash: boolean;
+  callToAction: string;
 }
 
 /** A 1200x630 link-preview image: the ladder name, its prize pool and the trophy. */
-export const renderLadderPreRegistrationCard = ({
+export const renderLadderCard = ({
   title: rawTitle,
   prizePool,
   cash,
-}: LadderPreRegistrationCard): Buffer => {
+  callToAction,
+}: LadderCard): Buffer => {
   const title = escapeXml(
     rawTitle.length > 26 ? `${rawTitle.slice(0, 25)}…` : rawTitle,
   );
+  const buttonWidth = Math.round(115 + callToAction.length * 14.25);
   const amountSize = prizePool.length > 9 ? 112 : 136;
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${WIDTH}" height="${HEIGHT}" viewBox="0 0 ${WIDTH} ${HEIGHT}">
   <defs>
@@ -66,8 +69,8 @@ export const renderLadderPreRegistrationCard = ({
   <text x="80" y="240" font-family="Inter" font-weight="800" font-size="64" fill="#ffffff">${title}</text>
   <text x="80" y="300" font-family="Inter" font-weight="400" font-size="34" fill="#c9d6e3">Prize pool up to</text>
   <text x="80" y="${296 + amountSize}" font-family="Inter" font-weight="800" font-size="${amountSize}" fill="${cash ? "#ffc800" : "#00A2FF"}">${escapeXml(prizePool)}</text>
-  <rect x="80" y="${334 + amountSize}" width="${cash ? 400 : 300}" height="60" rx="30" fill="#00A2FF"/>
-  <text x="${cash ? 280 : 230}" y="${374 + amountSize}" text-anchor="middle" font-family="Inter" font-weight="700" font-size="28" fill="#ffffff">${cash ? "Free to pre-register" : "Free to enter"}</text>
+  <rect x="80" y="${334 + amountSize}" width="${buttonWidth}" height="60" rx="30" fill="#00A2FF"/>
+  <text x="${80 + buttonWidth / 2}" y="${374 + amountSize}" text-anchor="middle" font-family="Inter" font-weight="700" font-size="28" fill="#ffffff">${escapeXml(callToAction)}</text>
 </svg>`;
 
   return new Resvg(svg, {

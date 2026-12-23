@@ -5,7 +5,7 @@ export const getClubShareUrl = (clubId: string) =>
   `${COURT_CHAMPS_SITE_URL}/preview/club/${encodeURIComponent(clubId)}`;
 
 export const getCompetitionShareUrl = (
-  type: "league" | "tournament",
+  type: "league" | "tournament" | "ladder",
   competitionId: string,
 ) =>
   `${COURT_CHAMPS_SITE_URL}/preview/${type}/${encodeURIComponent(competitionId)}`;

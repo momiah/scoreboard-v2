@@ -23,6 +23,12 @@ onFlowStart:
 - assertVisible:
     id: "ladder-fill-up-invite"
     text: ".*Invite Players.*"
+- tapOn:
+    id: "ladder-fill-up-invite"
+- extendedWaitUntil:
+    visible: ".*courtchamps\\.com.*"
+    timeout: 15000
+- runFlow: ../utilities/prereg/close-share-sheet.yaml
 - assertNotVisible:
     id: "ladder-preseason-body"
 - assertVisible: "To Start"

@@ -3,21 +3,65 @@ import * as admin from "firebase-admin";
 import {
   COURT_CHAMPS_SITE_URL,
   formatLadderPrizePool,
+  getLadderRegistrationBlock,
   getLadderTitle,
-  getLadderPreRegistrationJoinPath,
   isCashLadder,
 } from "courtchamps-shared/helpers";
 import { LADDER_PRE_REGISTRATIONS_COLLECTION } from "courtchamps-shared/types";
 import {
   LADDER_CARD_VERSION,
-  renderLadderPreRegistrationCard,
-} from "./ladderPreRegistrationCard";
+  renderLadderCard,
+} from "./ladderCard";
 
-const ladderPreRegistrationDetails = (data: admin.firestore.DocumentData) => ({
+const ladderDetails = (data: admin.firestore.DocumentData) => ({
   entryFee: Number(data.entryFee ?? 0),
   currencyType: String(data.currencyType ?? "GBP"),
   maxPlayers: Number(data.maxPlayers ?? 0),
 });
+
+interface LadderPreviewSource {
+  collectionName: string;
+  missingDescription: string;
+  callToAction: (data: admin.firestore.DocumentData, cash: boolean) => string;
+  descriptionSuffix: (
+    data: admin.firestore.DocumentData,
+    cash: boolean,
+  ) => string;
+}
+
+const isLadderJoinable = (data: admin.firestore.DocumentData) =>
+  getLadderRegistrationBlock(data, Date.now()) === null;
+
+const LADDER_PREVIEW_SOURCES: Record<string, LadderPreviewSource> = {
+  "ladder-pre-registration": {
+    collectionName: LADDER_PRE_REGISTRATIONS_COLLECTION,
+    missingDescription: "Pre-register for Court Champs Ladders 🏸",
+    callToAction: (_, cash) =>
+      cash ? "Free to pre-register" : "Free to enter",
+    descriptionSuffix: (_, cash) =>
+      cash ? "Free to pre-register." : "Free to enter.",
+  },
+  ladder: {
+    collectionName: "ladders",
+    missingDescription: "Join a ladder on Court Champs 🏸",
+    callToAction: (data, cash) => {
+      if (!isLadderJoinable(data)) return "See the ladder";
+      return cash ? "Join now" : "Free to enter";
+    },
+    descriptionSuffix: (data, cash) => {
+      if (!isLadderJoinable(data)) return "See it on Court Champs.";
+      return cash ? "Registration is open." : "Free to enter.";
+    },
+  },
+};
+
+const ladderPreviewSource = (
+  type: string | undefined,
+): LadderPreviewSource | undefined =>
+  type !== undefined &&
+  Object.prototype.hasOwnProperty.call(LADDER_PREVIEW_SOURCES, type)
+    ? LADDER_PREVIEW_SOURCES[type]
+    : undefined;
 
 const DEFAULT_IMAGE =
   "https://firebasestorage.googleapis.com/v0/b/scoreboard-app-29148.firebasestorage.app/o/court-champ-logo-icon.png?alt=media&token=226598e8-39ad-441b-a139-b7c56fcfdf6f";
@@ -183,78 +227,81 @@ export const ogPreview = functions.https.onRequest(async (req, res) => {
     return;
   }
 
-  // ── Ladder pre-registration preview image ─────────────────────────────────
-  if (parts[1] === "og-image" && parts[2] === "ladder-pre-registration") {
-    const preRegistrationId = decodeSegment(parts[3]?.replace(/\.png$/, ""));
-    if (!isValidDocId(preRegistrationId)) {
+  // ── Ladder and pre-registration preview image ─────────────────────────────
+  const imageSource =
+    parts[1] === "og-image" ? ladderPreviewSource(parts[2]) : undefined;
+  if (imageSource) {
+    const docId = decodeSegment(parts[3]?.replace(/\.png$/, ""));
+    if (!isValidDocId(docId)) {
       res.redirect(DEFAULT_IMAGE);
       return;
     }
     try {
       const doc = await admin
         .firestore()
-        .collection(LADDER_PRE_REGISTRATIONS_COLLECTION)
-        .doc(preRegistrationId)
+        .collection(imageSource.collectionName)
+        .doc(docId)
         .get();
       const data = doc.data();
       if (!data) {
         res.redirect(DEFAULT_IMAGE);
         return;
       }
-      const details = ladderPreRegistrationDetails(data);
+      const details = ladderDetails(data);
+      const cash = isCashLadder(details);
       res.set("Content-Type", "image/png");
       res.set("Cache-Control", "public, max-age=3600, s-maxage=3600");
       res.send(
-        renderLadderPreRegistrationCard({
+        renderLadderCard({
           title:
             getLadderTitle(data) || asText(data.name, "Court Champs Ladder"),
           prizePool: formatLadderPrizePool(details),
-          cash: isCashLadder(details),
+          cash,
+          callToAction: imageSource.callToAction(data, cash),
         }),
       );
     } catch (error) {
-      console.error("[ogPreview] Ladder pre-registration image error:", error);
+      console.error("[ogPreview] Ladder image error:", error);
       res.redirect(DEFAULT_IMAGE);
     }
     return;
   }
 
-  // ── Ladder pre-registration preview ───────────────────────────────────────
-  if (parts[1] === "ladder-pre-registration") {
-    const preRegistrationId = decodeSegment(parts[2]);
-    if (!isValidDocId(preRegistrationId)) {
+  // ── Ladder and pre-registration preview ───────────────────────────────────
+  const ladderSource = ladderPreviewSource(parts[1]);
+  if (ladderSource) {
+    const docId = decodeSegment(parts[2]);
+    if (!isValidDocId(docId)) {
       res.redirect(SITE_URL);
       return;
     }
-    const url = `${SITE_URL}${getLadderPreRegistrationJoinPath(preRegistrationId)}`;
+    const encodedId = encodeURIComponent(docId);
+    const url = `${SITE_URL}/join/${parts[1]}/${encodedId}`;
     try {
       const doc = await admin
         .firestore()
-        .collection(LADDER_PRE_REGISTRATIONS_COLLECTION)
-        .doc(preRegistrationId)
+        .collection(ladderSource.collectionName)
+        .doc(docId)
         .get();
       const data = doc.data();
-      const details = ladderPreRegistrationDetails(data ?? {});
-      const prize = data
-        ? `Prize pool up to ${formatLadderPrizePool(details)}. ${
-            isCashLadder(details) ? "Free to pre-register." : "Free to enter."
-          }`
-        : "Pre-register for Court Champs Ladders 🏸";
+      const details = ladderDetails(data ?? {});
 
       res.set("Cache-Control", "public, max-age=300, s-maxage=600");
       res.send(
         renderPreview({
           title: `${asText(data?.name, "Court Champs")} · Court Champs Ladder`,
-          description: prize,
+          description: data
+            ? `Prize pool up to ${formatLadderPrizePool(details)}. ${ladderSource.descriptionSuffix(data, isCashLadder(details))}`
+            : ladderSource.missingDescription,
           image: data
-            ? `${SITE_URL}/preview/og-image/ladder-pre-registration/${encodeURIComponent(preRegistrationId)}.png?v=${LADDER_CARD_VERSION}`
+            ? `${SITE_URL}/preview/og-image/${parts[1]}/${encodedId}.png?v=${LADDER_CARD_VERSION}`
             : DEFAULT_IMAGE,
           url,
           type: "website",
         }),
       );
     } catch (error) {
-      console.error("[ogPreview] Ladder pre-registration error:", error);
+      console.error("[ogPreview] Ladder error:", error);
       res.redirect(url);
     }
     return;

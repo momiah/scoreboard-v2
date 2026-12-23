@@ -5,7 +5,6 @@ import {
   getPlatformFeeFootnote as getSharedPlatformFeeFootnote,
 } from "@shared";
 import {
-  COURT_CHAMPS_SITE_URL,
   formatLadderPrizePool,
   getFullLadderPrizeTable,
   getLadderEntrantNoun,
@@ -16,7 +15,7 @@ import {
   isCashLadder,
 } from "@shared/helpers";
 import type { Ladder, LadderPreRegistrationDetails } from "@shared/types";
-import { shareLink } from "./shareLink";
+import { getCompetitionShareUrl, shareLink } from "./shareLink";
 
 export const LADDER_PRE_REGISTRATION_COLORS = {
   screen: "rgb(3, 16, 31)",
@@ -95,7 +94,10 @@ export const sharePreRegistration = async (
 
 /** Invites friends to a live ladder; a fill-up ladder says how many more it needs to start. */
 export const shareLadder = async (
-  ladder: Pick<Ladder, "name" | "ladderType" | "participantCount"> &
+  ladder: Pick<
+    Ladder,
+    "ladderId" | "name" | "ladderType" | "participantCount"
+  > &
     Partial<Pick<Ladder, "entryFee" | "startAtEntrants">>,
 ) => {
   const noun = getLadderEntrantNoun(ladder.ladderType);
@@ -108,6 +110,6 @@ export const shareLadder = async (
       : "";
   await shareLink(
     `Join me in ${ladder.name} on Court Champs 🏸${start}`,
-    COURT_CHAMPS_SITE_URL,
+    getCompetitionShareUrl("ladder", ladder.ladderId),
   );
 };
