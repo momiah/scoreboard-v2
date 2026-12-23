@@ -62,8 +62,8 @@ export const getGlowOpacity = (time: number, lockTime: number | null) => {
   const flare =
     lockTime === null
       ? 0
-      : 0.9 * Math.exp(-(((time - lockTime - 0.18) / 0.16) ** 2));
-  return smooth(time / 0.4) * Math.max(0.3 + 0.3 * speed, flare);
+      : 0.75 * Math.exp(-(((time - lockTime - 0.18) / 0.16) ** 2));
+  return smooth(time / 0.4) * Math.max(0.26 + 0.26 * speed, flare);
 };
 
 export const getExit = (time: number, lockTime: number | null) => {
