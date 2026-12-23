@@ -7,6 +7,7 @@ import {
   LADDER_PRIZE_PAYOUT_STATUS,
   LADDER_STATUS,
   LADDER_TYPE,
+  buildLadderParticipant,
   notificationSchema,
   notificationTypes,
   renderDefaultNotification,
@@ -19,7 +20,9 @@ import {
   getLadderPlacePrize,
   getLadderPrizeClaimDeadline,
 } from "@shared/helpers";
+import { deleteFixtureUsers, writeFixtureUser } from "../fixtures/fixtureUsers";
 import { MAESTRO_PO_COURT_IDS, maestroPlayoffPayoutStructure } from "./seedLadderPlayoffs";
+import { baselineProfileDetail } from "./seedRejectGameFlow";
 
 export const MAESTRO_PRIZE_CASH_LADDER_ID = "maestro-prize-cash-ladder";
 export const MAESTRO_PRIZE_CASH_LADDER_NAME = "Maestro Prize Cash Ladder";
@@ -29,6 +32,32 @@ const SIZE = LADDER_MIN_PLAYOFF_SIZE;
 const PLACE = 1;
 const TIE_ID = "final";
 const NO_PRIZE = { cash: 0, cp: 0 };
+const PRIZE_WINNER_COUNT = 4;
+
+export const MAESTRO_PRIZE_CASH_FIXTURE_USERS = Array.from({ length: PRIZE_WINNER_COUNT - 1 }, (_, i) => {
+  const place = i + 2;
+  return {
+    userId: `maestro-prize-cash-player-${place}`,
+    firstName: `Place${place}`,
+    lastName: "Seed",
+    username: `prize_cash_${place}`,
+    profileDetail: baselineProfileDetail(500),
+  };
+});
+const MAESTRO_PRIZE_CASH_FIXTURE_USER_IDS = MAESTRO_PRIZE_CASH_FIXTURE_USERS.map((user) => user.userId);
+
+const standing = (rank, seasonStartsAt) => {
+  const numberOfWins = 18 - rank * 2;
+  const numberOfLosses = 4 + rank;
+  return {
+    competitionXP: 2400 - rank * 150,
+    numberOfWins,
+    numberOfLosses,
+    numberOfGamesPlayed: numberOfWins + numberOfLosses,
+    totalPointDifference: 160 - rank * 35,
+    joinedAt: new Date(seasonStartsAt.getTime() - (10 - rank) * DAY_MS),
+  };
+};
 
 const payoutId = (userId) => `${TIE_ID}-${userId}`;
 const notificationIds = (userId) => [
@@ -65,6 +94,8 @@ export const seedPrizeCashWaiting = async ({ testUser, variant = PRIZE_CASH_VARI
   const deadline = formatLadderPrizeClaimDeadline(getLadderPrizeClaimDeadline(finishedAt));
   const remindersSent = LADDER_PRIZE_CLAIM_REMINDER_DAYS_LEFT.filter((days) => days >= REMINDER_DAYS_LEFT);
   const id = payoutId(testUser.userId);
+  const seasonStartsAt = new Date(finishedAt.getTime() - 90 * DAY_MS);
+  await Promise.all(MAESTRO_PRIZE_CASH_FIXTURE_USERS.map(writeFixtureUser));
   await setDoc(doc(db, "ladders", MAESTRO_PRIZE_CASH_LADDER_ID), {
     ladderId: MAESTRO_PRIZE_CASH_LADDER_ID,
     name: MAESTRO_PRIZE_CASH_LADDER_NAME,
@@ -78,8 +109,8 @@ export const seedPrizeCashWaiting = async ({ testUser, variant = PRIZE_CASH_VARI
     status: LADDER_STATUS.COMPLETED,
     registrationOpensAt: new Date(finishedAt.getTime() - 120 * DAY_MS),
     registrationClosesAt: new Date(finishedAt.getTime() - 60 * DAY_MS),
-    seasonStartsAt: new Date(finishedAt.getTime() - 90 * DAY_MS),
-    seasonStartedAt: new Date(finishedAt.getTime() - 90 * DAY_MS),
+    seasonStartsAt,
+    seasonStartedAt: seasonStartsAt,
     playoffStartsAt: new Date(finishedAt.getTime() - 30 * DAY_MS),
     entryFee: ENTRY_FEE,
     payoutStructure: maestroPlayoffPayoutStructure(ENTRY_FEE),
@@ -93,6 +124,14 @@ export const seedPrizeCashWaiting = async ({ testUser, variant = PRIZE_CASH_VARI
     updatedBy: testUser.userId,
     updatedAt: finishedAt,
   });
+  await Promise.all(
+    [testUser, ...MAESTRO_PRIZE_CASH_FIXTURE_USERS].map((user, rank) =>
+      setDoc(doc(db, "ladders", MAESTRO_PRIZE_CASH_LADDER_ID, "ladderParticipants", user.userId), {
+        ...buildLadderParticipant(user),
+        ...standing(rank, seasonStartsAt),
+      }),
+    ),
+  );
   await setDoc(doc(db, "ladders", MAESTRO_PRIZE_CASH_LADDER_ID, LADDER_PRIZE_PAYOUTS_COLLECTION, id), {
     payoutId: id,
     ladderId: MAESTRO_PRIZE_CASH_LADDER_ID,
@@ -153,6 +192,12 @@ export const deletePrizeCashWaiting = async ({ testUser }) => {
     notificationIds(testUser.userId).map((id) => deleteDoc(doc(db, "users", testUser.userId, "notifications", id))),
   );
   await deleteDoc(doc(db, "ladders", MAESTRO_PRIZE_CASH_LADDER_ID, LADDER_PRIZE_PAYOUTS_COLLECTION, payoutId(testUser.userId)));
+  await Promise.all(
+    [testUser.userId, ...MAESTRO_PRIZE_CASH_FIXTURE_USER_IDS].map((userId) =>
+      deleteDoc(doc(db, "ladders", MAESTRO_PRIZE_CASH_LADDER_ID, "ladderParticipants", userId)),
+    ),
+  );
+  await deleteFixtureUsers(MAESTRO_PRIZE_CASH_FIXTURE_USER_IDS);
   await deleteDoc(doc(db, "ladders", MAESTRO_PRIZE_CASH_LADDER_ID));
   return { ladderId: MAESTRO_PRIZE_CASH_LADDER_ID };
 };

@@ -3,8 +3,8 @@ onFlowStart:
   - runFlow: ../login.yaml
 ---
 # Profile Settings has Prize Bank Details. With no bank account added it says so
-# and offers "Add bank details". Without Stripe keys (or the payment functions
-# deployed) tapping it shows an error instead of opening Stripe's page.
+# and offers "Add bank details", which opens Stripe's page (not tapped here, so
+# runs don't create Stripe accounts).
 - tapOn:
     id: "tab-profile"
 - tapOn:
@@ -17,12 +17,8 @@ onFlowStart:
     timeout: 10000
 - assertVisible: "No bank details yet"
 - assertVisible: "Add bank details"
-- tapOn:
+- assertVisible:
     id: "prize-bank-open"
-- extendedWaitUntil:
-    visible:
-      id: "prize-bank-error"
-    timeout: 20000
 - tapOn:
     id: "prize-bank-back"
 - assertVisible:
