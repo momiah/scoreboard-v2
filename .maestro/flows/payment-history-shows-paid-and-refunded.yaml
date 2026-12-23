@@ -13,6 +13,11 @@ onFlowStart:
     id: "tab-profile"
 - tapOn:
     id: "profile-menu"
+- extendedWaitUntil:
+    visible:
+      id: "profile-menu-PaymentHistory"
+    timeout: 10000
+- waitForAnimationToEnd
 - tapOn:
     id: "profile-menu-PaymentHistory"
 - extendedWaitUntil:

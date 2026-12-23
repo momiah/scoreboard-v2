@@ -9,6 +9,11 @@ onFlowStart:
     id: "tab-profile"
 - tapOn:
     id: "profile-menu"
+- extendedWaitUntil:
+    visible:
+      id: "profile-menu-PrizeBankDetails"
+    timeout: 10000
+- waitForAnimationToEnd
 - tapOn:
     id: "profile-menu-PrizeBankDetails"
 - extendedWaitUntil:
