@@ -14,6 +14,7 @@ import { useNavigation } from "@react-navigation/native";
 import PerformanceStats from "../performance/PerformanceStats";
 import { transformDate } from "@shared/helpers/dateTransform";
 import Tag from "../Tag";
+import { LadderPlayerRatingCard } from "../Rating/LadderRatingCards";
 
 // Function to calculate the current streak
 const currentStreak = (resultLog) => {
@@ -205,6 +206,9 @@ const PlayerDetails = ({
       />
 
       <PerformanceStats statData={statData} selectedPlayer={player} />
+      {!isModal && route?.params?.ladderId && player.userId ? (
+        <LadderPlayerRatingCard ladderId={route.params.ladderId} player={player} />
+      ) : null}
     </>
   );
 

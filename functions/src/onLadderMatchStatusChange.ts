@@ -14,6 +14,7 @@ import {
   reconcileLadderCourtFee,
   type LadderMatchOutcomeKind,
 } from "./helpers/courtFee";
+import { openSportsmanshipRating } from "./sportsmanshipRatings";
 
 const settleLadderPlayoffTie = async (
   ladderId: string,
@@ -93,6 +94,22 @@ export const onLadderMatchStatusChange = onDocumentUpdated(
 
     const outcome = outcomeKindFor(after);
     if (!outcome) return;
+
+    if (outcome === "completed") {
+      try {
+        await openSportsmanshipRating({
+          db: admin.firestore(),
+          ladderId: event.params.ladderId,
+          matchId: event.params.matchId,
+          match: after,
+        });
+      } catch (error) {
+        console.error(
+          `[ratings] could not open rating for match ${event.params.matchId}:`,
+          error,
+        );
+      }
+    }
 
     try {
       // STUB: settle the court fee for `outcome`.

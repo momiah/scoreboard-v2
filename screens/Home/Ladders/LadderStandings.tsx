@@ -24,6 +24,11 @@ import { LadderContext } from "../../../context/LadderContext";
 import { UserContext } from "../../../context/UserContext";
 import { enrichPlayers } from "../../../helpers/enrichPlayers";
 import { formatDisplayName } from "../../../helpers/formatDisplayName";
+import {
+  getLadderPlayerRating,
+  getLadderTeamRating,
+  type RatedProfile,
+} from "../../../helpers/playerRatings";
 import PaginatedList from "../../../components/PaginatedList";
 import PerformanceRow from "../../../components/performance/Player/PerformanceRow";
 import LoadingOverlay from "../../../components/LoadingOverlay";
@@ -36,8 +41,8 @@ interface LadderStandingsParams {
   ladderName?: string;
 }
 
-type RankedParticipant = ScoreboardProfile & { rank: number };
-type RankedTeam = TeamStats & { rank: number };
+type RankedParticipant = ScoreboardProfile & { rank: number; ladderRating?: number | null };
+type RankedTeam = TeamStats & { rank: number; ladderRating?: number | null };
 
 const LadderStandings: React.FC = () => {
   const navigation = useNavigation<NavigationProp<ParamListBase>>();
@@ -112,14 +117,18 @@ const LadderStandings: React.FC = () => {
         : orderedPlayers;
       const start = (page - 1) * pageSize;
       const slice = filtered.slice(start, start + pageSize);
-      const enriched = await enrichPlayers(getUserById, slice);
+      const enriched = (await enrichPlayers(getUserById, slice)) as (RankedParticipant &
+        RatedProfile)[];
       return {
-        items: enriched,
+        items: enriched.map((player) => ({
+          ...player,
+          ladderRating: getLadderPlayerRating(player, ladderId, player).overall,
+        })),
         totalItems: filtered.length,
         totalPages: Math.ceil(filtered.length / pageSize),
       };
     },
-    [orderedPlayers, getUserById],
+    [orderedPlayers, getUserById, ladderId],
   );
 
   const fetchTeamPage = useCallback(
@@ -131,13 +140,25 @@ const LadderStandings: React.FC = () => {
           )
         : orderedTeams;
       const start = (page - 1) * pageSize;
+      const slice = filtered.slice(start, start + pageSize);
+      const items = await Promise.all(
+        slice.map(async (team) => {
+          const profiles = await Promise.all(
+            (team.playerIds ?? []).map((id) => getUserById(id)),
+          );
+          return {
+            ...team,
+            ladderRating: getLadderTeamRating(profiles, ladderId, team).overall,
+          };
+        }),
+      );
       return {
-        items: filtered.slice(start, start + pageSize),
+        items,
         totalItems: filtered.length,
         totalPages: Math.ceil(filtered.length / pageSize),
       };
     },
-    [orderedTeams],
+    [orderedTeams, getUserById, ladderId],
   );
 
   const renderPlayer = useCallback(
@@ -146,12 +167,13 @@ const LadderStandings: React.FC = () => {
         player={item}
         rank={item.rank}
         ladder
+        rating={item.ladderRating ?? null}
         onPress={(p: ScoreboardProfile) =>
-          navigation.navigate("PlayerDetails", { selectedPlayer: p })
+          navigation.navigate("PlayerDetails", { selectedPlayer: p, ladderId })
         }
       />
     ),
-    [navigation],
+    [navigation, ladderId],
   );
 
   const renderTeam = useCallback(
@@ -160,12 +182,13 @@ const LadderStandings: React.FC = () => {
         team={item}
         rank={item.rank}
         ladder
+        rating={item.ladderRating ?? null}
         onPress={(team: TeamStats) =>
-          navigation.navigate("TeamDetails", { team })
+          navigation.navigate("TeamDetails", { team, ladderId })
         }
       />
     ),
-    [navigation],
+    [navigation, ladderId],
   );
 
   const isTeams = mode === "teams";

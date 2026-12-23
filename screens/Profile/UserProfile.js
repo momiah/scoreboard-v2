@@ -33,6 +33,9 @@ import MedalDisplay from "../../components/performance/MedalDisplay";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import ProfileActivity from "../../components/Profiles/ProfileActivity";
 import ProfilePerformance from "../../components/Profiles/ProfilePerformance";
+import { ProfileRatingBadge } from "../../components/Rating/RatingCard";
+import { getGlobalPlayerRating } from "../../helpers/playerRatings";
+import { fetchLadderMatchesPlayed } from "../../services/playerRatings";
 import RankSuffix from "../../components/RankSuffix";
 import { formatNumber } from "../../helpers/formatNumber";
 import Icon from "react-native-ico-flags";
@@ -74,6 +77,8 @@ const UserProfile = () => {
   const [profile, setProfile] = useState(null);
   const [loading, setLoading] = useState(true);
   const [selectedTab, setSelectedTab] = useState("Performance");
+  const [scrollToRatingKey, setScrollToRatingKey] = useState(0);
+  const [ladderMatchesPlayed, setLadderMatchesPlayed] = useState(0);
   const [globalRank, setGlobalRank] = useState(null);
   const [countryRank, setCountryRank] = useState(null);
   const [refreshing, setRefreshing] = useState(false);
@@ -115,6 +120,25 @@ const UserProfile = () => {
     useCallback(() => {
       loadProfile();
     }, [route.params?.userId, currentUser]),
+  );
+
+  useEffect(() => {
+    if (!profile?.userId) return;
+    let active = true;
+    fetchLadderMatchesPlayed(profile.userId)
+      .then((count) => active && setLadderMatchesPlayed(count))
+      .catch((error) => console.error("Ladder match count failed:", error));
+    return () => {
+      active = false;
+    };
+  }, [profile?.userId]);
+
+  const isOwnProfile =
+    !route.params?.userId || route.params?.userId === currentUser?.userId;
+
+  const playerRating = useMemo(
+    () => getGlobalPlayerRating(profile, ladderMatchesPlayed),
+    [profile, ladderMatchesPlayed],
   );
 
   useEffect(() => {
@@ -247,7 +271,15 @@ const UserProfile = () => {
           </ScrollView>
         );
       case "Performance":
-        return <ProfilePerformance profile={profile} globalRank={globalRank} />;
+        return (
+          <ProfilePerformance
+            profile={profile}
+            globalRank={globalRank}
+            rating={playerRating}
+            isOwnProfile={isOwnProfile}
+            scrollToRatingKey={scrollToRatingKey}
+          />
+        );
       case "Activity":
         return <ProfileActivity profile={profile} />;
       case "Videos":
@@ -261,10 +293,16 @@ const UserProfile = () => {
       default:
         return null;
     }
-  }, [selectedTab, renderProfileContent]);
+  }, [
+    selectedTab,
+    renderProfileContent,
+    profile,
+    globalRank,
+    playerRating,
+    isOwnProfile,
+    scrollToRatingKey,
+  ]);
 
-  const isOwnProfile =
-    !route.params?.userId || route.params?.userId === currentUser?.userId;
 
   const rawXP = profileDetail?.XP; // Keep as number
   const profileXp = formatNumber(rawXP?.toFixed(0) || 1); // For display only
@@ -441,6 +479,13 @@ const UserProfile = () => {
                 suffixStyle={{ color: "rgba(255,255,255,0.7)" }}
               />
             </CCRankContainer>
+            <ProfileRatingBadge
+              score={playerRating.overall}
+              onPress={() => {
+                setSelectedTab("Performance");
+                setScrollToRatingKey((key) => key + 1);
+              }}
+            />
             <View
               style={{ flexDirection: "row", alignItems: "center", gap: 5 }}
             >
