@@ -190,13 +190,17 @@ const LadderPreRegistrations: React.FC = () => {
         right={
           <TouchableOpacity
             testID="ladder-filters-open"
-            accessibilityLabel="Filter ladders"
+            accessibilityLabel={
+              activeFilterCount > 0
+                ? `Filter ladders, ${activeFilterCount} active`
+                : "Filter ladders"
+            }
             hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
             onPress={() => setFiltersVisible(true)}
           >
             <Ionicons name="options-outline" size={24} color="#00A2FF" />
             {activeFilterCount > 0 ? (
-              <FilterBadge testID="ladder-filters-count">
+              <FilterBadge>
                 <FilterBadgeText>{activeFilterCount}</FilterBadgeText>
               </FilterBadge>
             ) : null}

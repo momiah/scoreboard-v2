@@ -25,12 +25,12 @@ onFlowComplete:
     id: "ladder-filter-pill-status"
     text: ".*In season.*"
 - assertVisible:
-    id: "ladder-filters-count"
-    text: "1"
-- scrollUntilVisible:
-    element:
-      id: "ladder-option-maestro-list-filter-in-season"
-    direction: DOWN
+    id: "ladder-filters-open"
+    text: "Filter ladders, 1 active"
+- runFlow:
+    file: ../utilities/ladders/find-ladder-ticket.yaml
+    env:
+      LADDER_ID: "maestro-list-filter-in-season"
 - assertNotVisible:
     id: "ladder-option-maestro-list-filter-filling-up"
 
@@ -38,19 +38,23 @@ onFlowComplete:
     element:
       id: "ladder-filter-pill-status"
     direction: UP
+    timeout: 20000
+- waitForAnimationToEnd
 - tapOn:
     id: "ladder-filter-pill-status"
 - assertNotVisible:
     id: "ladder-filter-pill-status"
-- scrollUntilVisible:
-    element:
-      id: "ladder-option-maestro-list-filter-filling-up"
-    direction: DOWN
+- runFlow:
+    file: ../utilities/ladders/find-ladder-ticket.yaml
+    env:
+      LADDER_ID: "maestro-list-filter-filling-up"
 
 - scrollUntilVisible:
     element:
       id: "ladder-filters-open"
     direction: UP
+    timeout: 20000
+- waitForAnimationToEnd
 - tapOn:
     id: "ladder-filters-open"
 - tapOn:
@@ -86,8 +90,8 @@ onFlowComplete:
     id: "ladder-filter-pill-location"
     text: ".*France · Paris.*"
 - assertVisible:
-    id: "ladder-filters-count"
-    text: "2"
+    id: "ladder-filters-open"
+    text: "Filter ladders, 2 active"
 - assertVisible:
     id: "ladder-option-maestro-list-filter-filling-up"
 - assertNotVisible:
@@ -110,15 +114,16 @@ onFlowComplete:
     id: "ladder-option-maestro-list-filter-filling-up"
 - tapOn:
     id: "ladder-filters-empty-clear"
-- assertNotVisible:
-    id: "ladder-filters-count"
+- assertVisible:
+    id: "ladder-filters-open"
+    text: "Filter ladders"
 - assertNotVisible:
     id: "ladder-filter-pill-location"
-- scrollUntilVisible:
-    element:
-      id: "ladder-option-maestro-list-filter-in-season"
-    direction: DOWN
-- scrollUntilVisible:
-    element:
-      id: "ladder-option-maestro-list-filter-filling-up"
-    direction: DOWN
+- runFlow:
+    file: ../utilities/ladders/find-ladder-ticket.yaml
+    env:
+      LADDER_ID: "maestro-list-filter-in-season"
+- runFlow:
+    file: ../utilities/ladders/find-ladder-ticket.yaml
+    env:
+      LADDER_ID: "maestro-list-filter-filling-up"
