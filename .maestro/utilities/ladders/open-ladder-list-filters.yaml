@@ -1,0 +1,33 @@
+appId: com.courtchamp
+---
+# Seeds the two list-filter ladders, opens Browse Ladders on Community and
+# waits for both seeded tickets.
+- runFlow:
+    file: ../playoffs/harness.yaml
+    env:
+      BUTTON: "maestro-seed-ladder-list-filters"
+- repeat:
+    times: 6
+    commands:
+      - swipe:
+          start: 50%, 25%
+          end: 50%, 85%
+          duration: 300
+- scrollUntilVisible:
+    element: "Browse Ladders"
+    direction: DOWN
+- tapOn: "Browse Ladders"
+- tapOn:
+    id: "ladders-tab-community"
+- extendedWaitUntil:
+    visible:
+      id: "ladder-filters-open"
+    timeout: 15000
+- runFlow:
+    file: find-ladder-ticket.yaml
+    env:
+      LADDER_ID: "maestro-list-filter-filling-up"
+- runFlow:
+    file: find-ladder-ticket.yaml
+    env:
+      LADDER_ID: "maestro-list-filter-in-season"

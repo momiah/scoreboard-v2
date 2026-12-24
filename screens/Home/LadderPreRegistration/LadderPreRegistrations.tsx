@@ -19,6 +19,18 @@ import LadderTicket, {
 } from "../../../components/ladder/LadderTicket";
 import PreRegistrationHeader from "../../../components/LadderPreRegistration/PreRegistrationHeader";
 import { useLadderPreRegistrations } from "../../../hooks/useLadderPreRegistrations";
+import LadderListFilterModal, {
+  FilterChip,
+  FilterChipText,
+} from "../../../components/ladder/LadderListFilterModal";
+import {
+  EMPTY_LADDER_LIST_FILTERS,
+  LADDER_LIST_STATUS_LABELS,
+  countActiveLadderListFilters,
+  filterLadderList,
+  getLadderLocationLabel,
+  type LadderListFilters,
+} from "../../../helpers/ladderListFilters";
 import { handleSocialPress } from "../../../helpers/handleSocialPress";
 import {
   LADDER_PRE_REGISTRATION_COLORS as COLORS,
@@ -55,6 +67,10 @@ const LadderPreRegistrations: React.FC = () => {
   const userId = currentUser?.userId;
   const [activeTab, setActiveTab] = useState<LadderTab>("cash");
   const [joinedIds, setJoinedIds] = useState<Set<string>>(new Set());
+  const [filters, setFilters] = useState<LadderListFilters>(
+    EMPTY_LADDER_LIST_FILTERS,
+  );
+  const [filtersVisible, setFiltersVisible] = useState(false);
 
   useEffect(() => {
     fetchUpcomingLadders();
@@ -86,9 +102,46 @@ const LadderPreRegistrations: React.FC = () => {
 
   const inTab = (ladder: { entryFee: number; currencyType?: string }) =>
     activeTab === "cash" ? isCashLadder(ladder) : !isCashLadder(ladder);
-  const visibleLadders = runningLadders.filter(inTab);
-  const visible = preRegistrations.filter(inTab);
-  const nothingOpen = visibleLadders.length === 0 && visible.length === 0;
+  const tabLadders = runningLadders.filter(inTab);
+  const tabPreRegistrations = preRegistrations.filter(inTab);
+  const nothingOpen =
+    tabLadders.length === 0 && tabPreRegistrations.length === 0;
+  const visibleLadders = filterLadderList(tabLadders, filters);
+  const visible = filterLadderList(tabPreRegistrations, filters);
+  const nothingMatches = visibleLadders.length === 0 && visible.length === 0;
+  const activeFilterCount = countActiveLadderListFilters(filters);
+  const locationLabel = getLadderLocationLabel(filters);
+
+  const countMatches = (draft: LadderListFilters) =>
+    filterLadderList(tabLadders, draft).length +
+    filterLadderList(tabPreRegistrations, draft).length;
+
+  const activePills = [
+    filters.status && {
+      key: "status",
+      label: LADDER_LIST_STATUS_LABELS[filters.status],
+      clear: { status: null },
+    },
+    locationLabel && {
+      key: "location",
+      label: locationLabel,
+      clear: { countryCode: null, city: null },
+    },
+    filters.ladderType && {
+      key: "format",
+      label: filters.ladderType,
+      clear: { ladderType: null },
+    },
+    filters.genderType && {
+      key: "gender",
+      label: filters.genderType,
+      clear: { genderType: null },
+    },
+  ].filter(Boolean) as {
+    key: string;
+    label: string;
+    clear: Partial<LadderListFilters>;
+  }[];
 
   const renderLiveLadder = (ladder: Ladder) => {
     const joined = joinedIds.has(ladder.ladderId);
@@ -132,7 +185,28 @@ const LadderPreRegistrations: React.FC = () => {
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: COLORS.screen }}>
-      <PreRegistrationHeader title="Ladders" />
+      <PreRegistrationHeader
+        title="Ladders"
+        right={
+          <TouchableOpacity
+            testID="ladder-filters-open"
+            accessibilityLabel={
+              activeFilterCount > 0
+                ? `Filter ladders, ${activeFilterCount} active`
+                : "Filter ladders"
+            }
+            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+            onPress={() => setFiltersVisible(true)}
+          >
+            <Ionicons name="options-outline" size={24} color="#00A2FF" />
+            {activeFilterCount > 0 ? (
+              <FilterBadge>
+                <FilterBadgeText>{activeFilterCount}</FilterBadgeText>
+              </FilterBadge>
+            ) : null}
+          </TouchableOpacity>
+        }
+      />
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 40 }}>
         <LineTabs
           tabs={TABS}
@@ -140,6 +214,31 @@ const LadderPreRegistrations: React.FC = () => {
           onTabPress={setActiveTab}
           testIDPrefix="ladders-tab"
         />
+
+        {activePills.length > 0 ? (
+          <PillRow>
+            {activePills.map((pill) => (
+              <FilterChip
+                key={pill.key}
+                selected
+                testID={`ladder-filter-pill-${pill.key}`}
+                accessibilityLabel={`Remove ${pill.label} filter`}
+                onPress={() =>
+                  setFilters((current) => ({ ...current, ...pill.clear }))
+                }
+              >
+                <FilterChipText selected>{pill.label}</FilterChipText>
+                <Ionicons name="close" size={14} color="white" />
+              </FilterChip>
+            ))}
+            <TouchableOpacity
+              testID="ladder-filters-clear-all"
+              onPress={() => setFilters(EMPTY_LADDER_LIST_FILTERS)}
+            >
+              <ClearAllText>Clear all</ClearAllText>
+            </TouchableOpacity>
+          </PillRow>
+        ) : null}
 
         <TabContent>
           {loading ||
@@ -178,6 +277,18 @@ const LadderPreRegistrations: React.FC = () => {
               No {activeTab === "cash" ? "Cash" : "Community"} Ladders right
               now. Check back soon.
             </EmptyText>
+          ) : nothingMatches ? (
+            <CommunityEmpty testID="ladder-filters-empty">
+              <EmptyText style={{ marginTop: 0 }}>
+                No ladders match these filters.
+              </EmptyText>
+              <TouchableOpacity
+                testID="ladder-filters-empty-clear"
+                onPress={() => setFilters(EMPTY_LADDER_LIST_FILTERS)}
+              >
+                <ClearAllText>Clear filters</ClearAllText>
+              </TouchableOpacity>
+            </CommunityEmpty>
           ) : (
             <>
               {visibleLadders.map(renderLiveLadder)}
@@ -190,9 +301,53 @@ const LadderPreRegistrations: React.FC = () => {
           <Footnote>{`${PAID_LADDER_AGE_DISCLAIMER} ${getPlatformFeeRateFootnote()}`}</Footnote>
         ) : null}
       </ScrollView>
+
+      <LadderListFilterModal
+        visible={filtersVisible}
+        onClose={() => setFiltersVisible(false)}
+        filters={filters}
+        onApply={(next) => {
+          setFilters(next);
+          setFiltersVisible(false);
+        }}
+        items={[...runningLadders, ...preRegistrations]}
+        countMatches={countMatches}
+      />
     </SafeAreaView>
   );
 };
+
+const FilterBadge = styled.View({
+  position: "absolute",
+  top: -6,
+  right: -8,
+  minWidth: 16,
+  height: 16,
+  borderRadius: 8,
+  paddingHorizontal: 4,
+  alignItems: "center",
+  justifyContent: "center",
+  backgroundColor: "#00A2FF",
+});
+
+const FilterBadgeText = styled.Text({
+  color: "white",
+  fontSize: 10,
+  fontWeight: "bold",
+});
+
+const PillRow = styled.View({
+  flexDirection: "row",
+  flexWrap: "wrap",
+  alignItems: "center",
+  gap: 8,
+  marginTop: 12,
+});
+
+const ClearAllText = styled.Text({
+  color: COLORS.blue,
+  fontSize: 13,
+});
 
 const TabContent = styled.View({
   marginTop: 12,

@@ -1,0 +1,16 @@
+appId: com.courtchamp
+---
+# Scrolls the Ladders list back to the top, then down until the ticket for
+# LADDER_ID shows, wherever it sits in the list.
+- repeat:
+    times: 3
+    commands:
+      - swipe:
+          start: 50%, 30%
+          end: 50%, 85%
+          duration: 300
+- scrollUntilVisible:
+    element:
+      id: "ladder-option-${LADDER_ID}"
+    direction: DOWN
+    timeout: 20000
