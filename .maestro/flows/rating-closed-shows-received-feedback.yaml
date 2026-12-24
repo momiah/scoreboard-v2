@@ -1,0 +1,40 @@
+appId: com.courtchamp
+onFlowStart:
+  - runFlow: ../login.yaml
+---
+- runFlow:
+    file: ../utilities/harness.yaml
+    env:
+      BUTTON: "maestro-seed-rating-closed"
+- copyTextFrom:
+    id: "maestro-expected-rating-opponent"
+- evalScript: ${output.opponent = maestro.copiedText}
+- copyTextFrom:
+    id: "maestro-expected-rating-opponent-screen"
+- evalScript: ${output.opponentScreen = maestro.copiedText}
+- copyTextFrom:
+    id: "maestro-expected-rating-opponent-tag"
+- evalScript: ${output.tag = maestro.copiedText}
+
+- tapOn:
+    id: "tab-competitions"
+- tapOn:
+    id: "competitions-notifications-button"
+- extendedWaitUntil:
+    visible: ".*Your feedback from ${output.opponent} is ready to see.*"
+    timeout: 15000
+- tapOn: ".*Your feedback from ${output.opponent} is ready to see.*"
+- extendedWaitUntil:
+    visible:
+      id: "feedback-closed"
+    timeout: 15000
+
+# The window has closed: no rating form, and the opponent's feedback is open.
+- assertVisible: "Rating has closed for this match."
+- assertNotVisible:
+    id: "feedback-submit"
+- assertNotVisible:
+    id: "feedback-star-1"
+- assertVisible:
+    id: "feedback-revealed"
+- assertVisible: "${output.tag}"

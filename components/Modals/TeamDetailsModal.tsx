@@ -27,6 +27,7 @@ const AnimateNumber = AnimateNumberUntyped as React.ComponentType<{
 import ResultLog from "../performance/ResultLog";
 import MedalProgress from "../performance/MedalProgress";
 import TeamDetailsSkeleton from "../Skeletons/TeamDetailsSkeleton";
+import { LadderTeamRatingCard } from "../Rating/LadderRatingCards";
 import { buildNotification } from "../../helpers/notifications/buildNotification";
 
 interface TeamDetailsModalProps {
@@ -35,7 +36,9 @@ interface TeamDetailsModalProps {
   setShowTeamDetails?: (value: boolean) => void;
   teamStats?: TeamStats;
   // Screen mode (Ladder team home / standings) — injected by React Navigation
-  route?: { params?: { teamId?: string; team?: TeamStats; ladder?: Ladder } };
+  route?: {
+    params?: { teamId?: string; team?: TeamStats; ladder?: Ladder; ladderId?: string };
+  };
 }
 
 const memberName = (member: TeamMember): string =>
@@ -142,6 +145,7 @@ const TeamDetailsModal: React.FC<TeamDetailsModalProps> = ({
   const teamId = route?.params?.teamId;
   const passedTeam = route?.params?.team ?? null;
   const ladder = route?.params?.ladder;
+  const ratingLadderId: string | undefined = route?.params?.ladderId ?? ladder?.ladderId;
   // Subscribe to the root team doc whenever its id is resolvable (opened by
   // teamId, or a team passed from ladder standings). The root doc is
   // authoritative for status/members; the passed team keeps its
@@ -453,6 +457,15 @@ const TeamDetailsModal: React.FC<TeamDetailsModalProps> = ({
             testID="team-details-cp"
           />
           <StatsBlock team={statsTeam ?? team} useMatchLog />
+          {ratingLadderId && (statsTeam ?? team).teamKey ? (
+            <LadderTeamRatingCard
+              ladderId={ratingLadderId}
+              team={{
+                ...(statsTeam ?? team),
+                playerIds: (statsTeam ?? team).playerIds ?? team.playerIds,
+              }}
+            />
+          ) : null}
         </Body>
       )}
     </Screen>

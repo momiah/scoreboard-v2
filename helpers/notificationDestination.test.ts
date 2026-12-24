@@ -15,6 +15,20 @@ const pushTarget = (data: Record<string, unknown>) => {
 };
 
 describe("getNotificationDestination", () => {
+  it("opens the feedback screen for a match rating notice, from the inbox or a push", () => {
+    const data = { ladderId: "ladder-1", matchId: "match-1" };
+    const destination = {
+      route: "MatchFeedback",
+      params: { ladderId: "ladder-1", matchId: "match-1" },
+    };
+    expect(
+      getNotificationDestination(notificationTypes.INFORMATION.LADDER_MATCH_RATING.TYPE, data),
+    ).toEqual(destination);
+    expect(
+      pushTarget({ ...data, type: notificationTypes.INFORMATION.LADDER_MATCH_RATING.TYPE }),
+    ).toMatchObject({ name: "Competitions", params: { screen: "MatchFeedback" } });
+  });
+
   it("opens the club a club notice is about", () => {
     expect(
       getNotificationDestination(notificationTypes.INFORMATION.CLUB.TYPE, {

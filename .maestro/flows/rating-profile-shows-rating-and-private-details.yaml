@@ -1,0 +1,106 @@
+appId: com.courtchamp
+onFlowStart:
+  - runFlow: ../login.yaml
+---
+- runFlow:
+    file: ../utilities/harness.yaml
+    env:
+      BUTTON: "maestro-seed-rating-profile"
+- copyTextFrom:
+    id: "maestro-expected-rating-overall"
+- evalScript: ${output.overall = maestro.copiedText}
+- copyTextFrom:
+    id: "maestro-expected-rating-conduct"
+- evalScript: ${output.conduct = maestro.copiedText}
+- copyTextFrom:
+    id: "maestro-expected-rating-sportsmanship"
+- evalScript: ${output.sportsmanship = maestro.copiedText}
+- copyTextFrom:
+    id: "maestro-expected-rating-ladder-overall"
+- evalScript: ${output.ladderOverall = maestro.copiedText}
+- copyTextFrom:
+    id: "maestro-expected-rating-flagged-late"
+- evalScript: ${output.flaggedLate = maestro.copiedText}
+- copyTextFrom:
+    id: "maestro-expected-rating-test-user-id"
+- evalScript: ${output.userId = maestro.copiedText}
+
+# The shield in the profile header shows the overall and jumps to the card.
+- tapOn:
+    id: "tab-profile"
+- extendedWaitUntil:
+    visible:
+      id: "profile-rating-badge"
+    timeout: 15000
+- assertVisible:
+    id: "profile-rating-badge"
+    text: ".*${output.overall}.*"
+- tapOn:
+    id: "profile-rating-badge"
+- extendedWaitUntil:
+    visible:
+      id: "profile-rating-section"
+    timeout: 15000
+- assertVisible:
+    id: "profile-rating-overall"
+    text: "${output.overall}"
+- assertVisible:
+    id: "profile-rating-conduct-value"
+    text: "${output.conduct}"
+- assertVisible:
+    id: "profile-rating-sportsmanship-value"
+    text: "${output.sportsmanship}"
+
+# Only the account holder sees their strikes and what opponents flagged.
+- scrollUntilVisible:
+    element:
+      id: "profile-rating-private"
+    direction: DOWN
+- assertVisible: "Only visible to you"
+- assertVisible:
+    id: "profile-strikes-no_show"
+- scrollUntilVisible:
+    element:
+      id: "profile-flagged-late"
+    direction: DOWN
+- assertVisible:
+    id: "profile-flagged-late-count"
+    text: "${output.flaggedLate}"
+
+# The ladder player screen, from the user's Current Position, shows their
+# rating for that ladder.
+- tapOn:
+    id: "tab-competitions"
+- tapOn:
+    id: "competitions-notifications-button"
+- extendedWaitUntil:
+    visible: ".*Maestro: open Maestro Rating Ladder on Summary.*"
+    timeout: 15000
+- tapOn: ".*Maestro: open Maestro Rating Ladder on Summary.*"
+- scrollUntilVisible:
+    element:
+      id: "ladder-position-summary"
+    direction: DOWN
+    timeout: 20000
+- tapOn:
+    id: "ladder-position-summary"
+    point: 50%,75%
+- extendedWaitUntil:
+    visible:
+      id: "player-details-screen"
+    timeout: 15000
+- scrollUntilVisible:
+    element:
+      id: "ladder-player-rating"
+    direction: DOWN
+- assertVisible:
+    id: "ladder-player-rating-overall"
+    text: "${output.ladderOverall}"
+- assertNotVisible: "Only visible to you"
+- tapOn:
+    id: "player-details-back"
+
+- runFlow:
+    file: ../utilities/harness.yaml
+    env:
+      BUTTON: "maestro-cleanup-rating-test-data"

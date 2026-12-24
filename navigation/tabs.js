@@ -27,6 +27,7 @@ import LadderMenu from "../screens/Home/Ladders/LadderMenu";
 import LadderPostedMatches from "../screens/Home/Ladders/LadderPostedMatches";
 import PlayoffMatchDetails from "../screens/Home/Ladders/PlayoffMatchDetails";
 import MatchDetailsMenu from "../screens/Home/Ladders/MatchDetailsMenu";
+import MatchFeedback from "../screens/Home/Ladders/MatchFeedback";
 import UserProfile from "../screens/Profile/UserProfile";
 import ProfileMenu from "../screens/Profile/ProfileMenu";
 import EditProfile from "../screens/Profile/EditProfile";
@@ -114,6 +115,7 @@ const renderLadderScreens = () => (
     <Stack.Screen name="LadderPostedMatches" component={LadderPostedMatches} />
     <Stack.Screen name="PlayoffMatchDetails" component={PlayoffMatchDetails} />
     <Stack.Screen name="MatchDetailsMenu" component={MatchDetailsMenu} />
+    <Stack.Screen name="MatchFeedback" component={MatchFeedback} />
   </>
 );
 
