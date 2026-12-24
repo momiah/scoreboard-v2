@@ -256,6 +256,7 @@ const GameVideoCard: React.FC<GameVideoCardProps> = ({
           </ActionButton>
           <View style={{ flex: 1, alignItems: "flex-end" }}>
             <TouchableOpacity
+              testID={`game-video-menu-${video.gameId}_${video.postedBy.userId}`}
               onPress={() => setMenuVisible(true)}
               hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
             >

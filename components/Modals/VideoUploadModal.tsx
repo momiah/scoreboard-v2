@@ -430,6 +430,7 @@ const VideoUploadModal: React.FC<VideoUploadModalProps> = ({
 
           {/* ── Upload button ── */}
           <UploadButton
+            testID="video-upload-submit"
             onPress={handleUpload}
             disabled={!hasVideo || isUploading || isCompressing}
             style={{

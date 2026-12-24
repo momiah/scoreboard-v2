@@ -401,6 +401,7 @@ const GameScreen: React.FC = () => {
       return (
         <PlaceholderWrapper>
           <ActionPlaceholder
+            testID="game-screen-upload-video"
             message={
               isUploadingThisGame
                 ? "Upload in progress..."
