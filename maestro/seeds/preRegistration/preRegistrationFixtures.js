@@ -205,7 +205,7 @@ export const expectedFor = (key, { registrantCount }) => {
     meta: cash
       ? `${size} · Top ${prizePlaces} ${noun === "team" ? "teams " : ""}paid`
       : `${size} · Top ${prizePlaces} win CP`,
-    location: getLadderLocation(ladder),
+    location: getLadderLocation(ladder).toUpperCase(),
     entry: cash ? `${formatCurrency(ladder.entryFee, ladder.currencyType)}*` : "Free",
     entryCaption: cash ? (noun === "team" ? "entry per team" : "entry") : "to enter",
     registrants:

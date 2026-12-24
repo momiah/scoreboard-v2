@@ -1,0 +1,31 @@
+appId: com.courtchamp
+onFlowStart:
+  - runFlow: ../login.yaml
+onFlowComplete:
+  - runFlow: ../utilities/ladders/cleanup-ladder-list-filters.yaml
+---
+# A ladder ticket's header is its location with a pin, "PARIS, FR", in place
+# of "REGIONAL LADDER", and the location line under the size is gone.
+- runFlow: ../utilities/ladders/open-ladder-list-filters.yaml
+
+- runFlow:
+    file: ../utilities/ladders/find-ladder-ticket.yaml
+    env:
+      LADDER_ID: "maestro-list-filter-filling-up"
+- assertVisible:
+    id: "ladder-option-maestro-list-filter-filling-up"
+    text: ".*PARIS, FR.*Women's Singles.*"
+- assertNotVisible:
+    id: "ladder-option-maestro-list-filter-filling-up"
+    text: ".*REGIONAL LADDER.*"
+- assertNotVisible:
+    id: "ladder-option-maestro-list-filter-filling-up"
+    text: ".*win CP.*Paris, FR.*"
+
+- runFlow:
+    file: ../utilities/ladders/find-ladder-ticket.yaml
+    env:
+      LADDER_ID: "maestro-list-filter-in-season"
+- assertVisible:
+    id: "ladder-option-maestro-list-filter-in-season"
+    text: ".*COPENHAGEN, DK.*Men's Singles.*"
