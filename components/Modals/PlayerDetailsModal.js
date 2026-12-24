@@ -15,6 +15,7 @@ import PerformanceStats from "../performance/PerformanceStats";
 import { transformDate } from "@shared/helpers/dateTransform";
 import Tag from "../Tag";
 import LadderFamiliarity from "../ladder/LadderFamiliarity";
+import { LadderPlayerRatingCard } from "../Rating/LadderRatingCards";
 
 // Function to calculate the current streak
 const currentStreak = (resultLog) => {
@@ -213,6 +214,9 @@ const PlayerDetails = ({
           testID="player-details-familiarity"
         />
       )}
+      {!isModal && route?.params?.ladderId && player.userId ? (
+        <LadderPlayerRatingCard ladderId={route.params.ladderId} player={player} />
+      ) : null}
     </>
   );
 

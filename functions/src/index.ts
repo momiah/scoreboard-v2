@@ -33,6 +33,11 @@ import {
   checkUsernameAvailable,
 } from "./signupAvailability";
 
+import {
+  onSportsmanshipRatingCreated,
+  releaseClosedSportsmanshipRatings,
+} from "./sportsmanshipRatings";
+
 admin.initializeApp();
 
 export {
@@ -46,6 +51,8 @@ export {
   autoApproveLadderGames,
   autoExpireLadderMatches,
   onLadderMatchStatusChange,
+  onSportsmanshipRatingCreated,
+  releaseClosedSportsmanshipRatings,
   onLadderPrizePayoutReviewed,
   autoVoidLadderDisputes,
   processLadderPhases,

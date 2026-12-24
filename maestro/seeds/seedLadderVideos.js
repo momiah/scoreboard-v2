@@ -9,6 +9,7 @@ import {
   setDoc,
   where,
 } from "firebase/firestore";
+import { getFunctions, httpsCallable } from "firebase/functions";
 import moment from "moment";
 import { db } from "../../services/firebase.config";
 import { deleteFixtureUsers, writeFixtureUser } from "../fixtures/fixtureUsers";
@@ -157,6 +158,31 @@ const deleteVideosOfLadder = async (ladderId) => {
   await Promise.all(videos.docs.map((d) => deleteDoc(d.ref)));
 };
 
+// Seeded videos have no file. A video uploaded by a flow has one in R2, which
+// only the deleteVideo callable can remove. The extra fields are what the
+// deployed deleteVideo required before it read them from the video doc.
+const deleteUploadedVideoFiles = (videos) =>
+  Promise.all(
+    videos.docs
+      .filter((videoDoc) => videoDoc.data().videoUrl)
+      .map((videoDoc) => {
+        const video = videoDoc.data();
+        return httpsCallable(
+          getFunctions(),
+          "deleteVideo",
+        )({
+          docId: videoDoc.id,
+          videoUrl: video.videoUrl,
+          gameId: video.gameId,
+          competitionId: video.competitionId,
+          competitionType: video.competitionType,
+          requestingUserId: video.postedBy?.userId,
+        }).catch((error) =>
+          console.warn("[seedLadderVideos] deleteVideo failed:", error),
+        );
+      }),
+  );
+
 const deleteLadderVideosData = async (testUser) => {
   const [videos, matches, participants] = await Promise.all([
     ladderVideos(MAESTRO_VIDEOS_LADDER_ID),
@@ -167,6 +193,7 @@ const deleteLadderVideosData = async (testUser) => {
       collection(db, "ladders", MAESTRO_VIDEOS_LADDER_ID, "ladderParticipants"),
     ),
   ]);
+  await deleteUploadedVideoFiles(videos);
   const notifications = testUser?.userId
     ? await Promise.all(
         ["data.ladderId", "data.competitionId"].map((field) =>
@@ -427,6 +454,7 @@ export const seedLadderVideos = async ({
     matchId: MAESTRO_VIDEOS_MATCH_ID,
     otherMatchId: MAESTRO_VIDEOS_OTHER_MATCH_ID,
     withVideos,
+    expected: { ownGameVideoId: `${userGames[0].gameId}_${testUser.userId}` },
   };
 };
 

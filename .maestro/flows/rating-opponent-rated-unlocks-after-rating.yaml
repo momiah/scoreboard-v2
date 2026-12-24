@@ -1,0 +1,48 @@
+appId: com.courtchamp
+onFlowStart:
+  - runFlow: ../login.yaml
+---
+- runFlow:
+    file: ../utilities/harness.yaml
+    env:
+      BUTTON: "maestro-seed-rating-opponent-rated"
+- copyTextFrom:
+    id: "maestro-expected-rating-opponent"
+- evalScript: ${output.opponent = maestro.copiedText}
+- copyTextFrom:
+    id: "maestro-expected-rating-opponent-screen"
+- evalScript: ${output.opponentScreen = maestro.copiedText}
+- copyTextFrom:
+    id: "maestro-expected-rating-opponent-tag"
+- evalScript: ${output.tag = maestro.copiedText}
+
+- tapOn:
+    id: "tab-competitions"
+- tapOn:
+    id: "competitions-notifications-button"
+- extendedWaitUntil:
+    visible: ".*${output.opponent} left you feedback. Rate them to see it.*"
+    timeout: 15000
+- tapOn: ".*${output.opponent} left you feedback. Rate them to see it.*"
+- extendedWaitUntil:
+    visible:
+      id: "feedback-screen"
+    timeout: 15000
+
+# Their feedback is hidden until the user rates back.
+- assertNotVisible:
+    id: "feedback-revealed"
+- assertNotVisible: "${output.tag}"
+- tapOn:
+    id: "feedback-star-3"
+- tapOn:
+    id: "feedback-submit"
+
+- extendedWaitUntil:
+    visible:
+      id: "feedback-revealed"
+    timeout: 15000
+- assertVisible: "Rating sent"
+- assertVisible: "Their feedback for you"
+- assertVisible: "Excellent"
+- assertVisible: "${output.tag}"

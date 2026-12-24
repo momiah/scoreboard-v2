@@ -1,0 +1,56 @@
+appId: com.courtchamp
+onFlowStart:
+  - runFlow: ../login.yaml
+---
+# Uploads a real clip to game 1 of the test user's ladder match:
+# generateR2UploadUrl, the upload to R2 and updateGameVideoUrl all have to
+# accept it. The system video picker is only reachable on Android (see
+# .maestro/README.md), so on iOS the flow stops once the upload sheet is open.
+# Re-seeding or cleanup removes the uploaded file through deleteVideo.
+- runFlow:
+    file: ../utilities/playoffs/harness.yaml
+    env:
+      BUTTON: "maestro-seed-ladder-videos"
+- copyTextFrom:
+    id: "maestro-expected-ownGameVideoId"
+- evalScript: ${output.ownVideo = maestro.copiedText}
+- runFlow: ../utilities/ladders/open-ladder-video-notification.yaml
+- scrollUntilVisible:
+    element:
+      id: "game-screen-upload-video"
+    direction: DOWN
+- tapOn:
+    id: "game-screen-upload-video"
+- extendedWaitUntil:
+    visible:
+      id: "video-upload-select"
+    timeout: 10000
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - tapOn:
+          id: "video-upload-modal-close"
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - addMedia:
+          - "../assets/maestro-test-video.mp4"
+      - tapOn:
+          id: "video-upload-select"
+      - tapOn:
+          text: "(?i)allow.*"
+          optional: true
+      - runFlow: ../utilities/videos/pick-first-video-android.yaml
+      - extendedWaitUntil:
+          visible:
+            id: "video-upload-submit"
+            enabled: true
+          timeout: 60000
+      - tapOn:
+          id: "video-upload-submit"
+      - extendedWaitUntil:
+          visible:
+            id: "game-video-${output.ownVideo}"
+          timeout: 180000

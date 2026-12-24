@@ -10,7 +10,7 @@
     "userInterfaceStyle": "light",
     "newArchEnabled": false,
     "splash": {
-      "image": "./assets/court-champ-logo.png",
+      "image": "./assets/splash/launch-mark.png",
       "resizeMode": "contain",
       "backgroundColor": "#00152B"
     },

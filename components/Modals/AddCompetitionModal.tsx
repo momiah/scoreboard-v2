@@ -1,5 +1,5 @@
-import React, { useState } from "react";
-import { Modal, View, TouchableOpacity, Image, Alert } from "react-native";
+import React, { ReactNode, useState } from "react";
+import { Alert, Image, Modal, ScrollView, TouchableOpacity } from "react-native";
 import { UserProfile } from "@shared/types";
 import styled from "styled-components/native";
 import Ionicons from "@expo/vector-icons/Ionicons";
@@ -20,6 +20,25 @@ interface AddCompetitionModalProps {
   setModalVisible: React.Dispatch<React.SetStateAction<boolean>>;
   currentUser?: UserProfile;
 }
+
+interface OptionProps {
+  testID: string;
+  icon: ReactNode;
+  title: string;
+  subtitle: string;
+  onPress: () => void;
+}
+
+const Option = ({ testID, icon, title, subtitle, onPress }: OptionProps) => (
+  <OptionRow testID={testID} onPress={onPress}>
+    <IconContainer>{icon}</IconContainer>
+    <OptionContent>
+      <OptionTitle>{title}</OptionTitle>
+      <OptionSubtitle>{subtitle}</OptionSubtitle>
+    </OptionContent>
+    <Ionicons name="chevron-forward" size={24} color="#A9A9A9" />
+  </OptionRow>
+);
 
 const AddCompetitionModal: React.FC<AddCompetitionModalProps> = ({
   modalVisible,
@@ -54,6 +73,11 @@ const AddCompetitionModal: React.FC<AddCompetitionModalProps> = ({
     }
   };
 
+  const handleJoinLadder = () => {
+    setModalVisible(false);
+    navigation.navigate("LadderPreRegistrations");
+  };
+
   // Callback to close AddCompetitionModal after successful action
   const handleSuccess = () => {
     setModalVisible(false);
@@ -75,124 +99,62 @@ const AddCompetitionModal: React.FC<AddCompetitionModalProps> = ({
             </CloseButton>
           </ModalHeader>
 
-          <OptionsContainer>
-            <TouchableOpacity
-              onPress={() => handleOptionPress("club")}
-              style={{
-                flexDirection: "row",
-                alignItems: "center",
-                backgroundColor: "#0a1929",
-                borderRadius: 12,
-                padding: 16,
-                borderWidth: 1,
-                borderColor: "#1a2b3d",
-                marginBottom: 15,
-              }}
-            >
-              <IconContainer>
+          <ScrollView contentContainerStyle={{ padding: 20 }}>
+            <Option
+              testID="add-competition-club"
+              icon={
                 <Ionicons
                   name="people-circle-outline"
                   size={32}
                   color="#00A2FF"
                 />
-              </IconContainer>
-              <OptionContent>
-                <OptionTitle>Add Club</OptionTitle>
-                <OptionSubtitle>
-                  Add a Club for your Community where you can create Leagues,
-                  Tournaments and see accumulate Player performance
-                </OptionSubtitle>
-              </OptionContent>
-              <Ionicons name="chevron-forward" size={24} color="#A9A9A9" />
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              onPress={() => handleOptionPress("league")}
-              style={{
-                flexDirection: "row",
-                alignItems: "center",
-                backgroundColor: "#0a1929",
-                borderRadius: 12,
-                padding: 16,
-                borderWidth: 1,
-                borderColor: "#1a2b3d",
-                marginBottom: 15,
-              }}
-            >
-              <IconContainer>
+              }
+              title="Add Club"
+              subtitle="Add a Club for your Community where you can create Leagues, Tournaments and see accumulate Player performance"
+              onPress={() => handleOptionPress("club")}
+            />
+            <Option
+              testID="add-competition-league"
+              icon={
                 <Image
                   source={trophies[4]}
                   style={{ width: 32, height: 32 }}
                   resizeMode="contain"
                   tintColor={"#FFA500"}
                 />
-              </IconContainer>
-              <OptionContent>
-                <OptionTitle>Add League</OptionTitle>
-                <OptionSubtitle>
-                  Add an open league where players report scores till an end
-                  date
-                </OptionSubtitle>
-              </OptionContent>
-              <Ionicons name="chevron-forward" size={24} color="#A9A9A9" />
-            </TouchableOpacity>
-
-            <TouchableOpacity
+              }
+              title="Add League"
+              subtitle="Add an open league where players report scores till an end date"
+              onPress={() => handleOptionPress("league")}
+            />
+            <Option
               testID="add-competition-tournament"
-              onPress={() => handleOptionPress("tournament")}
-              style={{
-                flexDirection: "row",
-                alignItems: "center",
-                backgroundColor: "#0a1929",
-                borderRadius: 12,
-                padding: 16,
-                borderWidth: 1,
-                borderColor: "#1a2b3d",
-                marginBottom: 15,
-              }}
-            >
-              <IconContainer>
+              icon={
                 <Image
                   source={medals[4]}
                   style={{ width: 32, height: 32 }}
                   resizeMode="contain"
                 />
-              </IconContainer>
-              <OptionContent>
-                <OptionTitle>Add Tournament</OptionTitle>
-                <OptionSubtitle>
-                  Add a tournament with pre generated games and teams
-                </OptionSubtitle>
-              </OptionContent>
-              <Ionicons name="chevron-forward" size={24} color="#A9A9A9" />
-            </TouchableOpacity>
-
-            <TouchableOpacity
+              }
+              title="Add Tournament"
+              subtitle="Add a tournament with pre generated games and teams"
+              onPress={() => handleOptionPress("tournament")}
+            />
+            <Option
+              testID="add-competition-join-ladder"
+              icon={<Ionicons name="podium" size={28} color="#00A2FF" />}
+              title="Join a Ladder"
+              subtitle="Browse the open ladders and enter one to climb the standings"
+              onPress={handleJoinLadder}
+            />
+            <Option
+              testID="add-competition-team"
+              icon={<Ionicons name="people" size={30} color="#00A2FF" />}
+              title="Create a Team"
+              subtitle="Pair up with a partner to form a doubles team you can enter into ladders"
               onPress={() => handleOptionPress("team")}
-              style={{
-                flexDirection: "row",
-                alignItems: "center",
-                backgroundColor: "#0a1929",
-                borderRadius: 12,
-                padding: 16,
-                borderWidth: 1,
-                borderColor: "#1a2b3d",
-                marginBottom: 15,
-              }}
-            >
-              <IconContainer>
-                <Ionicons name="people" size={30} color="#00A2FF" />
-              </IconContainer>
-              <OptionContent>
-                <OptionTitle>Create a Team</OptionTitle>
-                <OptionSubtitle>
-                  Pair up with a partner to form a doubles team you can enter
-                  into ladders
-                </OptionSubtitle>
-              </OptionContent>
-              <Ionicons name="chevron-forward" size={24} color="#A9A9A9" />
-            </TouchableOpacity>
-          </OptionsContainer>
+            />
+          </ScrollView>
         </ModalContent>
       </ModalOverlay>
 
@@ -235,6 +197,7 @@ const ModalContent = styled.View({
   backgroundColor: "rgba(2, 13, 24, 1)",
   borderTopLeftRadius: 20,
   borderTopRightRadius: 20,
+  maxHeight: "90%",
   paddingBottom: 40,
 });
 
@@ -257,8 +220,15 @@ const CloseButton = styled(TouchableOpacity)({
   padding: 5,
 });
 
-const OptionsContainer = styled.View({
-  padding: 20,
+const OptionRow = styled(TouchableOpacity)({
+  flexDirection: "row",
+  alignItems: "center",
+  backgroundColor: "#0a1929",
+  borderRadius: 12,
+  padding: 16,
+  borderWidth: 1,
+  borderColor: "#1a2b3d",
+  marginBottom: 15,
 });
 
 const IconContainer = styled.View({

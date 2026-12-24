@@ -1,4 +1,4 @@
-import React, { useMemo, useCallback } from "react";
+import React, { useMemo, useCallback, useEffect, useRef } from "react";
 import { Dimensions } from "react-native";
 import styled from "styled-components/native";
 import MedalProgress from "../performance/MedalProgress";
@@ -7,12 +7,27 @@ import CompetitionStatsDisplay from "../performance/CompetitionStatsDisplay";
 import PerformanceStats from "../performance/PerformanceStats";
 import { COMPETITION_TYPES } from "@shared";
 import AnimateNumber from "../performance/AnimateNumber";
+import { ProfileRatingSection } from "../Rating/RatingCard";
 
 const { width: screenWidth } = Dimensions.get("window");
 const screenAdjustedStatFontSize = screenWidth <= 400 ? 20 : 25;
 const screenAdjustedHeadingFontSize = screenWidth <= 400 ? 15 : 17;
 
-const ProfilePerformance = ({ profile }) => {
+const ProfilePerformance = ({
+  profile,
+  rating,
+  isOwnProfile = false,
+  scrollToRatingKey = 0,
+}) => {
+  const scrollRef = useRef(null);
+  useEffect(() => {
+    if (!scrollToRatingKey) return;
+    const timer = setTimeout(
+      () => scrollRef.current?.scrollToEnd({ animated: true }),
+      150,
+    );
+    return () => clearTimeout(timer);
+  }, [scrollToRatingKey]);
   const profileDetail = profile?.profileDetail;
   const leagueStats = profileDetail?.leagueStats;
 
@@ -95,12 +110,23 @@ const ProfilePerformance = ({ profile }) => {
           competitionType={COMPETITION_TYPES.LADDER}
         />
         <PerformanceStats statData={statData} selectedPlayer={profileDetail} />
+        {rating ? (
+          <ProfileRatingSection
+            rating={rating}
+            profile={profile}
+            isOwnProfile={isOwnProfile}
+          />
+        ) : null}
       </>
     ),
-    [profileDetail, leagueStats, statData],
+    [profileDetail, leagueStats, statData, rating, profile, isOwnProfile],
   );
 
-  return <Container>{renderPerformanceContent()}</Container>;
+  return (
+    <Container ref={scrollRef} contentContainerStyle={{ paddingBottom: 40 }}>
+      {renderPerformanceContent()}
+    </Container>
+  );
 };
 
 const Container = styled.ScrollView({
