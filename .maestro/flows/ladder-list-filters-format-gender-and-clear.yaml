@@ -14,6 +14,8 @@ onFlowComplete:
     element:
       id: "ladder-filters-open"
     direction: UP
+    timeout: 20000
+- waitForAnimationToEnd
 - tapOn:
     id: "ladder-filters-open"
 - tapOn:
@@ -23,18 +25,18 @@ onFlowComplete:
 - tapOn:
     id: "ladder-filters-apply"
 - assertVisible:
-    id: "ladder-filters-count"
-    text: "2"
+    id: "ladder-filters-open"
+    text: "Filter ladders, 2 active"
 - assertVisible:
     id: "ladder-filter-pill-gender"
     text: ".*Womens.*"
 - assertVisible:
     id: "ladder-filter-pill-format"
     text: ".*Singles.*"
-- scrollUntilVisible:
-    element:
-      id: "ladder-option-maestro-list-filter-filling-up"
-    direction: DOWN
+- runFlow:
+    file: ../utilities/ladders/find-ladder-ticket.yaml
+    env:
+      LADDER_ID: "maestro-list-filter-filling-up"
 - assertNotVisible:
     id: "ladder-option-maestro-list-filter-in-season"
 
@@ -42,6 +44,8 @@ onFlowComplete:
     element:
       id: "ladder-filters-open"
     direction: UP
+    timeout: 20000
+- waitForAnimationToEnd
 - tapOn:
     id: "ladder-filters-open"
 - tapOn:
@@ -95,9 +99,10 @@ onFlowComplete:
     id: "ladder-filter-pill-format"
 - assertNotVisible:
     id: "ladder-filter-pill-gender"
-- assertNotVisible:
-    id: "ladder-filters-count"
-- scrollUntilVisible:
-    element:
-      id: "ladder-option-maestro-list-filter-in-season"
-    direction: DOWN
+- assertVisible:
+    id: "ladder-filters-open"
+    text: "Filter ladders"
+- runFlow:
+    file: ../utilities/ladders/find-ladder-ticket.yaml
+    env:
+      LADDER_ID: "maestro-list-filter-in-season"
