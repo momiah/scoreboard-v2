@@ -31,11 +31,13 @@ import {
   getExitEnd,
   getFlareOpacity,
   getGlowOpacity,
-  getLockTime,
   getSpin,
   getSpread,
   getWordOpacity,
+  isSettled,
   mix,
+  nextSettling,
+  SPIN_SECONDS,
 } from "./splashTimeline";
 
 
@@ -147,6 +149,7 @@ const LaunchSplash = ({ progress, ready, onFinished }: LaunchSplashProps) => {
   const lockTime = useSharedValue<number | null>(null);
   const started = useSharedValue(false);
   const appReady = useSharedValue(false);
+  const settling = useSharedValue({ waited: 0, smooth: 0 });
   const finished = useSharedValue(false);
   const fill = useSharedValue(0);
   const loadedImages = useRef(0);
@@ -175,12 +178,11 @@ const LaunchSplash = ({ progress, ready, onFinished }: LaunchSplashProps) => {
 
   useFrameCallback(({ timeSincePreviousFrame }) => {
     if (!started.value || finished.value) return;
-    time.value += Math.min(
-      MAX_FRAME_SECONDS,
-      (timeSincePreviousFrame ?? 0) / 1000,
-    );
+    const frameSeconds = (timeSincePreviousFrame ?? 0) / 1000;
+    time.value += Math.min(MAX_FRAME_SECONDS, frameSeconds);
     if (appReady.value && lockTime.value === null) {
-      lockTime.value = getLockTime(time.value);
+      settling.value = nextSettling(settling.value, frameSeconds);
+      if (isSettled(settling.value)) lockTime.value = time.value + SPIN_SECONDS;
     }
     if (lockTime.value !== null && time.value >= getExitEnd(lockTime.value)) {
       finished.value = true;

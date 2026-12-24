@@ -1,11 +1,17 @@
 /** All times are in seconds since the splash started moving. */
-export const SPIN_START = 0.1;
-export const TURN_SECONDS = 1.15;
-const SPEED_UP_SECONDS = 0.35;
+const SPIN_TURNS = 2;
+const TURN_SECONDS = 0.7;
+const SPEED_UP_SECONDS = 0.4;
 const SLOW_DOWN_SECONDS = 0.8;
+export const SPIN_SECONDS =
+  SPIN_TURNS * TURN_SECONDS + (SPEED_UP_SECONDS + SLOW_DOWN_SECONDS) / 2;
+const SMOOTH_FRAME_SECONDS = 0.04;
+const SETTLE_SECONDS = 0.35;
+const MAX_SETTLE_SECONDS = 1.5;
+const BREATH_SECONDS = 1.8;
 const LOCK_LEAD = 0.45;
 const SPREAD_SECONDS = 0.62;
-const EXIT_DELAY = 0.8;
+const EXIT_DELAY = 0.6;
 const EXIT_SECONDS = 0.4;
 
 export const clamp01 = (value: number) => {
@@ -24,17 +30,31 @@ export const smooth = (value: number) => {
   return x * x * (3 - 2 * x);
 };
 
+export interface Settling {
+  waited: number;
+  smooth: number;
+}
+
 /**
- * When the crescents come to rest on a whole turn: the first one that lets them
- * keep full speed until the app is ready, then slow down once.
+ * Called on every frame once the app is ready. The app builds its screens on
+ * the thread that draws the spin, so the spin waits for a run of smooth frames
+ * instead of freezing halfway.
  */
-export const getLockTime = (readyTime: number) => {
+export const nextSettling = (
+  settling: Settling,
+  frameSeconds: number,
+): Settling => {
   "worklet";
-  const rampSeconds = (SPEED_UP_SECONDS + SLOW_DOWN_SECONDS) / 2;
-  const turns = Math.ceil(
-    (readyTime + SLOW_DOWN_SECONDS - SPIN_START - rampSeconds) / TURN_SECONDS,
-  );
-  return SPIN_START + rampSeconds + Math.max(1, turns) * TURN_SECONDS;
+  return {
+    waited: settling.waited + frameSeconds,
+    smooth:
+      frameSeconds <= SMOOTH_FRAME_SECONDS ? settling.smooth + frameSeconds : 0,
+  };
+};
+
+export const isSettled = ({ waited, smooth: smoothSeconds }: Settling) => {
+  "worklet";
+  return smoothSeconds >= SETTLE_SECONDS || waited >= MAX_SETTLE_SECONDS;
 };
 
 export const getExitEnd = (lockTime: number) => {
@@ -43,18 +63,18 @@ export const getExitEnd = (lockTime: number) => {
 };
 
 /**
- * One continuous spin: speed up, hold a steady speed, slow down to the lock.
- * `lockTime` is null until the app is ready. `speed` is 1 at full speed.
+ * One spin: speed up, hold, slow down to rest at `lockTime`, which is null until
+ * the spin begins. `speed` is 1 at full speed.
  */
 export const getSpin = (time: number, lockTime: number | null) => {
   "worklet";
-  const spinning = Math.min(time, lockTime ?? time) - SPIN_START;
+  if (lockTime === null) return { degrees: 0, speed: 0 };
+  const spinning = Math.min(time - lockTime, 0) + SPIN_SECONDS;
   if (spinning <= 0) return { degrees: 0, speed: 0 };
   const speedUp = Math.min(1, spinning / SPEED_UP_SECONDS);
-  const slowDown =
-    lockTime === null
-      ? 0
-      : clamp01((time - lockTime + SLOW_DOWN_SECONDS) / SLOW_DOWN_SECONDS);
+  const slowDown = clamp01(
+    (spinning - SPIN_SECONDS + SLOW_DOWN_SECONDS) / SLOW_DOWN_SECONDS,
+  );
   const fullSpeedSeconds =
     spinning -
     SPEED_UP_SECONDS * (speedUp - speedUp ** 2 / 2) -
@@ -81,11 +101,13 @@ export const getWordOpacity = (time: number, lockTime: number | null) => {
 export const getGlowOpacity = (time: number, lockTime: number | null) => {
   "worklet";
   const { speed } = getSpin(time, lockTime);
+  const breath = 0.5 - 0.5 * Math.cos((2 * Math.PI * time) / BREATH_SECONDS);
   const flare =
     lockTime === null
       ? 0
       : 0.75 * Math.exp(-(((time - lockTime - 0.18) / 0.16) ** 2));
-  return smooth(time / 0.4) * Math.max(0.26 + 0.26 * speed, flare);
+  const glow = 0.26 + 0.26 * Math.max(speed, breath * (1 - speed));
+  return smooth(time / 0.4) * Math.max(glow, flare);
 };
 
 /** The light on each crescent, gone again once the logo is complete. */
