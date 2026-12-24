@@ -76,7 +76,6 @@ const Home = () => {
   const [sortedUsers, setSortedUsers] = useState([]);
   const [refreshing, setRefreshing] = useState(false);
   const [loading, setLoading] = useState(true);
-  useStartupStep("home", !loading);
   // const [selectedVideo, setSelectedVideo] = useState<GameVideo | null>(null);
   const [addLeagueModalVisible, setAddLeagueModalVisible] = useState(false);
   const [addTournamentModalVisible, setAddTournamentModalVisible] =
@@ -95,6 +94,7 @@ const Home = () => {
     fetchVideos,
     fetchMoreVideos,
   } = useGameVideoFeed();
+  useStartupStep("home", !loading && !isLoading);
 
   const onViewableItemsChanged = useCallback(
     ({ viewableItems }: { viewableItems: ViewToken[] }) => {
