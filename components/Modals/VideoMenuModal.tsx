@@ -403,7 +403,7 @@ const VideoMenuModal: React.FC<VideoMenuModalProps> = ({
 
           {/* ── Delete — own videos only ── */}
           {isOwnVideo && (
-            <MenuItem onPress={handleDelete} isLast>
+            <MenuItem testID="video-menu-delete" onPress={handleDelete} isLast>
               <MenuItemIcon isDestructive>
                 <Ionicons name="trash-outline" size={22} color="#FF4B6E" />
               </MenuItemIcon>

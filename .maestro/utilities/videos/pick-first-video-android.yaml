@@ -1,0 +1,10 @@
+appId: com.courtchamp
+---
+# Android's system photo picker: the newest item (the clip addMedia just
+# added) is first in the grid.
+- extendedWaitUntil:
+    visible: "(?i)(photos|videos|recent).*"
+    timeout: 15000
+- tapOn:
+    text: "(?i).*video.*"
+    index: 0
