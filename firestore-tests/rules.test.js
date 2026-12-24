@@ -448,6 +448,70 @@ describe("ladders", () => {
   });
 });
 
+describe("sportsmanship ratings", () => {
+  const HOUR = 60 * 60 * 1000;
+  const path = (raterId, matchId = "played") => `ladders/paid/ladderMatches/${matchId}/ratings/${raterId}`;
+  const rating = (stars = 4, extra = {}) => ({ stars, tags: ["On time"], createdAt: serverTimestamp(), ...extra });
+  const match = (completedHoursAgo, extra = {}) => ({
+    matchStatus: "completed",
+    completedAt: new Date(Date.now() - completedHoursAgo * HOUR),
+    participants: ["alice", "bob"],
+    ...extra,
+  });
+
+  beforeEach(() =>
+    seed(async (db) => {
+      await setDoc(doc(db, "ladders/paid/ladderMatches/played"), match(1));
+      await setDoc(doc(db, "ladders/paid/ladderMatches/closed"), match(73));
+      await setDoc(doc(db, "ladders/paid/ladderMatches/walkover"), match(1, { walkover: true }));
+      await setDoc(doc(db, "ladders/paid/ladderMatches/live"), match(1, { matchStatus: "accepted" }));
+    }),
+  );
+
+  test("a player rates their opponent once, within 72 hours of a played-out match", async () => {
+    const db = as("alice");
+    await assertSucceeds(setDoc(doc(db, path("alice")), rating()));
+    await assertFails(setDoc(doc(db, path("alice")), rating(5)));
+    await assertFails(setDoc(doc(db, path("alice", "closed")), rating()));
+    await assertFails(setDoc(doc(db, path("alice", "walkover")), rating()));
+    await assertFails(setDoc(doc(db, path("alice", "live")), rating()));
+  });
+
+  test("ratings must be whole stars from 1 to 5, as the rater, with no extra fields", async () => {
+    await assertFails(setDoc(doc(as("alice"), path("alice")), rating(0)));
+    await assertFails(setDoc(doc(as("alice"), path("alice")), rating(6)));
+    await assertFails(setDoc(doc(as("alice"), path("alice")), rating(3.5)));
+    await assertFails(setDoc(doc(as("alice"), path("alice")), rating(4, { matchId: "x" })));
+    await assertFails(setDoc(doc(as("alice"), path("alice")), rating(4, { createdAt: new Date() })));
+    await assertFails(setDoc(doc(as("alice"), path("bob")), rating()));
+    await assertFails(setDoc(doc(as("dana"), path("dana")), rating()));
+  });
+
+  test("the rated player can't see a rating until they rate back", async () => {
+    await assertSucceeds(setDoc(doc(as("alice"), path("alice")), rating()));
+    await assertSucceeds(getDoc(doc(as("alice"), path("alice"))));
+    await assertFails(getDoc(doc(as("bob"), path("alice"))));
+    await assertSucceeds(setDoc(doc(as("bob"), path("bob")), rating(5)));
+    await assertSucceeds(getDoc(doc(as("bob"), path("alice"))));
+    await assertSucceeds(getDocs(collection(as("bob"), "ladders/paid/ladderMatches/played/ratings")));
+    await assertFails(getDoc(doc(as("dana"), path("alice"))));
+  });
+
+  test("ratings unlock for both players once the window closes", async () => {
+    await seed((db) => setDoc(doc(db, path("alice", "closed")), { stars: 2, createdAt: new Date() }));
+    await assertSucceeds(getDoc(doc(as("bob"), path("alice", "closed"))));
+    await assertFails(getDoc(doc(guest(), path("alice", "closed"))));
+  });
+
+  test("players can't edit their own conduct or sportsmanship", async () => {
+    const db = as("alice");
+    await assertFails(updateDoc(doc(db, "users/alice"), { "sportsmanship.history": [] }));
+    await assertFails(updateDoc(doc(db, "users/alice"), { conduct: { strikes: {} } }));
+    await assertFails(updateDoc(doc(as("bob"), "users/alice"), { sportsmanship: { history: [] } }));
+    await assertSucceeds(updateDoc(doc(db, "users/alice"), { firstName: "Alice" }));
+  });
+});
+
 describe("notification templates", () => {
   test("signed-in players read admin edits but cannot write them", async () => {
     const db = as("alice");

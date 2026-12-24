@@ -137,6 +137,19 @@ section's cleanup.
   posts a video on match 1's first two games of the test user's tie. Removed by
   `cleanupLadderVideosTestData`, which `cleanupLadderTestData` runs.
 
+- `seeds/ratings/seedMatchRatings.js` (section `sections/ratings.tsx`) — the
+  post-match rating flow. `seedMatchRating` writes a played-out singles or
+  doubles ladder match at one `stage`: `open` (the rate prompt), `opponentRated`
+  (the opponent's rating doc and the "left you feedback" notification) or
+  `closed` (completed past `SPORTSMANSHIP_RATING_WINDOW_HOURS`, the opponent's
+  rating released onto the test user's `sportsmanship.history` through the
+  shared `planSportsmanshipRelease`, and "ready to see"). `seedProfileRating`
+  writes six released ratings and one upheld no-show report (applied through
+  `planReportStrikes`) and returns the scores the shared `getPlayerRating`
+  gives as `maestro-expected-rating-*`. Notification ids and wording match the
+  rating functions. `cleanupRatingTestData` removes it all, including the
+  strike.
+
 Ladder seeds also check that:
 
 - matches are played inside their tie's window (start to deadline), and a tie

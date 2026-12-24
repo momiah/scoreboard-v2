@@ -3,7 +3,9 @@ import { defineSecret } from "firebase-functions/params";
 import * as admin from "firebase-admin";
 import { S3Client, DeleteObjectCommand } from "@aws-sdk/client-s3";
 import { COLLECTION_NAMES, COMPETITION_TYPES } from "courtchamps-shared";
-import { Game } from "courtchamps-shared/types";
+import { GAME_VIDEO_TYPE, Game } from "courtchamps-shared/types";
+import { gameVideoContainerRef } from "./helpers/gameVideoContainer";
+import { isStaff, requireSignedIn } from "./helpers/callerAuth";
 
 const R2_ACCOUNT_ID = defineSecret("R2_ACCOUNT_ID");
 const R2_ACCESS_KEY_ID = defineSecret("R2_ACCESS_KEY_ID");
@@ -19,28 +21,20 @@ const R2_SECRETS = [
   R2_PUBLIC_URL,
 ];
 
+// Older builds also send videoUrl, gameId, competitionId, competitionType and
+// requestingUserId. They are ignored: the caller comes from auth and the rest
+// from the video's own document.
 interface DeleteVideoData {
   docId: string;
-  videoUrl: string;
-  gameId: string;
-  competitionId: string;
-  competitionType: string;
-  requestingUserId: string;
 }
 
 export const deleteVideo = functions.https.onCall(
   { secrets: R2_SECRETS },
   async (request: functions.https.CallableRequest<DeleteVideoData>) => {
-    const {
-      docId,
-      videoUrl,
-      gameId,
-      competitionId,
-      competitionType,
-      requestingUserId,
-    } = request.data;
+    const uid = requireSignedIn(request);
+    const docId = request.data?.docId;
 
-    if (!docId || !videoUrl || !gameId || !competitionId || !requestingUserId) {
+    if (typeof docId !== "string" || !docId || docId.includes("/")) {
       throw new functions.https.HttpsError(
         "invalid-argument",
         "Missing required fields.",
@@ -60,12 +54,18 @@ export const deleteVideo = functions.https.onCall(
     }
 
     const videoData = videoDoc.data();
-    if (videoData?.postedBy?.userId !== requestingUserId) {
+    if (videoData?.postedBy?.userId !== uid && !(await isStaff(uid))) {
       throw new functions.https.HttpsError(
         "permission-denied",
         "You can only delete your own videos.",
       );
     }
+    const videoUrl: unknown = videoData?.videoUrl;
+    const gameId: unknown = videoData?.gameId;
+    const competitionId: unknown = videoData?.competitionId;
+    const competitionType: unknown = videoData?.competitionType;
+    const matchId: unknown = videoData?.matchId;
+    const isDispute = videoData?.videoType === GAME_VIDEO_TYPE.DISPUTE;
 
     const r2Client = new S3Client({
       region: "auto",
@@ -77,8 +77,12 @@ export const deleteVideo = functions.https.onCall(
     });
 
     // ── 1. Delete R2 files (raw + compressed) ─────────────────────────────
+    const publicPrefix = `${R2_PUBLIC_URL.value()}/`;
     try {
-      const videoKey = videoUrl.replace(`${R2_PUBLIC_URL.value()}/`, "");
+      if (typeof videoUrl !== "string" || !videoUrl.startsWith(publicPrefix)) {
+        throw new Error(`Video URL is not in the R2 bucket: ${videoUrl}`);
+      }
+      const videoKey = videoUrl.slice(publicPrefix.length);
       const rawKey = videoKey
         .replace("_compressed.mp4", ".mp4")
         .replace("_720p.mp4", ".mp4");
@@ -122,13 +126,18 @@ export const deleteVideo = functions.https.onCall(
     console.log("[deleteVideo] savedVideos docs deleted:", savedSnap.size);
 
     // ── 4. Update competition document — decrement videoCount ─────────────
-    const collectionName =
-      competitionType === COMPETITION_TYPES.TOURNAMENT
-        ? COLLECTION_NAMES.tournaments
-        : COLLECTION_NAMES.leagues;
-
-    const competitionRef = db.collection(collectionName).doc(competitionId);
-    const competitionSnap = await competitionRef.get();
+    // Dispute evidence never bumped videoCount (see updateGameVideoUrl).
+    const competitionRef =
+      !isDispute &&
+      typeof gameId === "string" &&
+      typeof competitionId === "string" &&
+      competitionId
+        ? gameVideoContainerRef(db, { competitionType, competitionId, matchId })
+        : null;
+    const competitionSnap = competitionRef ? await competitionRef.get() : null;
+    if (!competitionRef || !competitionSnap?.exists) {
+      return { success: true };
+    }
 
     if (competitionType === COMPETITION_TYPES.TOURNAMENT) {
       const fixtures = competitionSnap.data()?.fixtures ?? [];
@@ -146,6 +155,15 @@ export const deleteVideo = functions.https.onCall(
         }),
       );
       await competitionRef.update({ fixtures: updatedFixtures });
+    } else if (competitionType === COMPETITION_TYPES.LADDER) {
+      const games: Game[] = competitionSnap.data()?.games ?? [];
+      await competitionRef.update({
+        games: games.map((game) =>
+          game.gameId === gameId
+            ? { ...game, videoCount: Math.max((game.videoCount ?? 1) - 1, 0) }
+            : game,
+        ),
+      });
     } else {
       const games: Game[] = competitionSnap.data()?.games ?? [];
       const updatedGames = games.map((game) => {

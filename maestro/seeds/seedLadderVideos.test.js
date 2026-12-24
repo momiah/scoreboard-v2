@@ -1,4 +1,5 @@
 const mockDocs = new Map();
+const mockQueryDocs = new Map();
 
 jest.mock("../../services/firebase.config", () => ({ db: {} }));
 jest.mock("firebase/firestore", () => ({
@@ -8,7 +9,7 @@ jest.mock("firebase/firestore", () => ({
   }),
   addDoc: async () => undefined,
   deleteDoc: async () => undefined,
-  getDocs: async () => ({ docs: [] }),
+  getDocs: async (ref) => ({ docs: mockQueryDocs.get(ref.path) ?? [] }),
   query: (ref) => ref,
   where: () => ({}),
   setDoc: async (ref, data) => mockDocs.set(ref.path, data),
@@ -42,7 +43,10 @@ const videos = () =>
     path.startsWith(`${COLLECTION_NAMES.gameVideos}/`),
   );
 
-beforeEach(() => mockDocs.clear());
+beforeEach(() => {
+  mockDocs.clear();
+  mockQueryDocs.clear();
+});
 
 it("posts each video on a reported game, by one of its players, after it was reported", async () => {
   await seedLadderVideos({ testUser });
@@ -105,4 +109,41 @@ it("leaves the match id off videos written before they carried it", async () => 
   await seedLadderVideos({ testUser, withoutMatchIds: true });
   expect(videos()).toHaveLength(3);
   videos().forEach(([, video]) => expect(video.matchId).toBeUndefined());
+});
+
+it("names the test user's own video for game 1, for the upload flow", async () => {
+  const result = await seedLadderVideos({ testUser });
+  expect(result.expected.ownGameVideoId).toBe(
+    `${MAESTRO_VIDEOS_MATCH_ID}-g1_${testUser.userId}`,
+  );
+});
+
+it("removes a flow-uploaded video's R2 file through deleteVideo before re-seeding", async () => {
+  const deleteVideo = jest.fn(() => Promise.resolve({ data: { success: true } }));
+  require("firebase/functions").__callables.deleteVideo = deleteVideo;
+  const videoDoc = (id, data) => ({ id, ref: { path: `gameVideos/${id}` }, data: () => data });
+  mockQueryDocs.set(COLLECTION_NAMES.gameVideos, [
+    videoDoc(`${MAESTRO_VIDEOS_MATCH_ID}-g1_${testUser.userId}`, {
+      videoUrl: "https://cdn.example/games/x/y/1.mp4",
+      gameId: `${MAESTRO_VIDEOS_MATCH_ID}-g1`,
+      competitionId: MAESTRO_VIDEOS_LADDER_ID,
+      competitionType: "ladder",
+      postedBy: { userId: testUser.userId },
+    }),
+    videoDoc(`${MAESTRO_VIDEOS_MATCH_ID}-g2_opponent`, { videoUrl: "" }),
+  ]);
+  try {
+    await seedLadderVideos({ testUser });
+  } finally {
+    delete require("firebase/functions").__callables.deleteVideo;
+  }
+  expect(deleteVideo).toHaveBeenCalledTimes(1);
+  expect(deleteVideo).toHaveBeenCalledWith({
+    docId: `${MAESTRO_VIDEOS_MATCH_ID}-g1_${testUser.userId}`,
+    videoUrl: "https://cdn.example/games/x/y/1.mp4",
+    gameId: `${MAESTRO_VIDEOS_MATCH_ID}-g1`,
+    competitionId: MAESTRO_VIDEOS_LADDER_ID,
+    competitionType: "ladder",
+    requestingUserId: testUser.userId,
+  });
 });

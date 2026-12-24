@@ -1,4 +1,4 @@
-import React, { useContext, useEffect, useState } from "react";
+import React, { useCallback, useContext, useEffect, useState } from "react";
 import {
   ScrollView,
   LayoutAnimation,
@@ -6,7 +6,7 @@ import {
   UIManager,
   View,
 } from "react-native";
-import { useNavigation } from "@react-navigation/native";
+import { useFocusEffect, useNavigation } from "@react-navigation/native";
 import type { NavigationProp, ParamListBase } from "@react-navigation/native";
 import styled from "styled-components/native";
 import moment from "moment";
@@ -15,6 +15,7 @@ import { Ionicons } from "@expo/vector-icons";
 import {
   hasUserCheckedIn,
   getReportableLadderGameId,
+  getSportsmanshipRatingClosesAt,
   LADDER_MATCH_STATUS,
   LADDER_TYPE,
   COMPETITION_TYPES,
@@ -44,6 +45,7 @@ import { formatDisplayName } from "../../helpers/formatDisplayName";
 import { getLadderMatchScore } from "../../helpers/ladderMatchProgress";
 import MatchScoreBar from "./MatchScoreBar";
 import { ccDefaultImage } from "../../mockImages/index";
+import { fetchUserSportsmanshipRating } from "../../services/sportsmanshipRatings";
 
 interface ParticipantProfile {
   userId: string;
@@ -126,6 +128,30 @@ const GameLobby: React.FC<GameLobbyProps> = ({
 
   const isDoubles =
     match.ladderType === LADDER_TYPE.DOUBLES || match.participants.length > 2;
+
+  const ratingClosesAt = isParticipant ? getSportsmanshipRatingClosesAt(match) : null;
+  const canRate = !!ratingClosesAt;
+  const [userHasRated, setUserHasRated] = useState<boolean | null>(null);
+  useFocusEffect(
+    useCallback(() => {
+      if (!canRate || !currentUserId || !match.ladderMatchId) return;
+      let active = true;
+      fetchUserSportsmanshipRating({ ladderId, matchId: match.ladderMatchId, userId: currentUserId })
+        .then((rating) => active && setUserHasRated(!!rating))
+        .catch(() => active && setUserHasRated(null));
+      return () => {
+        active = false;
+      };
+    }, [ladderId, match.ladderMatchId, currentUserId, canRate]),
+  );
+  const ratingOpen = !!ratingClosesAt && Date.now() < ratingClosesAt.getTime();
+  const ratingHoursLeft = ratingClosesAt
+    ? Math.max(1, Math.ceil((ratingClosesAt.getTime() - Date.now()) / 3_600_000))
+    : 0;
+  const ratingHint =
+    ratingHoursLeft < 24
+      ? `Closes in ${ratingHoursLeft} hour${ratingHoursLeft === 1 ? "" : "s"}`
+      : `Closes in ${Math.ceil(ratingHoursLeft / 24)} days`;
   const matchTeams = match.teams ?? [];
   const hasTwoTeams = isDoubles && matchTeams.length === 2;
 
@@ -367,7 +393,7 @@ const GameLobby: React.FC<GameLobbyProps> = ({
     if (!isDoubles) {
       const participant = participantByUserId[userId];
       if (participant) {
-        navigation.navigate("PlayerDetails", { selectedPlayer: participant });
+        navigation.navigate("PlayerDetails", { selectedPlayer: participant, ladderId });
         return;
       }
     }
@@ -505,6 +531,31 @@ const GameLobby: React.FC<GameLobbyProps> = ({
           style={{ marginHorizontal: 20, marginBottom: 16 }}
         />
 
+        {ratingClosesAt && userHasRated !== null ? (
+          <RateRow>
+            <RateButton
+              testID="lobby-rate-opponent"
+              onPress={() =>
+                navigation.navigate("MatchFeedback", {
+                  ladderId,
+                  matchId: match.ladderMatchId,
+                  ladderName,
+                })
+              }
+            >
+              <Ionicons name="star" size={16} color="#F5C518" />
+              <RateText>
+                {ratingOpen && !userHasRated
+                  ? isDoubles
+                    ? "Rate Team"
+                    : "Rate Player"
+                  : "See feedback"}
+              </RateText>
+            </RateButton>
+            {ratingOpen && !userHasRated ? <RateHint>{ratingHint}</RateHint> : null}
+          </RateRow>
+        ) : null}
+
         <GamesHeader>
           <BlockTitle>Games</BlockTitle>
           {!allCheckedIn ? (
@@ -581,6 +632,29 @@ const GameLobby: React.FC<GameLobbyProps> = ({
     </Screen>
   );
 };
+
+const RateRow = styled.View({
+  flexDirection: "row",
+  alignItems: "center",
+  gap: 12,
+  marginHorizontal: 20,
+  marginBottom: 16,
+});
+
+const RateButton = styled.TouchableOpacity({
+  flexDirection: "row",
+  alignItems: "center",
+  gap: 6,
+  borderWidth: 1.5,
+  borderColor: "#00A2FF",
+  borderRadius: 12,
+  paddingHorizontal: 14,
+  paddingVertical: 8,
+});
+
+const RateText = styled.Text({ color: "white", fontWeight: "bold", fontSize: 14 });
+
+const RateHint = styled.Text({ color: "#9fb8c8", fontSize: 12 });
 
 export default GameLobby;
 
