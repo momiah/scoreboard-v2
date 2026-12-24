@@ -8,7 +8,9 @@ import { useAndroidTopInset } from "../../hooks/useAndroidTopInset";
 const PreRegistrationHeader: React.FC<{
   title: string;
   onShare?: () => void;
-}> = ({ title, onShare }) => {
+  /** Shown on the right when there is no share button. */
+  right?: React.ReactNode;
+}> = ({ title, onShare, right }) => {
   const navigation = useNavigation();
   const topInset = useAndroidTopInset();
 
@@ -31,7 +33,7 @@ const PreRegistrationHeader: React.FC<{
           <Ionicons name="share-social-outline" size={22} color="white" />
         </TouchableOpacity>
       ) : (
-        <View style={{ width: 24 }} />
+        (right ?? <View style={{ width: 24 }} />)
       )}
     </Header>
   );

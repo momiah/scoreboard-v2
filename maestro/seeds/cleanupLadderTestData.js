@@ -54,6 +54,7 @@ import {
   cleanupCompetitionsLadderTestData,
 } from "./seedCompetitionsLadder";
 import { cleanupLadderSeasonStartTestData } from "./seedLadderSeasonStart";
+import { cleanupLadderListFiltersTestData } from "./seedLadderListFilters";
 import { cleanupLadderVideosTestData } from "./seedLadderVideos";
 import { deleteFixtureUserSubcollections } from "./fixtureUserCleanup";
 import { cleanupLadderEligibilityFixtures } from "./ladderEligibilityFixtures";
@@ -158,6 +159,7 @@ export const cleanupLadderTestData = async ({
   const preRegistrationLaunch = await cleanupPreRegistrationLaunch();
   const join = await cleanupLadderJoinTestData();
   const seasonStart = await cleanupLadderSeasonStartTestData(testUser);
+  const listFilters = await cleanupLadderListFiltersTestData();
   await cleanupLadderEligibilityFixtures({ testUser });
   const inactivity = await cleanupLadderInactivityTestData({ testUser });
   const disband = await cleanupTeamDisbandTestData();
@@ -211,6 +213,7 @@ export const cleanupLadderTestData = async ({
     join,
     preRegistrationLaunch,
     seasonStart,
+    listFilters,
     inactivity,
     disband,
     cancellation,
