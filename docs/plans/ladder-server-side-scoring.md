@@ -27,7 +27,7 @@ says otherwise.
 | # | Question | Decision |
 |---|---|---|
 | 1 | Courts without coordinates | Can't happen: ladders only use verified courts, and a court is only verified with GPS coordinates. A ladder court with no coordinates is a data error: the server refuses check-in with `reason: "court_location_missing"`, and nothing special is designed for it |
-| 2 | Typed fallback code | **Rotating code** taken from the displayer's server-signed token, shown under the QR and refreshed every ~2 minutes. The server accepts the current code and the one before it, so a code typed just as it changes still works. Older codes get "code expired, use the one showing now" |
+| 2 | Typed fallback code | **Rotating code** taken from the displayer's server-signed token, shown under the QR and refreshed every ~2 minutes. The server accepts the current code and the one before it, so a code typed just as it changes still works. Older codes get "code expired, use the one showing now". A countdown under the code shows when it changes ("New code in 1:42") |
 | 3 | Device id | Random id kept on the phone, shipped over the air now. The native vendor id (`expo-application`) replaces it in the next store build |
 | 4 | Doubles partners on one phone | **One player per device.** A device checks in only the account signed in on it, on either side. The player rules (shared `src/legal/ladderRules.ts`, "Check-in & no-shows") get a line saying every player must bring their own phone, charged, with the app signed in, to check in |
 | 5 | League / tournament scoring | Separate follow-up plan once this one has landed |
