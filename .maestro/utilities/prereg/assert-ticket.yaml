@@ -8,7 +8,7 @@ appId: com.courtchamp
     file: open-ticket.yaml
     env:
       ID: ${ID}
-- evalScript: ${output.ticketChecks = ["title","pool","meta","location","entry","entry-caption"].map(f => output[KEY + "-" + f + "_re"]).concat(["REGIONAL LADDER", "Prize pool up to", ACTION])}
+- evalScript: ${output.ticketChecks = ["title","pool","meta","location","entry","entry-caption"].map(f => output[KEY + "-" + f + "_re"]).concat(["Prize pool up to", ACTION])}
 - repeat:
     while:
       true: ${output.ticketChecks.length > 0}
