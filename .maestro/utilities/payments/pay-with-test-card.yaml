@@ -1,0 +1,17 @@
+appId: com.courtchamp
+---
+# Fills Stripe's payment sheet with Stripe's published test card and pays.
+# Only works with Stripe test keys.
+- extendedWaitUntil:
+    visible: "Card number"
+    timeout: 30000
+- tapOn: "Card number"
+- inputText: "4242424242424242"
+- inputText: "1234"
+- inputText: "123"
+- tapOn:
+    text: "ZIP|Postal code|Postcode"
+    optional: true
+- inputText: "SW1A 1AA"
+- hideKeyboard
+- tapOn: "Pay.*"

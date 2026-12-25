@@ -207,7 +207,8 @@
             ]
           }
         }
-      ]
+      ],
+      ["@stripe/stripe-react-native", {}]
     ],
     "extra": {
       "eas": {

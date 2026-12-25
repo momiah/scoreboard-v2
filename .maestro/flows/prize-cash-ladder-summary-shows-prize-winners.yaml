@@ -1,0 +1,66 @@
+appId: com.courtchamp
+onFlowStart:
+  - runFlow: ../login.yaml
+---
+# A finished paid ladder the test user won lists its Prize Winners on Summary:
+# the test user first, matching their first-place payout, then the next three,
+# each row showing Wins, Prize and CP side by side.
+- runFlow:
+    file: ../utilities/playoffs/harness.yaml
+    env:
+      BUTTON: "maestro-seed-prize-cash-waiting"
+- tapOn:
+    id: "tab-competitions"
+- runFlow:
+    when:
+      notVisible:
+        id: "competitions-notifications-button"
+    commands:
+      - tapOn:
+          id: "tab-competitions"
+- scrollUntilVisible:
+    element:
+      id: "competition-item-maestro-prize-cash-ladder"
+    direction: DOWN
+    timeout: 30000
+- tapOn:
+    id: "competition-item-maestro-prize-cash-ladder"
+- extendedWaitUntil:
+    visible:
+      id: "ladder-summary"
+    timeout: 40000
+- scrollUntilVisible:
+    element:
+      id: "ladder-top-contender-0"
+    direction: DOWN
+    timeout: 30000
+    centerElement: true
+- assertVisible: "Prize Winners"
+- assertNotVisible: "Top contenders will appear here once players start winning games."
+- assertVisible:
+    text: ".*(Mohsin M|Testforapple T).*"
+    childOf:
+      id: "ladder-top-contender-0"
+- assertVisible:
+    text: ".*Wins \\d+.*Prize £\\d+.*CP \\+\\d+.*"
+    childOf:
+      id: "ladder-top-contender-0"
+- scrollUntilVisible:
+    element:
+      id: "ladder-top-contender-3"
+    direction: DOWN
+    timeout: 30000
+- assertVisible:
+    text: ".*Place2 S.*"
+    childOf:
+      id: "ladder-top-contender-1"
+- assertVisible:
+    text: ".*Place3 S.*"
+    childOf:
+      id: "ladder-top-contender-2"
+- assertVisible:
+    text: ".*Place4 S.*"
+    childOf:
+      id: "ladder-top-contender-3"
+- assertNotVisible:
+    id: "ladder-top-contender-4"

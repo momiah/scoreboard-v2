@@ -1,0 +1,32 @@
+appId: com.courtchamp
+onFlowStart:
+  - runFlow: ../login.yaml
+---
+# A player who isn't on a singles ladder sees "Join the ladder to post" on the
+# Matchmaking tab, and tapping it opens the join sheet. (Signed out, the same
+# tap opens sign in through useLadderJoin; covered in Matchmaking.test.tsx.)
+- runFlow: ../utilities/ladders/near-eligibility-court.yaml
+- runFlow:
+    file: ../utilities/playoffs/harness.yaml
+    env:
+      BUTTON: "maestro-seed-join-singles-open"
+- runFlow:
+    file: ../utilities/playoffs/open-notifications.yaml
+- extendedWaitUntil:
+    visible: ".*open Maestro Join Singles on Summary.*"
+    timeout: 15000
+- tapOn: ".*open Maestro Join Singles on Summary.*"
+- tapOn:
+    id: "ladder-tab-Matchmaking"
+- extendedWaitUntil:
+    visible:
+      id: "matchmaking-post-match"
+      text: "Join the ladder to post"
+      enabled: true
+    timeout: 20000
+- tapOn:
+    id: "matchmaking-post-match"
+- extendedWaitUntil:
+    visible:
+      id: "join-ladder-modal"
+    timeout: 10000

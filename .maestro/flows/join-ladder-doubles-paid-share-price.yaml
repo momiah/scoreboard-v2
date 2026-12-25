@@ -1,0 +1,38 @@
+appId: com.courtchamp
+onFlowStart:
+  - runFlow: ../login.yaml
+---
+# Paid doubles: each partner pays their own half of the team's entry fee
+# (getLadderEntryShare). The seeded ladder's £20 team entry is £10 each plus a
+# £1 platform fee.
+- runFlow: ../utilities/ladders/near-eligibility-court.yaml
+- runFlow:
+    file: ../utilities/playoffs/harness.yaml
+    env:
+      BUTTON: "maestro-seed-join-doubles-paid"
+- runFlow:
+    file: ../utilities/playoffs/open-notifications.yaml
+- extendedWaitUntil:
+    visible: ".*open Maestro Join Doubles on Summary.*"
+    timeout: 30000
+- tapOn: ".*open Maestro Join Doubles on Summary.*"
+- scrollUntilVisible:
+    element:
+      id: "ladder-summary-join"
+    direction: DOWN
+    centerElement: true
+- tapOn:
+    id: "ladder-summary-join"
+- extendedWaitUntil:
+    visible: "Select Team"
+    timeout: 10000
+- extendedWaitUntil:
+    visible: ".*Maestro Join Aces.*"
+    timeout: 15000
+- tapOn: ".*Maestro Join Aces.*"
+- assertVisible:
+    id: "select-team-share-price"
+    text: ".*You pay £11: your half of the £20 team entry plus a £1 platform fee.*Your partner pays their own half.*"
+- assertVisible:
+    id: "select-team-join"
+    text: "Pay £11"

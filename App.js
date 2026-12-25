@@ -28,6 +28,8 @@ import { StartupProvider, useStartupStep } from "./context/StartupContext";
 import VideoFullscreen from "./screens/VideoFullScreen";
 import { initAppCheck } from "./services/appCheck";
 import { openPushNotification } from "./helpers/notificationDestination";
+import { StripeProvider } from "@stripe/stripe-react-native";
+import { STRIPE_URL_SCHEME, getStripePublishableKey } from "./services/stripe";
 
 initAppCheck();
 
@@ -194,8 +196,12 @@ export default function App() {
 
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
-      <StartupProvider>
-        <SafeAreaProvider>
+      <StripeProvider
+        publishableKey={getStripePublishableKey()}
+        urlScheme={STRIPE_URL_SCHEME}
+      >
+        <StartupProvider>
+          <SafeAreaProvider>
           <PopupProvider>
             <UserProvider>
               <LeagueProvider>
@@ -208,7 +214,8 @@ export default function App() {
             </UserProvider>
           </PopupProvider>
         </SafeAreaProvider>
-      </StartupProvider>
+        </StartupProvider>
+      </StripeProvider>
     </GestureHandlerRootView>
   );
 }

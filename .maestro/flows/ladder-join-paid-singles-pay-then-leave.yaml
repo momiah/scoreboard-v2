@@ -1,7 +1,12 @@
 appId: com.courtchamp
+tags:
+  - needs-stripe-keys
 onFlowStart:
   - runFlow: ../login.yaml
 ---
+# Needs Stripe test keys: the user pays £22 with the test card and takes their
+# place straight away, then leaves from the ladder menu before any match and is
+# told the entry fee is being refunded.
 - runFlow:
     file: ../utilities/playoffs/harness.yaml
     env:
@@ -23,18 +28,27 @@ onFlowStart:
     visible:
       id: "join-ladder-modal"
     timeout: 10000
-- assertVisible:
-    id: "join-ladder-price"
-    text: "£22"
-- assertVisible: ".*£20 entry.*£2 platform fee.*"
-- assertNotVisible:
-    id: "join-ladder-eligibility-rule"
 - tapOn:
     id: "join-ladder-terms"
 - tapOn:
     id: "join-ladder-confirm"
+- runFlow: ../utilities/payments/pay-with-test-card.yaml
 - extendedWaitUntil:
     visible:
-      id: "ladder-payment-stub"
-    timeout: 15000
-- assertVisible: ".*Paying £22.*entry fee plus platform fee.*"
+      id: "join-ladder-confirmation"
+    timeout: 60000
+- tapOn:
+    id: "join-ladder-start-playing"
+- tapOn:
+    id: "ladder-burger"
+- tapOn:
+    id: "ladder-menu-LeaveLadder"
+- extendedWaitUntil:
+    visible: "Leave this ladder.*"
+    timeout: 5000
+- tapOn:
+    text: "Leave"
+    index: 1
+- extendedWaitUntil:
+    visible: "You've left the ladder. Your entry fee is being refunded."
+    timeout: 30000
