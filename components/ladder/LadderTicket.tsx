@@ -96,7 +96,10 @@ const LadderTicket: React.FC<LadderTicketProps> = ({
         style={StyleSheet.absoluteFill}
       />
       <Stub>
-        <Eyebrow>REGIONAL LADDER</Eyebrow>
+        <EyebrowRow>
+          <Ionicons name="location-sharp" size={11} color={BLUE} />
+          <Eyebrow numberOfLines={1}>{location.toUpperCase()}</Eyebrow>
+        </EyebrowRow>
         <Title numberOfLines={1}>{getLadderTitle(ladder)}</Title>
         <PoolLabel>Prize pool up to</PoolLabel>
         <Prize cash={cash} numberOfLines={1} adjustsFontSizeToFit>
@@ -118,7 +121,6 @@ const LadderTicket: React.FC<LadderTicketProps> = ({
             ? `${size} · Top ${prizePlaces} ${noun === "team" ? "teams " : ""}paid`
             : `${size} · Top ${prizePlaces} win CP`}
         </Meta>
-        <Meta numberOfLines={1}>{location ? `${location}` : ""}</Meta>
       </Stub>
 
       <Perforation>
@@ -243,7 +245,14 @@ const Stub = styled.View({
   paddingRight: 10,
 });
 
+const EyebrowRow = styled.View({
+  flexDirection: "row",
+  alignItems: "center",
+  gap: 3,
+});
+
 const Eyebrow = styled.Text({
+  flexShrink: 1,
   color: BLUE,
   fontSize: 10,
   fontWeight: "bold",
