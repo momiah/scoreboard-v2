@@ -82,6 +82,7 @@ onFlowStart:
       id: "ladder-position-summary"
     direction: DOWN
     timeout: 20000
+    centerElement: true
 - tapOn:
     id: "ladder-position-summary"
     point: 50%,75%
