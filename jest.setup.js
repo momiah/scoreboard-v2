@@ -138,6 +138,18 @@ jest.mock("firebase/functions", () => {
   };
 });
 
+jest.mock("@stripe/stripe-react-native", () => {
+  const stripe = {
+    initPaymentSheet: jest.fn(() => Promise.resolve({})),
+    presentPaymentSheet: jest.fn(() => Promise.resolve({})),
+  };
+  return {
+    __stripe: stripe,
+    StripeProvider: ({ children }) => children,
+    useStripe: () => stripe,
+  };
+});
+
 // Native App Check (react-native-firebase) only exists in native builds.
 jest.mock(
   "@react-native-firebase/app",

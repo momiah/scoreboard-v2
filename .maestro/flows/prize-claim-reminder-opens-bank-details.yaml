@@ -1,0 +1,30 @@
+appId: com.courtchamp
+onFlowStart:
+  - runFlow: ../login.yaml
+---
+# A week before the claim window ends, a winner who still has no bank details
+# has been reminded (5 months, 3 months, 1 month and 1 week before). The
+# latest "Claim your prize" reminder opens Prize Bank Details, which shows the
+# same deadline as the reminder.
+- runFlow:
+    file: ../utilities/playoffs/harness.yaml
+    env:
+      BUTTON: "maestro-seed-prize-claim-reminder"
+- runFlow:
+    file: ../utilities/playoffs/open-notifications.yaml
+- extendedWaitUntil:
+    visible: ".*Your £.* prize is waiting. Add your bank details by \\d{1,2} [A-Z][a-z]+ \\d{4} or it will be forfeited.*"
+    timeout: 30000
+- tapOn:
+    text: ".*Your £.* prize is waiting. Add your bank details by \\d{1,2} [A-Z][a-z]+ \\d{4} or it will be forfeited.*"
+    index: 0
+- extendedWaitUntil:
+    visible:
+      id: "prize-bank-waiting"
+    timeout: 30000
+- assertVisible: "Maestro Prize Cash Ladder"
+- assertVisible:
+    id: "prize-bank-waiting-note"
+    text: "Add your bank details by \\d{1,2} [A-Z][a-z]+ \\d{4} to receive it. After that it's forfeited."
+- assertNotVisible:
+    id: "ladder-burger"

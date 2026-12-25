@@ -117,21 +117,83 @@ Keep both in sync with any change to this model.
 
 # Ladder entry fees and prizes
 
-How a paid ladder's entry fee is taken and its prize money paid. Free ladders
-pay CP only through the same code. Nothing here moves money yet: the cash
-steps are documented stubs, ready for the paid-ladder work.
+How a paid ladder's entry fee is taken and its prize money paid, through
+Stripe. Free ladders pay CP only and never touch Stripe. The code is in
+`functions/src/payments/`.
+
+## Stripe setup
+
+- Secrets (Secret Manager): `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` (the
+  platform endpoint) and `STRIPE_CONNECT_WEBHOOK_SECRET` (the endpoint that
+  listens to connected accounts). A value that is not a real Stripe key leaves
+  payments off: the callables refuse, and cash prizes stay due.
+- Webhook endpoint: the `stripeWebhook` function, for
+  `payment_intent.succeeded`, `payment_intent.payment_failed`,
+  `payment_intent.canceled` and (Connect) `account.updated`.
+- Connect: Express accounts, transfers only. Players add their bank details on
+  a Stripe-hosted page; Stripe checks their identity.
+- App: the publishable key goes in `EXPO_PUBLIC_STRIPE_PUBLISHABLE_KEY` (the EAS
+  build env). Without a `pk_test_` or `pk_live_` key the app never opens the
+  payment sheet. `@stripe/stripe-react-native` is a native module, so the
+  app's payment code ships in a store build, not an OTA. Apple Pay and Google
+  Pay are off until a merchant ID is set in its config plugin.
+- `hooks/useLadderEntryPayment` is the one client path to the payment sheet:
+  `payLadderEntry` (create, present the sheet, confirm) and `refundLadderEntry`.
+- Profile Settings → Prize Bank Details (`hooks/usePrizeBankAccount`) opens
+  `createPrizeBankLink` in the browser and calls `refreshPrizeBankAccount` when
+  the user comes back to the app; `account.updated` keeps it current too.
 
 ## Entry fee
 
-- A player (or a doubles team, once) pays the **entry fee plus a 10% platform
-  fee** on top (`getLadderEntryPrice`). The whole entry fee goes into the prize
-  pool; the platform fee is retained by Court Champs.
-- Stub: `functions/src/helpers/chargeLadderEntryFee.ts`. Not wired: today the
-  app writes the join itself. The paid work moves joining to a callable
-  function that charges first and creates the participant (or team) only once
-  the charge succeeds, so there is never a joined-but-unpaid player.
-- A ladder cancelled by the platform refunds everything:
-  `refundLadderEntryFees` (stub).
+1. The app calls `createLadderEntryPayment`. It checks the ladder is paid and
+   open, the player (or doubles team) isn't on it, and nobody is blocked by
+   account strikes, then opens a PaymentIntent for the player's entry fee plus
+   the 10% platform fee on it (`getLadderEntryShare`) and records
+   `ladders/{ladderId}/entryPayments/{userId}` as `pending`. Every player has
+   their own payment; its `entrantKey` is the place it pays for (the userId in
+   singles, the teamKey in doubles).
+2. The app shows Stripe's payment sheet, then calls `confirmLadderEntryPayment`
+   (the webhook records the same result if the app never gets that far).
+3. With the payment `paid`, the app's existing join runs; the security rules
+   allow it on a paid ladder only when every player's payment is `paid`, so
+   there is never a joined-but-unpaid player. `onLadderParticipantJoined` /
+   `onLadderTeamJoined` stamp `joinedAt` on every share of the place.
+
+### Doubles: each partner pays their own share
+
+`ladder.entryFee` is per team. Each player pays half, plus 10% of their half
+(£20 per team is £11 each). If the fee doesn't split into whole pence, the first
+player in sorted `playerIds` pays the extra penny. Each partner pays with
+their own Stripe customer, so neither has to trust the other with money.
+
+1. Player A picks the team and pays their share. The team has no place yet
+   (`getLadderTeamEntryStatus` is `awaitingPartner`).
+2. Once A's share is paid, the partner gets an in-app and push notification
+   (`data.action: "teamEntryPayment"`, with `teamKey` and `teamId`) that opens
+   the team entry screen.
+3. The partner pays their share before registration closes, and the team's
+   join runs. A can remind the partner (`remindLadderTeamPartnerToPay`, at
+   most once an hour).
+4. Before the partner pays, A can cancel, or the partner can decline
+   (`withdrawLadderTeamEntryPayment`). Either way A is refunded in full.
+
+The app's Team Entry screen and the ladder banner read the team's state from
+`getLadderTeamEntry`. The partner's notification opens Team Entry.
+
+The whole entry fee goes into the prize pool; the platform fee is retained by
+Court Champs.
+
+## Refunds
+
+| Case | Refund | How |
+|---|---|---|
+| Ladder cancelled by the platform | Everything | `processLadderPhases` sets `entryRefundsDue`; `settleLadderPayments` refunds each paid entry, then clears it |
+| Paid but never got a place (e.g. the ladder filled first) | Everything | The app calls `refundLadderEntry`; `settleLadderPayments` also refunds any such payment 30 minutes after the place's last share was paid |
+| Doubles: A cancels, or the partner declines, before the partner pays | Everything, to A | `withdrawLadderTeamEntryPayment` |
+| Doubles: the partner never paid before registration closed or the ladder filled | Everything, to A | `settleLadderPayments`, which leaves a half-paid share alone while the partner can still pay |
+| Left before their first match (leaving is only open during registration) | Entry fee; platform fee kept. In doubles, each partner gets their own share. | The app calls `refundLadderEntry` after leaving, and refunds every share of the place. `onLadderParticipantLeft` / `onLadderTeamLeft` do the same when the entrant's doc is deleted during registration, in case the app's call never arrives |
+
+Each refund is keyed on the PaymentIntent, so it can only happen once.
 
 ## Prize payout
 
@@ -140,35 +202,44 @@ Runs once, when the last deciding playoff tie settles
 `completeAndPayLadder` does it in one transaction with the ladder's Completed
 status and the `prizesDistributed` claim, so a retry never pays twice.
 
-1. `planLadderPlayoffPrizes` (courtchamps-shared) works out every side's prize
-   from `LADDER_PAYOUT_STRUCTURE`: the place prize, plus an equal share of the
-   **Unclaimed Prize Pot** (money from void ties and empty places), split
+1. `planLadderPlayoffPrizes` (courtchamps-shared) works out every side's prize:
+   the place prize, plus an equal share of the **Unclaimed Prize Pot**, split
    between both players of a doubles side.
 2. One `ladders/{ladderId}/prizePayouts/{tieId}-{userId}` record per player:
-   - `paid`: CP added to `profileDetail.XP` and `ladderStats` now; cash sent
-     through `distributeLadderCash` (stub);
-   - `held`: the player is disqualified; nothing is paid until an admin
-     reviews it;
-   - `kept`: the account was deleted; the prize is retained by Court Champs.
+   `paid` (CP and stats now), `held` (disqualified: an admin reviews it) or
+   `kept` (deleted account: retained by Court Champs).
 3. Unclaimed money with nobody left in the money to share it is retained by
    Court Champs (`retainedPrizeMoney` on the ladder).
+
+The functions above never call Stripe. Cash goes out separately:
+
+- `onLadderPrizePayoutWritten` fires when a payout's `paid.cash` is more than
+  its `cashSent` and transfers the difference to the player's connected
+  account (`sendLadderPrizeCash`). The transfer and the `cashWon` increment
+  (PROLevel) are recorded together, and a transfer is looked up before one is
+  made, so a retry never pays twice.
+- No bank details yet: `cashStatus: "awaitingAccount"` and a notification
+  asking the player to add them. When Stripe verifies the account
+  (`account.updated`, or `refreshPrizeBankAccount` when the player comes back
+  from Stripe), everything waiting is sent.
+- A failed transfer is `cashStatus: "failed"` and `settleLadderPayments`
+  retries it hourly.
+- `cashWon` is kept in GBP (`PRO_LEVEL_CURRENCY`); cash won in another
+  currency is not counted towards PROLevel yet.
 
 ## Review of a held prize
 
 An admin sets `review` on the record from the website's Prize Payouts page:
 pay in full, pay part, or withhold, with a reason. `onLadderPrizePayoutReviewed`
-carries it out once (CP now, cash through `payHeldLadderPrize`, a stub) and
-tells the player the outcome and reason. Whatever is not paid is retained by
-Court Champs.
+carries it out once (CP now; the released cash raises `paid.cash`, which
+`onLadderPrizePayoutWritten` sends) and tells the player the outcome and
+reason. Whatever is not paid is retained by Court Champs.
 
-## What the paid work must add
+## Not built yet
 
-- Wire `chargeLadderEntryFee`, `distributeLadderCash`, `payHeldLadderPrize`
-  and `refundLadderEntryFees` to the payment provider, idempotent on the
-  payout or ladder id.
-- Increment `profileDetail.cashWon` with every cash prize paid. PROLevel reads
-  it against thresholds set in one currency, so cash won in other currencies
-  needs converting to that currency when it is recorded.
+- Chargebacks (`charge.dispute.created`): suspending the player as the terms
+  describe.
+- Court-fee payments (`reconcileLadderCourtFee`, above).
 
 ## Where users are told
 
