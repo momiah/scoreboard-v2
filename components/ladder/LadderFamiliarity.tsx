@@ -43,8 +43,10 @@ const LadderFamiliarity: React.FC<LadderFamiliarityProps> = ({
 
   useEffect(() => {
     let active = true;
+    const memberIds = (key: string) =>
+      noun === "team" ? key.split("-") : [key];
     const userIds = [
-      ...new Set(opponents.flatMap(([key]) => key.split("-"))),
+      ...new Set(opponents.flatMap(([key]) => memberIds(key))),
     ];
     Promise.all(
       userIds.map(async (userId) => {
@@ -60,8 +62,7 @@ const LadderFamiliarity: React.FC<LadderFamiliarityProps> = ({
             opponents.map(([key]) => [
               key,
               teamNames?.[key]?.trim() ||
-                key
-                  .split("-")
+                memberIds(key)
                   .map((userId) => usernames[userId])
                   .filter(Boolean)
                   .join(" & "),
@@ -73,7 +74,7 @@ const LadderFamiliarity: React.FC<LadderFamiliarityProps> = ({
     return () => {
       active = false;
     };
-  }, [opponents, teamNames, getUserById]);
+  }, [opponents, noun, teamNames, getUserById]);
 
   return (
     <Section testID={testID}>
