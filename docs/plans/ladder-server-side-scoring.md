@@ -1,6 +1,6 @@
 # Plan: ladder scoring, disputes and check-ins on the server
 
-Status: **draft for approval.** Nothing in this plan has been built. No app,
+Status: **draft for approval.** Open questions answered 2026-12-25 (see "Decisions"). Nothing in this plan has been built. No app,
 functions or rules code changes until the user approves it.
 
 ## Why
@@ -18,6 +18,25 @@ decides standings, playoff seeding or a payout has to be written by Cloud
 Functions only. Clients send **intents** ("I approve game 2", "I'm checking in
 with this code"). The server reads the current state, checks who is asking, runs
 the shared logic and writes the result.
+
+## Decisions (user, 2026-12-25)
+
+These answer the open questions in section 6 and override anything below that
+says otherwise.
+
+| # | Question | Decision |
+|---|---|---|
+| 1 | Courts without coordinates | Can't happen: ladders only use verified courts, and a court is only verified with GPS coordinates. A ladder court with no coordinates is a data error: the server refuses check-in with `reason: "court_location_missing"`, and nothing special is designed for it |
+| 2 | Typed fallback code | **Rotating code** taken from the displayer's server-signed token, shown under the QR and refreshed every ~2 minutes. The server accepts the current code and the one before it, so a code typed just as it changes still works. Older codes get "code expired, use the one showing now" |
+| 3 | Device id | Random id kept on the phone, shipped over the air now. The native vendor id (`expo-application`) replaces it in the next store build |
+| 4 | Doubles partners on one phone | **One player per device.** A device checks in only the account signed in on it, on either side. The player rules (shared `src/legal/ladderRules.ts`, "Check-in & no-shows") get a line saying every player must bring their own phone, charged, with the app signed in, to check in |
+| 5 | League / tournament scoring | Separate follow-up plan once this one has landed |
+| 6 | Website dispute actions | Yes, step 4. The admin still makes every decision. Only the scoring that follows the admin's click moves to `resolveLadderDispute`, which checks the admin is staff and logs who decided what |
+| 7 | Match lifecycle (accept, cancel, reschedule, extension, playoff arranging) | After paid launch, in a phase-2 plan. Phase 1 restricts them with rules |
+| 8 | App Check | **Enforce from day one** on every new callable (`enforceAppCheck: true`). No ladder has players yet, so nobody can be locked out. Dev builds and the Maestro simulator need a registered App Check debug token |
+| 9 | No-show walkover winner | The server fills it in. A `reportLadderNoShow` callable creates the report with the walkover winner taken from the match (always the reporting player's side) and sets `noShowReported`. The admin reviews and approves or declines exactly as today |
+| 10 | Wait before the rules step | 7 days with no old-style scoring writes. If no ladder has players at the time, there is nothing to wait for and the rules can follow the OTA straight away |
+| 11 | Region | New callables in `europe-west1`, next to Firestore (`eur3`). The app calls them with `getFunctions(app, "europe-west1")`. Existing functions stay where they are |
 
 ## What is true today (checked in the code on 2026-12-22, `main` at `f7ae4ea`)
 
@@ -57,7 +76,7 @@ the shared logic and writes the result.
 | A6 | Reporter's side accepts the disputed score (scores it) | `services/disputes.approveDisputedScore` | as A5 | callable `resolveLadderDispute` (`action: "accept"`) |
 | A7 | Self check-in with the reference code | `LadderContext.checkInLadderMatch` ← `MatchCheckinModal` | match `checkIn` | callable `checkInLadderMatch` (`method: "code"`) |
 | A8 | QR handshake check-in (both players) | `LadderContext.checkInLadderMatchHandshake` | match `checkIn` | callables `issueLadderCheckInToken` + `checkInLadderMatch` (`method: "qr"`) |
-| A9 | Flag a no-show on the match | `LadderContext.createNoShowClaim` (after writing the report) | match `noShowReported` | written by the server: `reports` create trigger or a callable (see open question 9) |
+| A9 | Report a no-show (report with walkover winner, then flag the match) | `LadderContext.createNoShowClaim` → `writeReport` | new `reports/{id}` (incl. `walkover`), match `noShowReported` | callable `reportLadderNoShow` (decision 9) |
 | A10 | Join a ladder (participant / team doc with stats) | `joinLadder`, `joinLadderAsTeam` (`buildLadderParticipant`, `createRootTeam`) | `ladderParticipants` / `ladderTeams` create | **stays a client write**; rules require starting stats (0 CP, 0 wins, no `opponentMeetings`) |
 | A11 | Match lifecycle: post, accept, cancel, request/answer cancellation and reschedule, extension, playoff arrange / accept / decline | `createLadderMatch`, `acceptLadderMatch`, `cancelLadderMatch`, `request…` / `respondTo…`, `extendLadderMatch`, `arrangePlayoffMatch`, `offerPlayoffMatchHere`, `respondToPlayoffMatch` | match `matchStatus` (`posted` / `accepted` / `cancelled`), request fields, dates | **phase 1: stays client, rules allow-list the keys and status transitions** (never `completed`). Phase 2 (separate plan): callables |
 
@@ -72,7 +91,7 @@ stay for now (see risks).
 |---|---|---|---|
 | W1 | Uphold / reject / void a dispute (scores the game) | `src/services/disputes.ts` `resolveDispute` | Recommended: the same `resolveLadderDispute` callable with `action: "uphold" \| "reject" \| "void"`, authorised by `userRoles`. Not required for safety (staff are trusted), but it keeps one write path and gives an audit trail. Can land after the rules |
 | W2 | Request more evidence | `requestMoreEvidence` | Same callable family (`action: "requestEvidence"`), or leave as a staff write |
-| W3 | Approve / reject / revert a report, including the no-show walkover | `src/services/reports.ts` | Leave as a staff write in this plan. Note: the walkover winner comes from the report the claimant wrote (A9), so the server should check it when the report is created (open question 9) |
+| W3 | Approve / reject / revert a report, including the no-show walkover | `src/services/reports.ts` | Leave as a staff write. The walkover winner is now written by the server when the report is created (A9, decision 9) |
 
 ### Server already (keep)
 
@@ -102,9 +121,10 @@ and a thin `onCall` wrapper handles auth and input. All of them:
   match. During the switch-over a log-only trigger uses these stamps to count
   scoring writes that still come from clients (see rollout);
 - accept an optional `client: { runtimeVersion, updateId }` for logging only;
-- enforce App Check (`enforceAppCheck: true`) only after the OTA is out and
-  App Check token rates have been checked (open question 8). Dev builds already
-  use a debug provider.
+- enforce App Check (`enforceAppCheck: true`) from day one (decision 8). Dev
+  builds already use the debug provider; register a debug token for the Maestro
+  simulator;
+- run in `europe-west1` (decision 11).
 
 ### Shared code first (courtchamps-shared PR, per CLAUDE.md)
 
@@ -119,6 +139,8 @@ shared. These move or get added there before the functions work starts:
 | New `planLadderDisputeOpen` / `planLadderDisputeEvidence` | Pulls the checks from `createDispute` / `addDisputeEvidence` so the callable and its tests share them |
 | New check-in token helpers: `buildLadderCheckInToken` / `verifyLadderCheckInToken` (format, expiry), and a `LADDER_CHECKIN_TOKEN_TTL_SECONDS` constant | Used by the QR flow. The HMAC key stays in functions (Secret Manager); shared only defines the format |
 | `LADDER_CHECKIN_ARRIVAL_MAX_AGE_MINUTES` constant | How recent an arrival must be for a code check-in |
+| `getLadderCheckInCode(token)`: the 6-character rotating code derived from a token | The app shows it under the QR, and the server checks it (decision 2) |
+| A line in `src/legal/ladderRules.ts` ("Check-in & no-shows") saying every player must bring their own charged phone with the app signed in | Decision 4 |
 | No change to `planLadderGameApproval` / `planDisputeResolution` | Both callables reuse them unchanged |
 
 ### `reportLadderGame`
@@ -178,6 +200,18 @@ shared. These move or get added there before the functions work starts:
 - Once dispute docs are server-only, `autoVoidLadderDisputes` only ever scores
   data that the server wrote.
 
+### `reportLadderNoShow` (decision 9)
+
+- **Input**: `{ ladderId, matchId }`.
+- **Who**: a player in the match.
+- **Checks**: today's `createNoShowClaim` checks (results not closed, grace
+  period passed, check-in incomplete) plus a fresh server-recorded arrival for
+  the caller and no arrival for the opponent, since the UI already needs both.
+- **Writes**: the `reports/{id}` doc with `target` and `walkover` worked out from
+  the match (the winner is always the caller's side), and `noShowReported: true`
+  on the match. Keeps today's duplicate guard.
+- The admin approves or declines on the website exactly as today.
+
 ### Check-in: `issueLadderCheckInToken` and `checkInLadderMatch`
 
 Goals: check-in proves that the player is at the court, or met the opponent, as
@@ -194,9 +228,9 @@ check in both sides.
   app's data makes a new UUID: this deters, it does not prove. A native vendor
   id (`expo-application`) can replace the UUID in the next store build (open
   question 3).
-- **Same-device guard**: refuse with `reason: "same_device"` if the caller's
-  device hash already checked in any player on the **other side** of this match.
-  Partners on the same side sharing a phone is allowed (open question 4).
+- **Same-device guard** (decision 4): refuse with `reason: "same_device"` if the
+  caller's device hash already checked in **any other player** in this match,
+  partner or opponent. One device checks in one player.
 - `issueLadderCheckInToken { ladderId, matchId }` → `{ token, expiresAt }`. The
   caller must be a participant in an accepted match. The token is an HMAC over
   `(matchId, userId, expiry)` with a short TTL (`LADDER_CHECKIN_TOKEN_TTL_SECONDS`,
@@ -210,13 +244,14 @@ check in both sides.
     the HMAC and expiry, that the displayer is a participant on the **other**
     side, and the same-device guard for both. It then checks in both players
     (the handshake, as today, through shared `addLadderMatchCheckIn`).
-  - `method: "code"` (fallback, checks in the caller only): needs a server-recorded
-    `arrivals.{uid}` (from `recordLadderArrival`) younger than
-    `LADDER_CHECKIN_ARRIVAL_MAX_AGE_MINUTES`. Courts with no coordinates keep
-    today's "allow" behaviour for now (open question 1). The typed code is still
-    compared (on the server) so the UX doesn't change, but the arrival is what
-    counts. Option: make the code a short rotating code derived from the
-    displayer's token instead of the match id (open question 2).
+  - `method: "code"` (fallback, checks in the caller only): the caller types the
+    6-character rotating code shown under the other side's QR (decision 2). The
+    server checks it against that player's current or previous token. It also
+    needs a server-recorded `arrivals.{uid}` (from `recordLadderArrival`) younger
+    than `LADDER_CHECKIN_ARRIVAL_MAX_AGE_MINUTES`.
+  - A ladder court with no coordinates is refused with
+    `court_location_missing` (decision 1). The app's "allow if no coordinates"
+    branch in `LocationVerifierModal` is removed.
   - Writes `checkIn` on the match, and the device hash in `ladderMatchCheckIns`.
 - `recordLadderArrival` stays as is. `arrivals` becomes server-only in the rules.
   Today a client can write it directly.
@@ -298,7 +333,7 @@ check in both sides.
 
 - No change in this plan. The "any signed-in player may write `profileDetail`"
   row has to stay while leagues and tournaments are scored on the client. After
-  this plan, ladder scoring no longer needs it. See risk R2 and open question 5.
+  this plan, ladder scoring no longer needs it. See risk R2 and decision 5 (follow-up plan).
 
 ### Rows to change in `docs/firestore-access-requirements.md`
 
@@ -370,6 +405,14 @@ step-2 PR can pass.
   - `checkin-same-device-cannot-check-in-both-sides.yaml`: seed the opponent's
     check-in recorded with this device's id. The user's check-in is refused with
     the "same device" message.
+  - `checkin-doubles-partner-cannot-use-the-same-device.yaml`: same, with the
+    partner's check-in seeded on this device (decision 4).
+  - `checkin-code-expired-is-refused.yaml`: a seeded code two rotations old is
+    refused with "code expired, use the one showing now", and the current one
+    works (decision 2).
+  - `checkin-no-show-report-names-the-reporter-as-winner.yaml`: after reporting a
+    no-show, the harness reads the report and shows
+    `maestro-expected-walkoverWinner` = the user's side (decision 9).
   - `checkin-code-needs-a-recent-arrival.yaml`: the code fallback with no
     arrival is refused with the "confirm your location" message. After the
     location step (simulator location near the court) it succeeds.
@@ -396,7 +439,7 @@ step-2 PR can pass.
 |---|---|---|
 | R1 | Phones that haven't relaunched since the OTA fail on report/approve/check-in after the rules step | Gate the rules on the audit trigger (step 2 → 3); optional JS update gate; instant rules rollback |
 | R2 | Global `profileDetail.XP` stays client-writable through the league/tournament path, so a player can still inflate their global rank (not ladder CP, standings or payouts) | Out of scope here. A follow-up plan moves league/tournament approval server-side (`autoApproveLeagueGames` / `autoApproveTournamentGames` exist already) |
-| R3 | Callable latency and cold starts make approval feel slower than a local transaction | `minInstances: 1` on `approveLadderGame` and `checkInLadderMatch` during match hours, or accept it. Existing callables use the default region while Firestore is `eur3`. Consider `europe-west1` for the new ones (open question 11) |
+| R3 | Callable latency and cold starts make approval feel slower than a local transaction | `minInstances: 1` on `approveLadderGame` and `checkInLadderMatch` during match hours, or accept it. Existing callables use the default region while Firestore is `eur3`. The new ones go in `europe-west1` (decision 11) |
 | R4 | The device id is a deterrent: reinstalling or clearing the app's data resets it | Native vendor id in the next store build; the server also keeps the location and QR-token checks |
 | R5 | iOS can't detect fake GPS (already a known gap), so the code-plus-arrival path is weaker on iOS | The QR handshake becomes the primary path; native mock detection in a later build |
 | R6 | Lifecycle writes (cancel, reschedule, extension timing) stay client-checked in phase 1 | They don't write CP or results. Court-fee refunds are already reconciled on the server. Phase 2 moves them |
@@ -404,6 +447,9 @@ step-2 PR can pass.
 | R8 | Transaction contention: doubles approvals read and write up to 4 participants, 2 teams and 4 users | Same footprint as today's client transaction, so no worse. The emulator concurrency test covers it |
 
 ### Open questions for the user
+
+All answered on 2026-12-25: see "Decisions" at the top. The original wording is
+kept below for reference.
 
 1. **Courts without coordinates**: keep allowing a code check-in with no
    arrival, or require a QR handshake there?
