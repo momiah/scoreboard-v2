@@ -1,9 +1,5 @@
 import { CommonActions } from "@react-navigation/native";
 import { notificationTypes } from "@shared";
-import {
-  LADDER_PRIZE_BANK_DETAILS_NOTIFICATION_ACTION,
-  LADDER_TEAM_ENTRY_NOTIFICATION_ACTION,
-} from "@shared/types";
 import { getPlayoffTieRoute } from "./playoffTieRoute";
 
 type NotificationData = Record<string, unknown> | undefined;
@@ -74,25 +70,6 @@ const routeParams = (
   }
 };
 
-/**
- * Where a ladder notification opens when it isn't the ladder itself: a
- * playoff tie, the doubles team entry screen for a partner's share, or the
- * bank details screen for a winner whose cash prize is waiting.
- */
-const getLadderSubDestination = (
-  data: NotificationData,
-): NotificationDestination | null => {
-  const tieRoute = getPlayoffTieRoute(data);
-  if (tieRoute) return { route: tieRoute.name, params: tieRoute.params };
-  if (data?.action === LADDER_PRIZE_BANK_DETAILS_NOTIFICATION_ACTION) {
-    return { route: "PrizeBankDetails", params: {} };
-  }
-  const ladderId = data?.ladderId as string | undefined;
-  return ladderId && data?.action === LADDER_TEAM_ENTRY_NOTIFICATION_ACTION
-    ? { route: "LadderTeamEntry", params: { ladderId } }
-    : null;
-};
-
 export const getNotificationDestination = (
   type: string | undefined,
   data: NotificationData,
@@ -101,9 +78,9 @@ export const getNotificationDestination = (
     (entry) => entry.TYPE === type,
   );
   if (!infoEntry) return null;
-  const ladderDestination =
-    infoEntry.ROUTE === "Ladder" ? getLadderSubDestination(data) : null;
-  if (ladderDestination) return ladderDestination;
+  const tieRoute =
+    infoEntry.ROUTE === "Ladder" ? getPlayoffTieRoute(data) : null;
+  if (tieRoute) return { route: tieRoute.name, params: tieRoute.params };
   const params = routeParams(infoEntry.ROUTE, data);
   return params ? { route: infoEntry.ROUTE, params } : null;
 };
@@ -117,8 +94,6 @@ const PUSH_ROUTES = [
   "Ladder",
   "PlayoffMatchDetails",
   "GameDisputeScreen",
-  "LadderTeamEntry",
-  "PrizeBankDetails",
   "MatchFeedback",
 ];
 
@@ -128,9 +103,9 @@ type Dispatcher = {
 
 /**
  * Opens what a tapped push notification is about: an information
- * notification opens its competition, ladder, playoff tie, doubles team
- * entry, prize bank details, club, profile or game; anything that needs an
- * answer (invites, join requests, games to approve) opens the
+ * notification opens its competition, ladder, playoff tie, club, profile or
+ * game; anything that
+ * needs an answer (invites, join requests, games to approve) opens the
  * Notifications screen. Both sit above the Competitions list.
  */
 export const openPushNotification = (

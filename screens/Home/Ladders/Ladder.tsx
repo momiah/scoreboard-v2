@@ -27,10 +27,6 @@ import { ccDefaultImage } from "../../../mockImages/index";
 import Matchmaking from "./tabs/Matchmaking";
 import Schedule from "./tabs/Schedule";
 import LadderPlayoffs from "../../../components/ladder/LadderPlayoffs";
-import TeamEntryBanner from "../../../components/ladder/TeamEntryBanner";
-import LadderHeroDetails from "../../../components/ladder/LadderHeroDetails";
-import { useLadderJoin } from "../../../hooks/useLadderJoin";
-import { isCashLadder } from "@shared/helpers";
 import CompetitionVideos from "../../../components/Feed/CompetitionVideos";
 import { SCREEN_BG } from "../../../components/ladder/howToPlayTheme";
 
@@ -49,8 +45,6 @@ type LadderRouteParams = {
   highlightColor?: string;
 };
 
-const noop = () => undefined;
-
 const Ladder: React.FC = () => {
   const route =
     useRoute<RouteProp<Record<string, LadderRouteParams>, string>>();
@@ -63,7 +57,6 @@ const Ladder: React.FC = () => {
     ladderById,
   } = useContext(LadderContext);
 
-  const { isParticipant } = useLadderJoin(ladderById, noop);
   const [ladderLoading, setLadderLoading] = useState(true);
   const [ladderNotFound, setLadderNotFound] = useState(false);
   const [selectedTab, setSelectedTab] = useState<LadderTab>(tab || "Summary");
@@ -196,22 +189,19 @@ const Ladder: React.FC = () => {
                 </IconButton>
               </OverlayTop>
 
-              <OverlayContent>
-                <LadderHeroDetails ladder={ladderById} isParticipant={isParticipant} />
-                <HeroActions>
-                  <HowToPlayButton
-                    ladderId={ladderId}
-                    isPlayoffs={ladderById.status === LADDER_STATUS.PLAYOFFS}
-                    onPress={() =>
-                      navigation.navigate("LadderHowToPlay", {
-                        ladderId,
-                        maxPlayers: ladderById.maxPlayers,
-                        playoffs: ladderById.status === LADDER_STATUS.PLAYOFFS,
-                      })
-                    }
-                  />
-                </HeroActions>
-              </OverlayContent>
+              <OverlayBottom>
+                <HowToPlayButton
+                  ladderId={ladderId}
+                  isPlayoffs={ladderById.status === LADDER_STATUS.PLAYOFFS}
+                  onPress={() =>
+                    navigation.navigate("LadderHowToPlay", {
+                      ladderId,
+                      maxPlayers: ladderById.maxPlayers,
+                      playoffs: ladderById.status === LADDER_STATUS.PLAYOFFS,
+                    })
+                  }
+                />
+              </OverlayBottom>
             </LadderImage>
           </Overview>
 
@@ -233,10 +223,6 @@ const Ladder: React.FC = () => {
               ))}
             </ScrollView>
           </TabsContainer>
-
-          {ladderById.ladderType === LADDER_TYPE.DOUBLES &&
-            isCashLadder(ladderById) &&
-            !isParticipant && <TeamEntryBanner ladderId={ladderId} />}
 
           {renderTab()}
         </>
@@ -295,18 +281,11 @@ const IconButton = styled.TouchableOpacity({
   justifyContent: "center",
 });
 
-const OverlayContent = styled.View({
-  flex: 1,
+const OverlayBottom = styled.View({
   flexDirection: "row",
-  paddingTop: 20,
-  paddingHorizontal: 15,
-  paddingBottom: 35,
-});
-
-const HeroActions = styled.View({
   justifyContent: "flex-end",
-  alignItems: "flex-end",
-  gap: 10,
+  padding: 15,
+  marginBottom: 20,
 });
 
 const TabsContainer = styled.View({
