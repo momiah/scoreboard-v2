@@ -5,8 +5,13 @@ appId: com.courtchamp
 - tapOn:
     id: "competitions-notifications-button"
 - extendedWaitUntil:
-    visible: ".*uploaded a video for your game in Maestro Videos Ladder.*"
+    visible: "Notifications"
     timeout: 15000
+- scrollUntilVisible:
+    element:
+      text: ".*uploaded a video for your game in Maestro Videos Ladder.*"
+    timeout: 30000
+    centerElement: true
 - tapOn: ".*uploaded a video for your game in Maestro Videos Ladder.*"
 - extendedWaitUntil:
     visible:
