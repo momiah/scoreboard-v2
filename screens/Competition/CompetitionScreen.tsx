@@ -49,7 +49,6 @@ import {
   summariseLadderForUser,
   type LadderCompetitionSummary,
 } from "@/helpers/ladderCompetitionEntry";
-import { fetchPendingLadderTeamShares } from "@/hooks/useLadderEntryPayment";
 import { formatMatchDateShort } from "@/helpers/ladderMatchTime";
 import { normalizeCompetitionData } from "@/helpers/normalizeCompetitionData";
 import RankSuffix from "@/components/RankSuffix";
@@ -92,7 +91,6 @@ interface LadderListEntry {
   lastActivity: Date | string;
   prizesDistributed: boolean;
   isExpired: boolean;
-  awaitingEntryFee: boolean;
 }
 
 type CompetitionListEntry = CompetitionWithMeta | LadderListEntry;
@@ -242,16 +240,10 @@ const CompetitionsScreen = memo(() => {
       let active = true;
       const loadLadders = async () => {
         try {
-          const [ladders, pendingShares] = await Promise.all([
-            fetchLadders({ numberToLoad: 0 }),
-            fetchPendingLadderTeamShares(),
-          ]);
-          const awaitingEntryFee = new Set(
-            pendingShares.map((share) => share.ladderId),
-          );
+          const ladders = await fetchLadders({ numberToLoad: 0 });
           const entries = await Promise.all(
             ladders.map((ladder) =>
-              buildLadderEntry(ladder, userId, awaitingEntryFee).catch((error) => {
+              buildLadderEntry(ladder, userId).catch((error) => {
                 console.error(
                   `Error loading ladder ${ladder.ladderId}:`,
                   error,
@@ -276,7 +268,6 @@ const CompetitionsScreen = memo(() => {
       const buildLadderEntry = async (
         ladder: LadderDoc,
         uid: string,
-        awaitingEntryFee: Set<string>,
       ): Promise<LadderListEntry | null> => {
         const isDoubles = ladder.ladderType === LADDER_TYPE.DOUBLES;
         const standing = isDoubles
@@ -288,11 +279,8 @@ const CompetitionsScreen = memo(() => {
               { participants: await fetchLadderParticipants(ladder.ladderId) },
               uid,
             );
-        const awaitingFee = !standing && awaitingEntryFee.has(ladder.ladderId);
-        if (!standing && !awaitingFee) return null;
-        const matches = awaitingFee
-          ? []
-          : await fetchLadderMatches(ladder.ladderId);
+        if (!standing) return null;
+        const matches = await fetchLadderMatches(ladder.ladderId);
         const summary = summariseLadderForUser(ladder, matches, uid);
         const lastActivity = summary.lastActivity ?? new Date();
         return {
@@ -302,8 +290,8 @@ const CompetitionsScreen = memo(() => {
           image: ladder.image,
           location: ladder.city || ladder.region || "N/A",
           isDoubles,
-          wins: standing?.wins ?? 0,
-          rank: standing?.rank ?? 0,
+          wins: standing.wins,
+          rank: standing.rank,
           status: ladder.status,
           summary,
           lastActivity,
@@ -311,7 +299,6 @@ const CompetitionsScreen = memo(() => {
           isExpired:
             summary.isFinished &&
             Date.now() > getTime(lastActivity) + EXPIRY_WINDOW_MS,
-          awaitingEntryFee: awaitingFee,
         };
       };
 
@@ -346,13 +333,6 @@ const CompetitionsScreen = memo(() => {
 
   const handleCompetitionPress = useCallback(
     (competition: CompetitionListEntry) => {
-      if (isLadderEntry(competition) && competition.awaitingEntryFee) {
-        navigation.navigate("Ladder", {
-          ladderId: competition.id,
-          tab: "Summary",
-        });
-        return;
-      }
       if (isLadderEntry(competition)) {
         const { target, isFinished } = competition.summary;
         navigation.navigate("Ladder", {
@@ -912,13 +892,6 @@ const LadderListItem = memo<LadderListItemProps>(({ ladder, onPress }) => {
     if (ladder.status === LADDER_STATUS.CANCELLED) {
       return { type: "text", text: "Cancelled", color: "#8899aa" };
     }
-    if (ladder.awaitingEntryFee) {
-      return {
-        type: "text",
-        text: "Awaiting your entry fee",
-        color: LADDER_PENDING_GLOW,
-      };
-    }
     if (summary.isFinished) {
       return {
         type: "prizesDistributed",
@@ -944,7 +917,7 @@ const LadderListItem = memo<LadderListItemProps>(({ ladder, onPress }) => {
       };
     }
     return null;
-  }, [ladder.status, ladder.rank, ladder.awaitingEntryFee, summary]);
+  }, [ladder.status, ladder.rank, summary]);
 
   return (
     <CompetitionRow

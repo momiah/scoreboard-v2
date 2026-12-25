@@ -8,9 +8,6 @@ const CLOSED_LABELS = {
   fixtures: "Entries Closed",
 };
 
-/**
- * @param {{ userRole: string, onInvitePress?: () => void, onLoginPress?: () => void, onRequestJoinPress?: () => void, isJoining?: boolean, closedReason?: "ended" | "full" | "fixtures" | null, testID?: string }} props
- */
 const UserRoleTag = ({
   userRole,
   onInvitePress,
@@ -18,7 +15,6 @@ const UserRoleTag = ({
   onRequestJoinPress,
   isJoining = false,
   closedReason = null,
-  testID,
 }) => {
   if (userRole === "user" && closedReason) {
     return (
@@ -40,7 +36,6 @@ const UserRoleTag = ({
       return (
         <Tag
           name="Participant"
-          testID={testID}
           color="#16181B"
           iconColor="green"
           iconSize={15}
