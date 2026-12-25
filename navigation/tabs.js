@@ -18,6 +18,7 @@ import LadderTerms from "../screens/Home/Ladders/LadderTerms";
 import MatchDetails from "../screens/Home/Ladders/MatchDetails";
 import LadderStandings from "../screens/Home/Ladders/LadderStandings";
 import SelectDoublesTeam from "../screens/Home/Ladders/SelectDoublesTeam";
+import LadderTeamEntry from "../screens/Home/Ladders/LadderTeamEntry";
 import CreateTeam from "../screens/Home/Ladders/CreateTeam";
 import TeamDetails from "../components/Modals/TeamDetailsModal";
 import PlayerDetails from "../components/Modals/PlayerDetailsModal";
@@ -59,6 +60,8 @@ import EditTournament from "../screens/Home/Tournaments/EditTournament";
 import Tournaments from "../screens/Home/Tournaments/Tournaments";
 import FAQ from "../screens/Profile/FAQ";
 import LinkedAccounts from "../screens/Profile/LinkedAccounts";
+import PrizeBankDetails from "../screens/Profile/PrizeBankDetails";
+import PaymentHistory from "../screens/Profile/PaymentHistory";
 import Chats from "../screens/Chats";
 import CompetitionsScreen from "../screens/Competition/CompetitionScreen";
 import LadderPreRegistrations from "../screens/Home/LadderPreRegistration/LadderPreRegistrations";
@@ -103,6 +106,7 @@ const renderLadderScreens = () => (
     <Stack.Screen name="MatchDetails" component={MatchDetails} />
     <Stack.Screen name="LadderStandings" component={LadderStandings} />
     <Stack.Screen name="SelectDoublesTeam" component={SelectDoublesTeam} />
+    <Stack.Screen name="LadderTeamEntry" component={LadderTeamEntry} />
     <Stack.Screen name="CreateTeam" component={CreateTeam} />
     <Stack.Screen name="TeamDetails" component={TeamDetails} />
     <Stack.Screen name="PlayerDetails" component={PlayerDetails} />
@@ -183,6 +187,8 @@ const HomeStack = () => {
       <Stack.Screen name="BulkGamePublisher" component={BulkGamePublisher} />
       <Stack.Screen name="FAQ" component={FAQ} />
       <Stack.Screen name="LinkedAccounts" component={LinkedAccounts} />
+      <Stack.Screen name="PrizeBankDetails" component={PrizeBankDetails} />
+      <Stack.Screen name="PaymentHistory" component={PaymentHistory} />
       <Stack.Screen name="Tournament" component={Tournament} />
       <Stack.Screen name="Tournaments" component={Tournaments} />
       <Stack.Screen name="InvitePlayer" component={InvitePlayer} />
@@ -240,6 +246,8 @@ const ProfileStack = () => {
       <Stack.Screen name="TermsOfUse" component={TermsOfUse} />
       <Stack.Screen name="PendingRequests" component={PendingRequests} />
       <Stack.Screen name="LinkedAccounts" component={LinkedAccounts} />
+      <Stack.Screen name="PrizeBankDetails" component={PrizeBankDetails} />
+      <Stack.Screen name="PaymentHistory" component={PaymentHistory} />
       <Stack.Screen name="InvitePlayer" component={InvitePlayer} />
       <Stack.Screen name="Login" component={Login} />
       <Stack.Screen name="SignupIntro" component={SignupIntroScreen} />
@@ -298,6 +306,8 @@ const ChatsStack = () => {
       <Stack.Screen name="InvitePlayer" component={InvitePlayer} />
       <Stack.Screen name="FAQ" component={FAQ} />
       <Stack.Screen name="LinkedAccounts" component={LinkedAccounts} />
+      <Stack.Screen name="PrizeBankDetails" component={PrizeBankDetails} />
+      <Stack.Screen name="PaymentHistory" component={PaymentHistory} />
       <Stack.Screen name="Tournament" component={Tournament} />
       <Stack.Screen name="Tournaments" component={Tournaments} />
       <Stack.Screen name="GameScreen" component={GameScreen} />
@@ -352,6 +362,8 @@ const CompetitionsStack = () => {
       <Stack.Screen name="InvitePlayer" component={InvitePlayer} />
       <Stack.Screen name="FAQ" component={FAQ} />
       <Stack.Screen name="LinkedAccounts" component={LinkedAccounts} />
+      <Stack.Screen name="PrizeBankDetails" component={PrizeBankDetails} />
+      <Stack.Screen name="PaymentHistory" component={PaymentHistory} />
       <Stack.Screen name="Tournament" component={Tournament} />
       <Stack.Screen name="Tournaments" component={Tournaments} />
       <Stack.Screen name="GameScreen" component={GameScreen} />

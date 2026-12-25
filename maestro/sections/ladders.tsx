@@ -80,6 +80,11 @@ import {
   mockApproveCourtSubmission,
   mockRejectCourtSubmission,
 } from "../seeds/mockCourtSubmissionReview";
+import {
+  mockPrizeBankDetailsNotification,
+} from "../seeds/mockPrizeBankDetailsNotification";
+import { seedLadderPartnerPaidShare } from "../seeds/seedLadderPartnerPaidShare";
+import { seedPaymentHistory } from "../seeds/seedPaymentHistory";
 import { mockPartnerSetHomeCourt } from "../seeds/mockPartnerSetHomeCourt";
 import {
   INACTIVITY_VARIANT,
@@ -113,6 +118,10 @@ import {
 } from "../seeds/seedLadderPlayoffJourney";
 import { getPlayoffPrizeExpected } from "../seeds/playoffPrizeExpected";
 import { mockLadderHeldPrize } from "../seeds/mockLadderHeldPrize";
+import {
+  PRIZE_CASH_VARIANT,
+  seedPrizeCashWaiting,
+} from "../seeds/seedPrizeCashWaiting";
 import {
   assertTieChatDelivered,
   mockOpponentArrangesLeg,
@@ -1060,6 +1069,7 @@ const LadderButtons = memo(({ currentUser }: { currentUser: UserProfile }) => (
         ["window-closed", JOIN_VARIANT.WINDOW_CLOSED],
         ["partner-in-ladder", JOIN_VARIANT.PARTNER_IN_LADDER],
         ["claim-race", JOIN_VARIANT.CLAIM_RACE],
+        ["paid", JOIN_VARIANT.PAID],
       ].map(([key, variant]) => ({
         id: `maestro-seed-join-doubles-${key}`,
         label: `Seed Join Doubles (${key})`,
@@ -1513,6 +1523,40 @@ const LadderButtons = memo(({ currentUser }: { currentUser: UserProfile }) => (
             testUser: currentUser,
             homeCourt: HOME_COURT_VARIANT.CHANGE_USED,
           }),
+      },
+      {
+        id: "maestro-mock-prize-bank-details-notification",
+        label: "Mock Add Bank Details Notification",
+        title: "Mocked",
+        run: () => mockPrizeBankDetailsNotification({ testUser: currentUser }),
+      },
+      {
+        id: "maestro-seed-prize-cash-waiting",
+        label: "Seed Prize Cash Waiting For Bank Details",
+        title: "Seeded",
+        run: () => seedPrizeCashWaiting({ testUser: currentUser }),
+      },
+      {
+        id: "maestro-seed-prize-claim-reminder",
+        label: "Seed Prize Claim Reminder (1 Week Left)",
+        title: "Seeded",
+        run: () =>
+          seedPrizeCashWaiting({
+            testUser: currentUser,
+            variant: PRIZE_CASH_VARIANT.REMINDER,
+          }),
+      },
+      {
+        id: "maestro-seed-payment-history",
+        label: "Seed Payment History (Paid + Refunded)",
+        title: "Seeded",
+        run: () => seedPaymentHistory({ testUser: currentUser }),
+      },
+      {
+        id: "maestro-seed-partner-paid-share",
+        label: "Seed Partner Paid Their Share (Doubles)",
+        title: "Seeded",
+        run: () => seedLadderPartnerPaidShare({ testUser: currentUser }),
       },
       {
         id: "maestro-mock-approve-court-submission",

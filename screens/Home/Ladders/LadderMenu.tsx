@@ -10,10 +10,12 @@ import type {
 } from "@react-navigation/native";
 
 import { LADDER_TYPE } from "@shared";
+import { isCashLadder } from "@shared/helpers";
 import { PopupContext } from "../../../context/PopupContext";
 import { LadderContext } from "../../../context/LadderContext";
 import { UserContext } from "../../../context/UserContext";
 import type { LeaveLadderOutcome } from "../../../context/types/LadderContextType";
+import { useLadderEntryPayment } from "../../../hooks/useLadderEntryPayment";
 
 const LEAVE_BLOCKED: Record<
   NonNullable<LeaveLadderOutcome["reason"]>,
@@ -69,7 +71,9 @@ const LadderMenu: React.FC = () => {
   const { showBottomToast } = useContext(PopupContext);
   const { ladderById, leaveLadder } = useContext(LadderContext);
   const { currentUser } = useContext(UserContext);
+  const { refundLadderEntry } = useLadderEntryPayment();
   const isDoubles = ladderById?.ladderType === LADDER_TYPE.DOUBLES;
+  const isPaid = !!ladderById && isCashLadder(ladderById);
 
   const leave = async () => {
     if (!currentUser?.userId) return;
@@ -78,7 +82,15 @@ const LadderMenu: React.FC = () => {
       showBottomToast(LEAVE_BLOCKED[outcome.reason ?? "error"], "error");
       return;
     }
-    showBottomToast("You've left the ladder", "success");
+    if (isPaid) {
+      await refundLadderEntry({ ladderId, entrantKey: currentUser.userId });
+      showBottomToast(
+        "You've left the ladder. Your entry fee is being refunded.",
+        "success",
+      );
+    } else {
+      showBottomToast("You've left the ladder", "success");
+    }
     navigation.goBack();
   };
 

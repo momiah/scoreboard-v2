@@ -57,6 +57,16 @@ const ProfileMenu = ({ navigation }) => {
     // FAQ
     { label: "FAQ", icon: "help-buoy-outline", action: "FAQ" },
     {
+      label: "Payment History",
+      icon: "receipt-outline",
+      action: "PaymentHistory",
+    },
+    {
+      label: "Prize Bank Details",
+      icon: "card-outline",
+      action: "PrizeBankDetails",
+    },
+    {
       label: "Terms of Use",
       icon: "document-text-outline",
       action: "TermsOfUse",

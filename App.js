@@ -27,6 +27,8 @@ import { PopupContext } from "./context/PopupContext";
 import { StartupProvider, useStartupStep } from "./context/StartupContext";
 import { initAppCheck } from "./services/appCheck";
 import { openPushNotification } from "./helpers/notificationDestination";
+import { StripeProvider } from "@stripe/stripe-react-native";
+import { STRIPE_URL_SCHEME, getStripePublishableKey } from "./services/stripe";
 
 initAppCheck();
 
@@ -176,19 +178,24 @@ export default function App() {
 
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
-      <StartupProvider>
-        <PopupProvider>
-          <UserProvider>
-            <LeagueProvider>
-              <LadderProvider>
-                <GameProvider>
-                  <AppContent />
-                </GameProvider>
-              </LadderProvider>
-            </LeagueProvider>
-          </UserProvider>
-        </PopupProvider>
-      </StartupProvider>
+      <StripeProvider
+        publishableKey={getStripePublishableKey()}
+        urlScheme={STRIPE_URL_SCHEME}
+      >
+        <StartupProvider>
+          <PopupProvider>
+            <UserProvider>
+              <LeagueProvider>
+                <LadderProvider>
+                  <GameProvider>
+                    <AppContent />
+                  </GameProvider>
+                </LadderProvider>
+              </LeagueProvider>
+            </UserProvider>
+          </PopupProvider>
+        </StartupProvider>
+      </StripeProvider>
     </GestureHandlerRootView>
   );
 }
