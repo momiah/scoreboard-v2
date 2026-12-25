@@ -34,7 +34,7 @@ import {
 import { handleSocialPress } from "../../../helpers/handleSocialPress";
 import {
   LADDER_PRE_REGISTRATION_COLORS as COLORS,
-  getPlatformFeeFootnote,
+  getPlatformFeeRateFootnote,
   isCashLadder,
 } from "../../../helpers/ladderPreRegistrationDisplay";
 
@@ -298,9 +298,7 @@ const LadderPreRegistrations: React.FC = () => {
         </TabContent>
 
         {activeTab === "cash" && (visibleLadders[0] ?? visible[0]) ? (
-          <Footnote>
-            {`${PAID_LADDER_AGE_DISCLAIMER} ${getPlatformFeeFootnote(visibleLadders[0] ?? visible[0])}`}
-          </Footnote>
+          <Footnote>{`${PAID_LADDER_AGE_DISCLAIMER} ${getPlatformFeeRateFootnote()}`}</Footnote>
         ) : null}
       </ScrollView>
 
