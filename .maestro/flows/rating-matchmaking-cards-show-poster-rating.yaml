@@ -1,0 +1,78 @@
+appId: com.courtchamp
+onFlowStart:
+  - runFlow: ../login.yaml
+---
+- runFlow:
+    file: ../utilities/harness.yaml
+    env:
+      BUTTON: "maestro-seed-rating-matchmaking"
+- copyTextFrom:
+    id: "maestro-expected-mm-rating-excellent-match"
+- evalScript: ${output.excellentMatch = maestro.copiedText}
+- copyTextFrom:
+    id: "maestro-expected-mm-rating-excellent-overall"
+- evalScript: ${output.excellentOverall = maestro.copiedText}
+- copyTextFrom:
+    id: "maestro-expected-mm-rating-poor-match"
+- evalScript: ${output.poorMatch = maestro.copiedText}
+- copyTextFrom:
+    id: "maestro-expected-mm-rating-poor-overall"
+- evalScript: ${output.poorOverall = maestro.copiedText}
+- copyTextFrom:
+    id: "maestro-expected-mm-rating-new-match"
+- evalScript: ${output.newMatch = maestro.copiedText}
+
+- tapOn:
+    id: "tab-competitions"
+- tapOn:
+    id: "competitions-notifications-button"
+- extendedWaitUntil:
+    visible: ".*Maestro: open Maestro Matchmaking Rating Ladder on Matchmaking.*"
+    timeout: 15000
+- tapOn: ".*Maestro: open Maestro Matchmaking Rating Ladder on Matchmaking.*"
+
+# Each open match shows the poster's ladder rating, and "New" before they are rated.
+- extendedWaitUntil:
+    visible:
+      id: "matchmaking-card-${output.newMatch}-rating-overall"
+    timeout: 15000
+- assertVisible:
+    id: "matchmaking-card-${output.newMatch}-rating-overall"
+    text: "New"
+- assertNotVisible:
+    id: "matchmaking-card-${output.newMatch}-rating-overall-band"
+- takeScreenshot: matchmaking-rating-new
+- swipe:
+    start: 50%, 85%
+    end: 50%, 60%
+    duration: 600
+- extendedWaitUntil:
+    visible:
+      id: "matchmaking-card-${output.poorMatch}-rating-overall"
+    timeout: 5000
+- assertVisible:
+    id: "matchmaking-card-${output.poorMatch}-rating-overall"
+    text: "${output.poorOverall}"
+- assertVisible:
+    id: "matchmaking-card-${output.poorMatch}-rating-overall-band"
+    text: "Poor"
+- swipe:
+    start: 50%, 85%
+    end: 50%, 60%
+    duration: 600
+- extendedWaitUntil:
+    visible:
+      id: "matchmaking-card-${output.excellentMatch}-rating-overall"
+    timeout: 5000
+- assertVisible:
+    id: "matchmaking-card-${output.excellentMatch}-rating-overall"
+    text: "${output.excellentOverall}"
+- assertVisible:
+    id: "matchmaking-card-${output.excellentMatch}-rating-overall-band"
+    text: "Excellent"
+- takeScreenshot: matchmaking-rating-rated
+
+- runFlow:
+    file: ../utilities/harness.yaml
+    env:
+      BUTTON: "maestro-cleanup-rating-test-data"

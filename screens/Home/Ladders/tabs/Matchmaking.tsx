@@ -19,6 +19,7 @@ import type { Ladder, LadderMatch } from "@shared/types";
 import { useLadderJoin } from "../../../../hooks/useLadderJoin";
 import { useLadderHomeCourt } from "../../../../hooks/useLadderHomeCourt";
 import { useLadderMatchBonuses } from "../../../../hooks/useLadderMatchBonuses";
+import { useMatchmakingRatings } from "../../../../hooks/useMatchmakingRatings";
 import { UserContext } from "../../../../context/UserContext";
 import { LadderContext } from "../../../../context/LadderContext";
 import { PopupContext } from "../../../../context/PopupContext";
@@ -72,6 +73,7 @@ const Matchmaking: React.FC<MatchmakingProps> = ({ ladder }) => {
     () => filterMatchesByDay(matches, selectedDay),
     [matches, selectedDay],
   );
+  const posterRatings = useMatchmakingRatings(ladder, matches);
 
   const { isSignedIn, isParticipant, membershipChecking, mode, openJoin } =
     useLadderJoin(ladder, () => setJoinVisible(true));
@@ -223,6 +225,7 @@ const Matchmaking: React.FC<MatchmakingProps> = ({ ladder }) => {
             match={match}
             onPress={handleAcceptPress}
             bonuses={bonusesFor(match)}
+            posterRating={posterRatings[match.ladderMatchId]}
           />
         ))}
       </List>
