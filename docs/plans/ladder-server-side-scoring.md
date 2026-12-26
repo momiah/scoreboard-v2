@@ -1,7 +1,6 @@
 # Plan: ladder scoring, disputes and check-ins on the server
 
-Status: **draft for approval.** Open questions answered 2026-12-25 (see "Decisions"). Nothing in this plan has been built. No app,
-functions or rules code changes until the user approves it.
+Status: **approved 2026-12-26.** Step 0 (shared) is courtchamps-shared PR #119.
 
 ## Why
 
@@ -155,7 +154,7 @@ shared. These move or get added there before the functions work starts:
 | New `planLadderGameReport({ match, ladder, gameId, reporterId, scores, now })` | Pulls the checks from `updateLadderGame` (frozen, results closed, reportable game id, transition, **checked in**) into one pure planner, the way `planLadderGameApproval` works |
 | New `planLadderDisputeOpen` / `planLadderDisputeEvidence` | Pulls the checks from `createDispute` / `addDisputeEvidence` so the callable and its tests share them |
 | New check-in token helpers: `buildLadderCheckInToken` / `verifyLadderCheckInToken` (format, expiry), and a `LADDER_CHECKIN_TOKEN_TTL_SECONDS` constant | Used by the QR flow. The HMAC key stays in functions (Secret Manager); shared only defines the format |
-| `LADDER_CHECKIN_ARRIVAL_MAX_AGE_MINUTES` constant | How recent an arrival must be for a code check-in |
+| (No new constant) | A code check-in reuses `getLadderArrival`, which only counts an arrival recorded from 30 minutes before the match start (`LADDER_ARRIVAL_EARLY_MINUTES`) |
 | `getLadderCheckInCode(token)`: the 6-character rotating code derived from a token | The app shows it under the QR, and the server checks it (decision 2) |
 | The two lines in "Rules text" below, added to `src/legal/ladderRules.ts` ("Check-in & no-shows") | Decisions 4 and 12 |
 | No change to `planLadderGameApproval` / `planDisputeResolution` | Both callables reuse them unchanged |
@@ -264,8 +263,7 @@ check in both sides.
   - `method: "code"` (fallback, checks in the caller only): the caller types the
     6-character rotating code shown under the other side's QR (decision 2). The
     server checks it against that player's current or previous token. It also
-    needs a server-recorded `arrivals.{uid}` (from `recordLadderArrival`) younger
-    than `LADDER_CHECKIN_ARRIVAL_MAX_AGE_MINUTES`.
+    needs a server-recorded `arrivals.{uid}` (from `recordLadderArrival`) for this match (`getLadderArrival`).
   - A ladder court with no coordinates is refused with
     `court_location_missing` (decision 1). The app's "allow if no coordinates"
     branch in `LocationVerifierModal` is removed.
