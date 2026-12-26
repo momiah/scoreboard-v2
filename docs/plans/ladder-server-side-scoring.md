@@ -19,6 +19,15 @@ Functions only. Clients send **intents** ("I approve game 2", "I'm checking in
 with this code"). The server reads the current state, checks who is asking, runs
 the shared logic and writes the result.
 
+**No change to the game flow players see.** Each server check repeats a rule the
+app already applies, using the same shared helper. For example, games are
+reported in order from game 1 and lock at the decider (`getReportableLadderGameId`,
+used by `GameLobby` and `updateLadderGame` today), and games stay locked until
+everyone has checked in. The server only adds the check on its side, so a modified
+app can't skip it. The only UX additions are the ones the user chose: the
+countdown under the rotating code, the "Can't check in? Reschedule" link and the
+paid-ladder phone rule.
+
 ## Decisions (user, 2026-12-25)
 
 These answer the open questions in section 6 and override anything below that
