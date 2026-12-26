@@ -56,7 +56,7 @@ onFlowStart:
 
 # Back in the lobby the button now opens the feedback instead.
 - tapOn:
-    id: "feedback-close"
+    id: "feedback-back"
 - scrollUntilVisible:
     element:
       id: "lobby-rate-opponent"
