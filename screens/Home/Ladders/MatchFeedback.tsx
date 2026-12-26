@@ -285,11 +285,15 @@ const MatchFeedback: React.FC = () => {
   return (
     <Screen testID="feedback-screen">
       <Header>
-        <TouchableOpacity testID="feedback-close" onPress={() => navigation.goBack()} hitSlop={10}>
-          <Ionicons name="close" size={26} color="white" />
-        </TouchableOpacity>
-        <Title>{title}</Title>
-        <View style={{ width: 26 }} />
+        <BackButton
+          testID="feedback-back"
+          onPress={() => navigation.goBack()}
+          hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+        >
+          <Ionicons name="chevron-back" size={24} color="white" />
+        </BackButton>
+        <Title numberOfLines={1}>{title}</Title>
+        <HeaderSpacer />
       </Header>
 
       <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 24 }}>
@@ -378,17 +382,22 @@ const StarRow = ({ value, size }: { value: number; size: number }) => (
   </View>
 );
 
-const Screen = styled.View({ flex: 1, backgroundColor: "rgb(3, 16, 31)", paddingTop: 20 });
+const Screen = styled.View({ flex: 1, backgroundColor: "rgb(3, 16, 31)" });
 
 const Header = styled.View({
   flexDirection: "row",
   alignItems: "center",
   justifyContent: "space-between",
-  paddingHorizontal: 20,
+  paddingHorizontal: 16,
+  paddingTop: 20,
+  paddingBottom: 12,
 });
 
+const BackButton = styled.TouchableOpacity({ width: 32, justifyContent: "center" });
+const HeaderSpacer = styled.View({ width: 32 });
+
 const Row = styled.View({ flexDirection: "row", alignItems: "center", gap: 8 });
-const Title = styled.Text({ color: "white", fontSize: 18, fontWeight: "bold" });
+const Title = styled.Text({ flex: 1, textAlign: "center", color: "white", fontSize: 18, fontWeight: "bold" });
 const Strong = styled.Text({ color: "white", fontWeight: "bold", fontSize: 14 });
 const Muted = styled.Text({ color: "#aaa", fontSize: 12 });
 
