@@ -29,7 +29,7 @@ says otherwise.
 | 1 | Courts without coordinates | Can't happen: ladders only use verified courts, and a court is only verified with GPS coordinates. A ladder court with no coordinates is a data error: the server refuses check-in with `reason: "court_location_missing"`, and nothing special is designed for it |
 | 2 | Typed fallback code | **Rotating code** taken from the displayer's server-signed token, shown under the QR and refreshed every ~2 minutes. The server accepts the current code and the one before it, so a code typed just as it changes still works. Older codes get "code expired, use the one showing now". A countdown under the code shows when it changes ("New code in 1:42") |
 | 3 | Device id | Random id kept on the phone, shipped over the air now. The native vendor id (`expo-application`) replaces it in the next store build |
-| 4 | Doubles partners on one phone | **One player per device.** A device checks in only the account signed in on it, on either side. The player rules (shared `src/legal/ladderRules.ts`, "Check-in & no-shows") get a line saying every player must bring their own phone, charged, with the app signed in, to check in |
+| 4 | Doubles partners on one phone | **Free ladders: partners may share. Paid ladders: one player per device.** A phone may never check in players on both sides, on any ladder. On a free ladder, partners on the same side may check in on one phone (sign out, sign in). On a paid ladder (`entryFee > 0`), a phone checks in only one player. Player rules wording is in "Rules text" below |
 | 5 | League / tournament scoring | Separate follow-up plan once this one has landed |
 | 6 | Website dispute actions | Yes, step 4. The admin still makes every decision. Only the scoring that follows the admin's click moves to `resolveLadderDispute`, which checks the admin is staff and logs who decided what |
 | 7 | Match lifecycle (accept, cancel, reschedule, extension, playoff arranging) | After paid launch, in a phase-2 plan. Phase 1 restricts them with rules |
@@ -38,6 +38,13 @@ says otherwise.
 | 10 | Wait before the rules step | 7 days with no old-style scoring writes. If no ladder has players at the time, there is nothing to wait for and the rules can follow the OTA straight away |
 | 11 | Region | New callables in `europe-west1`, next to Firestore (`eur3`). The app calls them with `getFunctions(app, "europe-west1")`. Existing functions stay where they are |
 | 12 | A player can't check in (dead phone, no GPS signal, broken camera) | **No workaround: the match isn't played, it's rescheduled.** No "Cannot check in?" button, and no scores sent to support. Check-in is the only proof that both players were at the court, so a way around it would let two players who agree with each other post matches they never played. Rescheduling already works here: the only checks are that no game has been reported and that the new time is in the future. Changes: the check-in screen gets a "Can't check in? Reschedule the match" link that opens the existing reschedule request, and `ladderRules.ts` ("Check-in & no-shows") gets the line "If you can't check in (QR or code), the match can't be played: ask your opponent to reschedule." Maestro: `checkin-cant-check-in-links-to-reschedule.yaml` |
+
+### Rules text (player-facing, shared `src/legal/ladderRules.ts`, "Check-in & no-shows")
+
+Added in the step-0 shared PR, after "Check in at the court for every match…":
+
+- "Bring your own phone, charged, with the app signed in. On a paid ladder, every player checks in on their own phone. On a free ladder, partners may check in on one phone, but never on the same phone as an opponent."
+- "If you can't check in (QR or code), the match can't be played: ask your opponent to reschedule."
 
 ## What is true today (checked in the code on 2026-12-22, `main` at `f7ae4ea`)
 
@@ -141,7 +148,7 @@ shared. These move or get added there before the functions work starts:
 | New check-in token helpers: `buildLadderCheckInToken` / `verifyLadderCheckInToken` (format, expiry), and a `LADDER_CHECKIN_TOKEN_TTL_SECONDS` constant | Used by the QR flow. The HMAC key stays in functions (Secret Manager); shared only defines the format |
 | `LADDER_CHECKIN_ARRIVAL_MAX_AGE_MINUTES` constant | How recent an arrival must be for a code check-in |
 | `getLadderCheckInCode(token)`: the 6-character rotating code derived from a token | The app shows it under the QR, and the server checks it (decision 2) |
-| A line in `src/legal/ladderRules.ts` ("Check-in & no-shows") saying every player must bring their own charged phone with the app signed in | Decision 4 |
+The two lines in "Rules text" below, added to `src/legal/ladderRules.ts` ("Check-in & no-shows") | Decisions 4 and 12 |
 | No change to `planLadderGameApproval` / `planDisputeResolution` | Both callables reuse them unchanged |
 
 ### `reportLadderGame`
@@ -230,8 +237,9 @@ check in both sides.
   id (`expo-application`) can replace the UUID in the next store build (open
   question 3).
 - **Same-device guard** (decision 4): refuse with `reason: "same_device"` if the
-  caller's device hash already checked in **any other player** in this match,
-  partner or opponent. One device checks in one player.
+  caller's device hash already checked in a player on the **other side**, on any
+  ladder. On a paid ladder (`entryFee > 0`), also refuse if it checked in the
+  caller's **partner**. Free ladders allow partners to share a phone.
 - `issueLadderCheckInToken { ladderId, matchId }` → `{ token, expiresAt }`. The
   caller must be a participant in an accepted match. The token is an HMAC over
   `(matchId, userId, expiry)` with a short TTL (`LADDER_CHECKIN_TOKEN_TTL_SECONDS`,
@@ -406,8 +414,11 @@ step-2 PR can pass.
   - `checkin-same-device-cannot-check-in-both-sides.yaml`: seed the opponent's
     check-in recorded with this device's id. The user's check-in is refused with
     the "same device" message.
-  - `checkin-doubles-partner-cannot-use-the-same-device.yaml`: same, with the
-    partner's check-in seeded on this device (decision 4).
+  - `checkin-doubles-paid-partner-cannot-use-the-same-device.yaml`: paid
+    ladder, partner's check-in seeded on this device, so the user is refused
+    (decision 4).
+  - `checkin-doubles-free-partner-can-share-a-device.yaml`: free ladder, same
+    seed, so the user checks in (decision 4).
   - `checkin-code-expired-is-refused.yaml`: a seeded code two rotations old is
     refused with "code expired, use the one showing now", and the current one
     works (decision 2).
