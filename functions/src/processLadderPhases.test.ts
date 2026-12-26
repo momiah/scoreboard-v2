@@ -136,6 +136,10 @@ jest.mock("./helpers/finaliseLadderStandings", () => ({
   },
 }));
 
+const mockRefund = jest.fn();
+jest.mock("./helpers/refundLadderEntryFees", () => ({
+  refundLadderEntryFees: (...args: unknown[]) => mockRefund(...args),
+}));
 
 import {
   LADDER_MIN_ENTRANTS_TO_START,
@@ -147,7 +151,6 @@ import {
   getLadderSeasonCancelledNotification,
   getLadderSeasonExtendedNotification,
   getLadderSeasonStartedNotification,
-  renderDefaultNotification,
 } from "courtchamps-shared/helpers";
 import { runProcessLadderPhases } from "./processLadderPhases";
 
@@ -248,6 +251,7 @@ const ladder = (ladderId: string) => store.get(`ladders/${ladderId}`) as Data;
 beforeEach(() => {
   store.clear();
   writeLog.length = 0;
+  mockRefund.mockReset();
   mockFinalise.mockReset();
   mockSendNotification.mockReset();
   mockSendNotification.mockResolvedValue(undefined);
@@ -271,7 +275,10 @@ describe("registration close", () => {
       cancelledAt: now,
       cancelledReason: LADDER_CANCELLED_REASON.TOO_FEW_REGISTRATIONS,
     });
-    expect(ladder("L1").entryRefundsDue).toBe(true);
+    expect(mockRefund).toHaveBeenCalledWith({
+      ladder: expect.objectContaining({ ladderId: "L1", entryFee: 10 }),
+      entrantCount: 127,
+    });
     expect(ties("L1")).toHaveLength(0);
   });
 
@@ -287,7 +294,7 @@ describe("registration close", () => {
 
     expect(summary.registrationClosed).toEqual(["L1"]);
     expect(ladder("L1").status).toBe(LADDER_STATUS.REGISTRATION_CLOSED);
-    expect(ladder("L1").entryRefundsDue).toBeUndefined();
+    expect(mockRefund).not.toHaveBeenCalled();
   });
 
   it("counts teams, not players, for doubles", async () => {
@@ -376,7 +383,7 @@ describe("season start", () => {
       id: "season-started-L1-p0000",
     });
     expect(ladder("L1").seasonStartNotificationsSentAt).toBeInstanceOf(Date);
-    expect(ladder("L1").entryRefundsDue).toBeUndefined();
+    expect(mockRefund).not.toHaveBeenCalled();
   });
 
   it("moves every date back once when too few have joined", async () => {
@@ -433,7 +440,10 @@ describe("season start", () => {
       cancelledAt: now,
       cancelledReason: LADDER_CANCELLED_REASON.TOO_FEW_REGISTRATIONS,
     });
-    expect(ladder("L1").entryRefundsDue).toBe(true);
+    expect(mockRefund).toHaveBeenCalledWith({
+      ladder: expect.objectContaining({ ladderId: "L1" }),
+      entrantCount: LADDER_MIN_ENTRANTS_TO_START - 1,
+    });
     expect(sent()[0]).toMatchObject({
       ...getLadderSeasonCancelledNotification({
         name: "North London Ladder",
@@ -795,7 +805,7 @@ describe("playoff generation (singles)", () => {
       playoffBracketSize: 8,
       playoffEntrantCount: 127,
     });
-    expect(ladder("L1").entryRefundsDue).toBeUndefined();
+    expect(mockRefund).not.toHaveBeenCalled();
   });
 
   it("waits until playoffStartsAt", async () => {
@@ -936,7 +946,8 @@ describe("notifications", () => {
     expect(sent()[0]).toMatchObject({
       senderId: "system",
       title: "Ladder cancelled",
-      message: renderDefaultNotification("ladderSeason.registrationCancelled", { ladder: "North London Ladder" }).message,
+      message:
+        "North London Ladder has been cancelled because not enough players signed up before registration closed. If you paid an entry fee, it will be refunded in full, including the 10% platform fee.",
       type: "ladder",
       data: { ladderId: "L1", tab: "Summary" },
     });

@@ -1,5 +1,6 @@
-import { TEAM_JOIN_FAILURE_MESSAGES } from "../../../helpers/teamJoinFailureMessages";
+import { TEAM_ACCOUNT_BLOCKED_MESSAGE } from "../../../helpers/accountStrikes";
 import React, { useCallback, useContext, useState } from "react";
+import { Alert } from "react-native";
 import styled from "styled-components/native";
 import { Ionicons } from "@expo/vector-icons";
 import {
@@ -19,19 +20,21 @@ import { LadderContext } from "../../../context/LadderContext";
 import { PopupContext } from "../../../context/PopupContext";
 import TeamListSkeleton from "../../../components/Skeletons/TeamListSkeleton";
 import { checkLadderEligibility } from "../../../helpers/ladderEligibility";
-import {
-  getLadderEntryShare,
-  isCashLadder,
-  isLadderInactivityRemovedUser,
-} from "@shared/helpers";
-import { formatCurrency } from "../../../helpers/formatCurrency";
-import { useLadderTeamEntry } from "../../../hooks/useLadderTeamEntry";
-import { useSingleFlight } from "../../../hooks/useSingleFlight";
-import type { LadderTeamShareOutcome } from "../../../hooks/useLadderTeamEntry";
+import { isLadderInactivityRemovedUser } from "@shared/helpers";
 
 interface SelectDoublesTeamParams {
   ladder: Ladder;
 }
+
+const TEAM_JOIN_FAILURE_MESSAGES: Record<string, string> = {
+  closed: "Registration for this ladder has closed.",
+  not_open: "Registration for this ladder hasn't opened yet.",
+  full: "This ladder is full.",
+  account_blocked: TEAM_ACCOUNT_BLOCKED_MESSAGE,
+  team_not_found: "This team no longer exists.",
+  team_pending: "Your partner needs to accept before the team can join.",
+  team_incomplete: "A team needs two players before it can join.",
+};
 
 const teamLabel = (team: TeamStats): string =>
   team.teamName?.trim() || (team.team ?? []).join(" & ");
@@ -49,9 +52,7 @@ const SelectDoublesTeam: React.FC = () => {
   const [teams, setTeams] = useState<TeamStats[]>([]);
   const [loading, setLoading] = useState(true);
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
-  const { busy: joining, run } = useSingleFlight();
-  const { payShareAndJoin } = useLadderTeamEntry();
-  const isPaid = isCashLadder(ladder);
+  const [joining, setJoining] = useState(false);
 
   const loadTeams = useCallback(async () => {
     if (!currentUser?.userId) {
@@ -76,77 +77,29 @@ const SelectDoublesTeam: React.FC = () => {
     }, [loadTeams]),
   );
 
-  const selectedTeam =
-    teams.find((team) => team.teamKey === selectedKey) ?? null;
-  const share =
-    isPaid && currentUser?.userId
-      ? getLadderEntryShare({
-          entryFee: ladder.entryFee,
-          playerIds: selectedTeam?.playerIds ?? [currentUser.userId, ""],
-          userId: currentUser.userId,
-        })
-      : null;
+  const selectedTeam = teams.find((team) => team.teamKey === selectedKey) ?? null;
 
-  const goToLadder = () =>
-    navigation.dispatch(
-      StackActions.replace("Ladder", {
-        ladderId: ladder.ladderId,
-        tab: "Matchmaking",
-      }),
-    );
-
-  const handleShareOutcome = (outcome: LadderTeamShareOutcome) => {
-    switch (outcome.status) {
-      case "joined":
-        showBottomToast("Joined the ladder", "success");
-        goToLadder();
-        return;
-      case "awaitingPartner":
-      case "processing":
-        navigation.dispatch(
-          StackActions.replace("LadderTeamEntry", {
-            ladderId: ladder.ladderId,
-          }),
-        );
-        return;
-      case "joinFailed":
-        showBottomToast(
-          `${TEAM_JOIN_FAILURE_MESSAGES[outcome.reason ?? ""] ?? "Couldn't join the ladder."}${
-            outcome.refunded ? " You've both been refunded." : ""
-          }`,
-          "error",
-        );
-        return;
-      case "failed":
-        showBottomToast(outcome.message, "error");
-        return;
-      default:
-        return;
+  const handleJoin = async () => {
+    if (!selectedTeam || joining) return;
+    if (ladder.entryFee > 0) {
+      Alert.alert("Payment", "Paid entry isn't wired up yet.");
+      return;
     }
-  };
-
-  const handleJoin = () =>
-    run(async () => {
-      if (!selectedTeam) return;
-      const removedMember = (selectedTeam.playerIds ?? []).some((userId) =>
-        isLadderInactivityRemovedUser(ladder, userId),
+    const removedMember = (selectedTeam.playerIds ?? []).some((userId) =>
+      isLadderInactivityRemovedUser(ladder, userId),
+    );
+    if (removedMember) {
+      showBottomToast(
+        "A member of this team was removed from this ladder for inactivity, so the team can't join until next season.",
+        "error",
       );
-      if (removedMember) {
-        showBottomToast(
-          "A member of this team was removed from this ladder for inactivity, so the team can't join until next season.",
-          "error",
-        );
-        return;
-      }
+      return;
+    }
+    setJoining(true);
+    try {
       const ineligible = await checkLadderEligibility(ladder);
       if (ineligible) {
         showBottomToast(ineligible, "error");
-        return;
-      }
-      if (isPaid) {
-        handleShareOutcome(
-          await payShareAndJoin(ladder.ladderId, selectedTeam),
-        );
         return;
       }
       const { success, conflict, reason } = await joinLadderAsTeam(
@@ -155,7 +108,12 @@ const SelectDoublesTeam: React.FC = () => {
       );
       if (success) {
         showBottomToast("Joined the ladder", "success");
-        goToLadder();
+        navigation.dispatch(
+          StackActions.replace("Ladder", {
+            ladderId: ladder.ladderId,
+            tab: "Matchmaking",
+          }),
+        );
       } else if (conflict) {
         showBottomToast(
           "A member of this team is already in the ladder.",
@@ -168,7 +126,10 @@ const SelectDoublesTeam: React.FC = () => {
           "error",
         );
       }
-    });
+    } finally {
+      setJoining(false);
+    }
+  };
 
   const renderTeam = (item: TeamStats) => {
     const isPending = item.status === TEAM_STATUS.PENDING;
@@ -272,16 +233,6 @@ const SelectDoublesTeam: React.FC = () => {
       </Body>
 
       <Footer>
-        {share && (
-          <ShareText testID="select-team-share-price">
-            You pay {formatCurrency(share.total, ladder.currencyType)}: your
-            half of the {formatCurrency(ladder.entryFee, ladder.currencyType)}{" "}
-            team entry plus a{" "}
-            {formatCurrency(share.platformFee, ladder.currencyType)} platform
-            fee. Your partner pays their own half, and your team joins once you
-            have both paid.
-          </ShareText>
-        )}
         <JoinButton
           onPress={handleJoin}
           disabled={!selectedTeam || joining}
@@ -290,11 +241,7 @@ const SelectDoublesTeam: React.FC = () => {
           testID="select-team-join"
         >
           <JoinButtonText>
-            {joining
-              ? "Joining…"
-              : share
-                ? `Pay ${formatCurrency(share.total, ladder.currencyType)}`
-                : "Join Ladder"}
+            {joining ? "Joining…" : "Join Ladder"}
           </JoinButtonText>
         </JoinButton>
       </Footer>
@@ -373,20 +320,18 @@ const EmptyText = styled.Text({
 const TeamRow = styled.TouchableOpacity<{
   isSelected: boolean;
   isPending: boolean;
-}>(
-  ({ isSelected, isPending }: { isSelected: boolean; isPending: boolean }) => ({
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
-    paddingVertical: 14,
-    paddingHorizontal: 14,
-    borderRadius: 12,
-    backgroundColor: "#0a1929",
-    borderWidth: 1,
-    borderColor: isSelected ? "#00A2FF" : "#1a2b3d",
-    opacity: isPending ? 0.55 : 1,
-  }),
-);
+}>(({ isSelected, isPending }: { isSelected: boolean; isPending: boolean }) => ({
+  flexDirection: "row",
+  alignItems: "center",
+  gap: 12,
+  paddingVertical: 14,
+  paddingHorizontal: 14,
+  borderRadius: 12,
+  backgroundColor: "#0a1929",
+  borderWidth: 1,
+  borderColor: isSelected ? "#00A2FF" : "#1a2b3d",
+  opacity: isPending ? 0.55 : 1,
+}));
 
 const OpenTeamButton = styled.TouchableOpacity({
   paddingLeft: 4,
@@ -446,13 +391,6 @@ const JoinButton = styled.TouchableOpacity<{ isDisabled: boolean }>(
     opacity: isDisabled ? 0.7 : 1,
   }),
 );
-
-const ShareText = styled.Text({
-  color: "#9fb8c8",
-  fontSize: 12,
-  lineHeight: 17,
-  marginBottom: 10,
-});
 
 const JoinButtonText = styled.Text({
   color: "#ffffff",

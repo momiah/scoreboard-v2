@@ -52,6 +52,7 @@ import type { PrizeLadder } from "courtchamps-shared/helpers";
 
 import { notifyLadderPlayers } from "./notifyLadderPlayers";
 import { buildPrizeAwardUpdate } from "./prizeAwards";
+import { distributeLadderCash } from "./distributeLadderCash";
 
 type Db = admin.firestore.Firestore;
 
@@ -581,7 +582,25 @@ export const completeAndPayLadder = async ({
   if (!("ladder" in result)) return result;
   const { ladder, ties, ...completion } = result;
   if (completion.payouts.length) {
-    await notifyLadderPrizes({ ladder: { ...ladder, ladderId }, payouts: completion.payouts, ties });
+    await distributeLadderCash({
+      ladder: { ...ladder, ladderId },
+      payments: completion.payouts
+        .filter(
+          (payout) =>
+            payout.status === LADDER_PRIZE_PAYOUT_STATUS.PAID &&
+            payout.paid.cash > 0,
+        )
+        .map((payout) => ({
+          payoutId: payout.payoutId,
+          userId: payout.userId,
+          cash: payout.paid.cash,
+        })),
+    });
+    await notifyLadderPrizes({
+      ladder: { ...ladder, ladderId },
+      payouts: completion.payouts,
+      ties,
+    });
     console.log(
       `🏆 [playoffs] ${ladderId} prizes: ${completion.payouts
         .map(

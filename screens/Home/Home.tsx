@@ -50,6 +50,10 @@ import { isInVideoLoadWindow } from "@/helpers/videoLoadWindow";
 import LadderPreRegistrationBanner from "../../components/Home/LadderPreRegistrationBanner";
 import { useLikeVideo } from "@/hooks/useLikeVideo";
 import { useFocusEffect } from "@react-navigation/native";
+const MaestroHarness = __DEV__
+  ? // eslint-disable-next-line @typescript-eslint/no-require-imports
+    require("../../maestro/MaestroHarness").default
+  : null;
 
 // ─── Video Feed Config ────────────────────────────────────────────────────────
 
@@ -249,6 +253,10 @@ const Home = () => {
         >
           <Text style={{ color: "white" }}>Add Player</Text>
         </TouchableOpacity> */}
+
+        {MaestroHarness && currentUser ? (
+          <MaestroHarness currentUser={currentUser} />
+        ) : null}
 
         {currentUser ? (
           <Text style={{ color: "white", marginBottom: 10 }}>

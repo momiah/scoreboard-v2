@@ -45,8 +45,6 @@ const PrizeContenders = ({
           ? Math.floor(cashPool * distribution[index])
           : null;
 
-  const showsCash = hasPrizesDistributed && prizeCash != null;
-
   useEffect(() => {
     if (!isDataLoading && imageLoaded) {
       const timer = setTimeout(() => setShowSkeleton(false), 100);
@@ -65,7 +63,7 @@ const PrizeContenders = ({
         });
       }}
     >
-      <TableCell fixedWidth={showsCash ? 36 : undefined}>
+      <TableCell>
         <TextSkeleton show={showSkeleton} height={16} width={25}>
           {imageLoaded && !showSkeleton ? (
             <Rank>
@@ -77,15 +75,15 @@ const PrizeContenders = ({
         </TextSkeleton>
       </TableCell>
 
-      <PlayerNameCell fill={showsCash}>
+      <PlayerNameCell>
         <TextSkeleton show={showSkeleton} height={16} width={80}>
           {imageLoaded && !showSkeleton ? (
-            <PlayerName numberOfLines={1}>{displayName}</PlayerName>
+            <PlayerName>{displayName}</PlayerName>
           ) : null}
         </TextSkeleton>
       </PlayerNameCell>
 
-      <TableCell fixedWidth={showsCash ? 48 : undefined}>
+      <TableCell>
         <TextSkeleton
           show={showSkeleton}
           height={12}
@@ -101,8 +99,8 @@ const PrizeContenders = ({
           ) : null}
         </TextSkeleton>
       </TableCell>
-      {showsCash && (
-        <TableCell fixedWidth={58}>
+      {hasPrizesDistributed && (
+        <TableCell>
           <TextSkeleton
             show={showSkeleton}
             height={12}
@@ -110,39 +108,29 @@ const PrizeContenders = ({
             style={{ marginBottom: 5 }}
           >
             {imageLoaded && !showSkeleton ? (
-              <StatTitle numberOfLines={1}>Prize</StatTitle>
+              <StatTitle>{prizeCash != null ? "Prize" : "CP"}</StatTitle>
             ) : null}
           </TextSkeleton>
 
-          <TextSkeleton show={showSkeleton} height={16} width={30}>
-            {imageLoaded && !showSkeleton ? (
-              <CashText>{formatCurrency(prizeCash, currencyType)}</CashText>
-            ) : null}
-          </TextSkeleton>
-        </TableCell>
-      )}
-      {hasPrizesDistributed && (
-        <TableCell fixedWidth={showsCash ? 58 : undefined}>
-          <TextSkeleton
-            show={showSkeleton}
-            height={12}
-            width={30}
-            style={{ marginBottom: 5 }}
-          >
-            {imageLoaded && !showSkeleton ? (
-              <StatTitle numberOfLines={1}>CP</StatTitle>
-            ) : null}
-          </TextSkeleton>
+          {prizeCash != null && (
+            <TextSkeleton show={showSkeleton} height={16} width={30}>
+              {imageLoaded && !showSkeleton ? (
+                <CashText>{formatCurrency(prizeCash, currencyType)}</CashText>
+              ) : null}
+            </TextSkeleton>
+          )}
 
           <TextSkeleton show={showSkeleton} height={16} width={20}>
             {imageLoaded && !showSkeleton ? (
-              <PrizeText>+{prizeXP}</PrizeText>
+              <PrizeText>
+                {prizeCash != null ? `+${prizeXP} CP` : `+${prizeXP}`}
+              </PrizeText>
             ) : null}
           </TextSkeleton>
         </TableCell>
       )}
 
-      <TableCell fixedWidth={showsCash ? 36 : undefined}>
+      <TableCell>
         <CircleSkeleton show={showSkeleton} size={30}>
           <PrizeImage
             source={prizeSource}
@@ -160,17 +148,17 @@ const TableRow = styled.TouchableOpacity({
   flexDirection: "row",
 });
 
-const TableCell = styled.View(({ fixedWidth }) => ({
-  ...(fixedWidth ? { width: fixedWidth } : { flex: 1 }),
+const TableCell = styled.View({
+  flex: 1,
   justifyContent: "center",
   alignItems: "center",
   paddingTop: 15,
   paddingBottom: 15,
   borderTopWidth: 1,
   borderColor: "1px solid rgb(9, 33, 62)",
-}));
+});
 
-const PlayerNameCell = styled.View(({ fill }) => ({
+const PlayerNameCell = styled.View({
   flexDirection: "row",
   alignItems: "center",
   justifyContent: "space-between",
@@ -178,9 +166,9 @@ const PlayerNameCell = styled.View(({ fill }) => ({
   paddingBottom: 15,
   paddingRight: 5,
   borderTopWidth: 1,
-  ...(fill ? { flex: 1 } : { width: 130 }),
+  width: 130,
   borderColor: "1px solid rgb(9, 33, 62)",
-}));
+});
 
 const PlayerName = styled.Text({
   fontSize: 14,
@@ -214,17 +202,18 @@ const PrizeImage = styled.Image({
 });
 
 const PrizeText = styled.Text({
-  fontSize: 14,
+  fontSize: 12,
   fontWeight: "bold",
   color: "#2E7D32",
   textAlign: "center",
 });
 
 const CashText = styled.Text({
-  fontSize: 14,
+  fontSize: 12,
   fontWeight: "bold",
   color: "#00A2FF",
   textAlign: "center",
+  marginBottom: 2,
 });
 
 export default PrizeContenders;

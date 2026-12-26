@@ -14,8 +14,6 @@ import { LadderContext } from "../../context/LadderContext";
 import { UserContext } from "../../context/UserContext";
 import { formatCurrency } from "../../helpers/formatCurrency";
 import { checkLadderEligibility } from "../../helpers/ladderEligibility";
-import { useLadderEntryPayment } from "../../hooks/useLadderEntryPayment";
-import { useSingleFlight } from "../../hooks/useSingleFlight";
 
 const screenWidth = Dimensions.get("window").width;
 
@@ -25,9 +23,6 @@ const JOIN_FAILURE_MESSAGES: Record<string, string> = {
   full: "This ladder is full.",
   account_blocked: ACCOUNT_BLOCKED_MESSAGE,
 };
-
-const PAYMENT_PROCESSING_MESSAGE =
-  "Your payment is still processing. Tap Pay again in a moment to take your place.";
 
 interface JoinLadderModalProps {
   modalVisible: boolean;
@@ -43,84 +38,68 @@ const JoinLadderModal: React.FC<JoinLadderModalProps> = ({
   const navigation = useNavigation<NavigationProp<ParamListBase>>();
   const { joinLadder } = useContext(LadderContext);
   const { currentUser } = useContext(UserContext);
-  const { payLadderEntry, refundLadderEntry } = useLadderEntryPayment();
 
   const isPaid = ladder.entryFee > 0;
   const price = getLadderEntryPrice(ladder.entryFee);
   const eligibilityRule = getLadderEligibilityRule(ladder);
 
   const [acceptedTerms, setAcceptedTerms] = useState(false);
-  const { busy: processing, run } = useSingleFlight();
+  const [processing, setProcessing] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [paymentVisible, setPaymentVisible] = useState(false);
   const [confirmationVisible, setConfirmationVisible] = useState(false);
 
   const canJoin = acceptedTerms && !processing;
 
   const resetAndClose = () => {
     setAcceptedTerms(false);
+    setProcessing(false);
     setErrorMessage(null);
+    setPaymentVisible(false);
     setConfirmationVisible(false);
     setModalVisible(false);
   };
 
-  const joinFailureMessage = (reason?: string) =>
-    (reason && JOIN_FAILURE_MESSAGES[reason]) ||
-    "Something went wrong joining the ladder.";
+  const handleJoinFree = async () => {
+    if (!acceptedTerms || processing) return;
+    if (!currentUser?.userId) {
+      setErrorMessage("You need to be signed in to join.");
+      return;
+    }
 
-  const handleJoin = () =>
-    run(async () => {
-      if (!acceptedTerms) return;
-      if (!currentUser?.userId) {
-        setErrorMessage("You need to be signed in to join.");
-        return;
-      }
-
-      setErrorMessage(null);
+    setErrorMessage(null);
+    setProcessing(true);
+    try {
       const ineligible = await checkLadderEligibility(ladder);
       if (ineligible) {
         setErrorMessage(ineligible);
         return;
       }
-
-      let entrantKey: string | null = null;
-      if (isPaid) {
-        const payment = await payLadderEntry({ ladderId: ladder.ladderId });
-        if (payment.status === "cancelled") return;
-        if (payment.status === "failed") {
-          setErrorMessage(payment.message);
-          return;
-        }
-        if (payment.status === "processing") {
-          setErrorMessage(PAYMENT_PROCESSING_MESSAGE);
-          return;
-        }
-        entrantKey = payment.entrantKey;
-      }
-
       const { success, reason } = await joinLadder(
         ladder.ladderId,
         currentUser,
       );
       if (success) {
         setConfirmationVisible(true);
-        return;
-      }
-      if (entrantKey) {
-        const refunded = await refundLadderEntry({
-          ladderId: ladder.ladderId,
-          entrantKey,
-        });
+      } else {
         setErrorMessage(
-          `${joinFailureMessage(reason)} ${
-            refunded
-              ? "Your payment has been refunded in full."
-              : "Your payment will be refunded in full automatically."
-          }`,
+          (reason && JOIN_FAILURE_MESSAGES[reason]) ||
+            "Something went wrong joining the ladder.",
         );
-        return;
       }
-      setErrorMessage(joinFailureMessage(reason));
-    });
+    } finally {
+      setProcessing(false);
+    }
+  };
+
+  const handleActionPress = () => {
+    if (!canJoin) return;
+    if (isPaid) {
+      setPaymentVisible(true);
+    } else {
+      handleJoinFree();
+    }
+  };
 
   const handleStartPlaying = () => {
     resetAndClose();
@@ -218,10 +197,8 @@ const JoinLadderModal: React.FC<JoinLadderModalProps> = ({
           )}
 
           {isPaid && (
-            <PayNote testID="join-ladder-refund-note">
-              You pay now and take your place straight away. If the ladder is
-              cancelled you get everything back; leave before your first match
-              and your entry fee is refunded (the platform fee isn&apos;t).
+            <PayNote>
+              Payment will be processed once request has been accepted
             </PayNote>
           )}
 
@@ -230,12 +207,18 @@ const JoinLadderModal: React.FC<JoinLadderModalProps> = ({
             activeOpacity={0.85}
             disabled={!canJoin}
             isDisabled={!canJoin}
-            onPress={handleJoin}
+            onPress={handleActionPress}
           >
             <ActionButtonText>{actionLabel}</ActionButtonText>
           </ActionButton>
         </ModalContent>
       </ModalContainer>
+
+      <PaymentStubModal
+        visible={paymentVisible}
+        ladder={ladder}
+        onClose={() => setPaymentVisible(false)}
+      />
 
       <JoinConfirmationModal
         visible={confirmationVisible}
@@ -247,6 +230,49 @@ const JoinLadderModal: React.FC<JoinLadderModalProps> = ({
 };
 
 export default JoinLadderModal;
+
+interface PaymentStubModalProps {
+  visible: boolean;
+  ladder: Ladder;
+  onClose: () => void;
+}
+
+const PaymentStubModal: React.FC<PaymentStubModalProps> = ({
+  visible,
+  ladder,
+  onClose,
+}) => (
+  <Modal
+    visible={visible}
+    transparent
+    animationType="fade"
+    onRequestClose={onClose}
+  >
+    <ModalContainer>
+      <CentredContent testID="ladder-payment-stub">
+        <Ionicons name="card-outline" size={40} color="#00A2FF" />
+        <CentredTitle>Payment</CentredTitle>
+        <StubBadge>
+          <StubBadgeText>Coming soon</StubBadgeText>
+        </StubBadge>
+        <CentredBody>
+          Paying{" "}
+          <Highlight>
+            {formatCurrency(
+              getLadderEntryPrice(ladder.entryFee).total,
+              ladder.currencyType,
+            )}
+          </Highlight>{" "}
+          (entry fee plus platform fee) will go through our payment provider.
+          This step isn&apos;t wired up yet.
+        </CentredBody>
+        <ActionButton isDisabled={false} activeOpacity={0.85} onPress={onClose}>
+          <ActionButtonText>Close</ActionButtonText>
+        </ActionButton>
+      </CentredContent>
+    </ModalContainer>
+  </Modal>
+);
 
 interface JoinConfirmationModalProps {
   visible: boolean;
@@ -428,6 +454,19 @@ const CentredBody = styled.Text({
   fontSize: 14,
   lineHeight: 20,
   textAlign: "center",
+});
+
+const StubBadge = styled.View({
+  paddingHorizontal: 10,
+  paddingVertical: 4,
+  borderRadius: 12,
+  backgroundColor: "rgba(0, 162, 255, 0.15)",
+});
+
+const StubBadgeText = styled.Text({
+  color: "#00A2FF",
+  fontSize: 12,
+  fontWeight: "bold",
 });
 
 const ActionButton = styled.TouchableOpacity<{ isDisabled: boolean }>(
