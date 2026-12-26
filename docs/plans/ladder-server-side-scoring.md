@@ -148,7 +148,7 @@ shared. These move or get added there before the functions work starts:
 | New check-in token helpers: `buildLadderCheckInToken` / `verifyLadderCheckInToken` (format, expiry), and a `LADDER_CHECKIN_TOKEN_TTL_SECONDS` constant | Used by the QR flow. The HMAC key stays in functions (Secret Manager); shared only defines the format |
 | `LADDER_CHECKIN_ARRIVAL_MAX_AGE_MINUTES` constant | How recent an arrival must be for a code check-in |
 | `getLadderCheckInCode(token)`: the 6-character rotating code derived from a token | The app shows it under the QR, and the server checks it (decision 2) |
-The two lines in "Rules text" below, added to `src/legal/ladderRules.ts` ("Check-in & no-shows") | Decisions 4 and 12 |
+| The two lines in "Rules text" below, added to `src/legal/ladderRules.ts` ("Check-in & no-shows") | Decisions 4 and 12 |
 | No change to `planLadderGameApproval` / `planDisputeResolution` | Both callables reuse them unchanged |
 
 ### `reportLadderGame`
