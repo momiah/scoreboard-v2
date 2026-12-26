@@ -28,7 +28,6 @@ import {
   useFocusEffect,
 } from "@react-navigation/native";
 import { GameContext } from "../../context/GameContext";
-import AsyncStorage from "@react-native-async-storage/async-storage";
 import MedalDisplay from "../../components/performance/MedalDisplay";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import ProfileActivity from "../../components/Profiles/ProfileActivity";
@@ -68,6 +67,7 @@ const UserProfile = () => {
     getUserById,
     getGlobalRank,
     currentUser,
+    reloadCurrentUser,
     profileViewCount,
     getCountryRank,
   } = useContext(UserContext);
@@ -100,13 +100,7 @@ const UserProfile = () => {
         const personalProfile = await getUserById(currentUser?.userId);
         setProfile(personalProfile);
       } else {
-        const userId = await AsyncStorage.getItem("userId");
-        if (userId) {
-          const personalProfile = await getUserById(userId);
-          setProfile(personalProfile);
-        } else {
-          setProfile(null);
-        }
+        setProfile(await reloadCurrentUser());
       }
     } catch (error) {
       console.error("Profile load error:", error);

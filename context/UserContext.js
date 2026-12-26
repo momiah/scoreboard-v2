@@ -4,6 +4,7 @@ import React, {
   useEffect,
   useContext,
   useCallback,
+  useRef,
 } from "react";
 
 import {
@@ -24,7 +25,7 @@ import {
 import { db, auth } from "../services/firebase.config";
 import { deleteUser } from "firebase/auth";
 
-import { Alert } from "react-native";
+import { Alert, AppState } from "react-native";
 
 import { PopupContext } from "./PopupContext";
 import AsyncStorage from "@react-native-async-storage/async-storage";
@@ -36,6 +37,7 @@ import {
 } from "../devFunctions/firebaseFunctions";
 import { AppEventsLogger } from "react-native-fbsdk-next";
 import { formatDisplayName } from "@/helpers/formatDisplayName";
+import { loadStoredUser } from "@/helpers/loadStoredUser";
 
 const NOTIFICATIONS_PAGE_SIZE = 100;
 
@@ -57,23 +59,46 @@ const UserProvider = ({ children }) => {
   const [unreadNotificationCount, setUnreadNotificationCount] = useState(0);
   const [chatSummaries, setChatSummaries] = useState([]);
 
-  useEffect(() => {
-    const loadInitialUser = async () => {
-      try {
-        const userId = await AsyncStorage.getItem("userId");
-        if (userId) {
-          const userData = await getUserById(userId);
-          setCurrentUser(userData);
-        }
-      } catch (error) {
-        console.error("Initial user load failed:", error);
-      } finally {
-        setAuthInitializing(false);
-      }
-    };
+  const currentUserRef = useRef(null);
+  currentUserRef.current = currentUser;
+  const storedUserLoadRef = useRef(null);
 
-    loadInitialUser();
+  const reloadCurrentUser = useCallback(() => {
+    if (storedUserLoadRef.current) return storedUserLoadRef.current;
+    const load = (async () => {
+      try {
+        const result = await loadStoredUser({
+          getStoredUserId: () => AsyncStorage.getItem("userId"),
+          fetchUser: getUserById,
+        });
+        if (result.status !== "loaded") return null;
+        const stillStored = await AsyncStorage.getItem("userId");
+        if (stillStored !== result.user.userId) return null;
+        setCurrentUser(result.user);
+        return result.user;
+      } catch (error) {
+        console.error("Stored user reload failed:", error);
+        return null;
+      } finally {
+        storedUserLoadRef.current = null;
+      }
+    })();
+    storedUserLoadRef.current = load;
+    return load;
   }, []);
+
+  useEffect(() => {
+    reloadCurrentUser().finally(() => setAuthInitializing(false));
+  }, [reloadCurrentUser]);
+
+  useEffect(() => {
+    const subscription = AppState.addEventListener("change", (state) => {
+      if (state === "active" && !currentUserRef.current) {
+        reloadCurrentUser();
+      }
+    });
+    return () => subscription.remove();
+  }, [reloadCurrentUser]);
 
   useEffect(() => {
     let unsubscribe;
@@ -886,6 +911,7 @@ const UserProvider = ({ children }) => {
         // Authentication and user management
         currentUser,
         setCurrentUser,
+        reloadCurrentUser,
         authInitializing,
         Logout,
         isLoggingOut,
