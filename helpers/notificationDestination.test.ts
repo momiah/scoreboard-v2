@@ -1,5 +1,9 @@
 import { notificationTypes } from "@shared";
 import {
+  LADDER_PRIZE_BANK_DETAILS_NOTIFICATION_ACTION,
+  LADDER_TEAM_ENTRY_NOTIFICATION_ACTION,
+} from "@shared/types";
+import {
   getNotificationDestination,
   openPushNotification,
 } from "./notificationDestination";
@@ -51,6 +55,77 @@ describe("getNotificationDestination", () => {
     expect(
       getNotificationDestination(notificationTypes.ACTION.INVITE.CLUB, {
         clubId: "club-1",
+      }),
+    ).toBeNull();
+  });
+});
+
+describe("ladder notifications", () => {
+  const LADDER = notificationTypes.INFORMATION.LADDER.TYPE;
+
+  it("opens the ladder on its tab, highlighting the match", () => {
+    expect(
+      getNotificationDestination(LADDER, {
+        ladderId: "l-1",
+        tab: "Summary",
+        matchId: "m-1",
+      }),
+    ).toEqual({
+      route: "Ladder",
+      params: { ladderId: "l-1", tab: "Summary", highlightMatchId: "m-1" },
+    });
+  });
+
+  it("opens a playoff tie screen for a notification on the Playoffs tab", () => {
+    expect(
+      pushTarget({
+        type: LADDER,
+        ladderId: "l-1",
+        tieId: "r1-s0",
+        tab: "Playoffs",
+      }),
+    ).toEqual({
+      name: "Competitions",
+      params: {
+        screen: "PlayoffMatchDetails",
+        params: { ladderId: "l-1", tieId: "r1-s0" },
+        initial: false,
+      },
+    });
+  });
+
+  it("opens the team entry screen for a partner's pay-your-share notification", () => {
+    expect(
+      pushTarget({
+        type: LADDER,
+        ladderId: "l-1",
+        tab: "Summary",
+        action: LADDER_TEAM_ENTRY_NOTIFICATION_ACTION,
+      }),
+    ).toEqual({
+      name: "Competitions",
+      params: {
+        screen: "LadderTeamEntry",
+        params: { ladderId: "l-1" },
+        initial: false,
+      },
+    });
+  });
+
+  it("opens Prize Bank Details for a winner asked to add their bank details", () => {
+    expect(
+      getNotificationDestination(LADDER, {
+        ladderId: "l-1",
+        tab: "Summary",
+        action: LADDER_PRIZE_BANK_DETAILS_NOTIFICATION_ACTION,
+      }),
+    ).toEqual({ route: "PrizeBankDetails", params: {} });
+  });
+
+  it("has no destination for a team entry notice without a ladder", () => {
+    expect(
+      getNotificationDestination(LADDER, {
+        action: LADDER_TEAM_ENTRY_NOTIFICATION_ACTION,
       }),
     ).toBeNull();
   });

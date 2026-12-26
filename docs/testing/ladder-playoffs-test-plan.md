@@ -286,7 +286,7 @@ game, and the other tie in the round is finished by `mockFinishCompanionTie`.
 | `ladder-playoffs-guide-button`, `-guide-pages` | 6.10j |
 | `ladder-playoffs-through-and-ready` | 6.32, 6.33 |
 | `ladder-playoffs-tie-wording` | 6.34 |
-| `ladder-summary-prize-pool`, `ladder-join-fee-on-top`, `ladder-join-payment-stub`, `ladder-match-lobby-address`, `ladder-post-match-court-time` | Prize pool, entry fee on top, address, court-time hint |
+| `ladder-summary-prize-pool`, `ladder-join-fee-on-top`, `ladder-join-paid-singles-without-stripe-keys`, `ladder-match-lobby-address`, `ladder-post-match-court-time` | Prize pool, entry fee on top, address, court-time hint |
 | `ladder-posting-closes-7-days`, `ladder-results-closing-banner`, `ladder-results-closed` | 7.1, 7.2, 7.2a |
 | `ladder-no-show-opponent-arrived` | 8.4 |
 

@@ -34,13 +34,13 @@ import {
   getLadderSeasonStartStep,
   getLadderSeasonStartUpdate,
   getLadderSeasonStartedVars,
+  isCashLadder,
   isLadderSeasonStartDue,
   isLadderSeasonStarted,
   isLadderStandingsFinal,
 } from "courtchamps-shared/helpers";
 import type { LadderPlayoffEntrant } from "courtchamps-shared/helpers";
 
-import { refundLadderEntryFees } from "./helpers/refundLadderEntryFees";
 import { finaliseLadderStandings } from "./helpers/finaliseLadderStandings";
 import { notifyLadderPlayers } from "./helpers/notifyLadderPlayers";
 import { processLadderInactivity } from "./helpers/ladderInactivity";
@@ -503,11 +503,12 @@ const cancelLadder = async ({
       status: LADDER_STATUS.CANCELLED,
       cancelledAt: now,
       cancelledReason: LADDER_CANCELLED_REASON.TOO_FEW_REGISTRATIONS,
+      ...(isCashLadder(ladder) ? { entryRefundsDue: true } : {}),
     });
     return true;
   });
   if (cancelled) {
-    await refundLadderEntryFees({ ladder, entrantCount });
+    console.log(`🚫 ${ladder.ladderId} cancelled with ${entrantCount} entrant(s).`);
     await sendCancellationNotifications({ ladderRef, ladder });
   }
   return cancelled;

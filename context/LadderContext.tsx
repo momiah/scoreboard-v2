@@ -119,7 +119,7 @@ import { assertGameTransition } from "../helpers/assertGameTransition";
 import {
   getLadderRegistrationBlock,
   getTeamRegistrationBlock,
-} from "../helpers/ladderRegistration";
+} from "@shared/helpers";
 import type {
   LadderContextType,
   FetchLaddersOptions,

@@ -45,6 +45,7 @@ export const MAESTRO_JOIN_FIXTURE_USER_IDS = [
 const FIXTURE_TAG = "join";
 const GHOST_TEAM_KEY = "maestro-join-ghost-team";
 const LADDER_SUBCOLLECTIONS = [
+  "entryPayments",
   "ladderMatches",
   "ladderParticipants",
   "ladderTeams",
@@ -64,7 +65,7 @@ export const JOIN_VARIANT = {
 const DAY_MS = 24 * 60 * 60 * 1000;
 const daysFromNow = (days) => new Date(Date.now() + days * DAY_MS);
 
-const partnerA = {
+export const partnerA = {
   userId: MAESTRO_JOIN_PARTNER_A_ID,
   firstName: "Maestro",
   lastName: "PartnerA",
@@ -278,6 +279,7 @@ export const seedLadderJoinFlowDoubles = async ({
     ladderId: MAESTRO_JOIN_DOUBLES_LADDER_ID,
     variant,
     activeTeamKey: activeTeam.teamKey,
+    activeTeam,
   };
 };
 

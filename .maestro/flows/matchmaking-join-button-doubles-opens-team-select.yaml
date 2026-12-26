@@ -1,0 +1,29 @@
+appId: com.courtchamp
+onFlowStart:
+  - runFlow: ../login.yaml
+---
+# A player who isn't on a doubles ladder sees "Join the ladder to post" on the
+# Matchmaking tab, and tapping it opens team selection.
+- runFlow: ../utilities/ladders/near-eligibility-court.yaml
+- runFlow:
+    file: ../utilities/playoffs/harness.yaml
+    env:
+      BUTTON: "maestro-seed-join-doubles-open"
+- runFlow:
+    file: ../utilities/playoffs/open-notifications.yaml
+- extendedWaitUntil:
+    visible: ".*open Maestro Join Doubles on Summary.*"
+    timeout: 15000
+- tapOn: ".*open Maestro Join Doubles on Summary.*"
+- tapOn:
+    id: "ladder-tab-Matchmaking"
+- extendedWaitUntil:
+    visible:
+      id: "matchmaking-post-match"
+      text: "Join the ladder to post"
+    timeout: 20000
+- tapOn:
+    id: "matchmaking-post-match"
+- extendedWaitUntil:
+    visible: "Select Team"
+    timeout: 10000

@@ -81,7 +81,12 @@ import {
   cleanupTeamDisbandTestData,
 } from "./seedTeamDisbandFlow";
 
+import { deletePrizeCashWaiting } from "./seedPrizeCashWaiting";
+
+const MAESTRO_ID_PREFIX = "maestro-";
+
 const LADDER_SUBCOLLECTIONS = [
+  "entryPayments",
   "ladderMatches",
   "ladderParticipants",
   "ladderTeams",
@@ -158,6 +163,7 @@ export const cleanupLadderTestData = async ({
   const playoffs = await cleanupLadderPlayoffsTestData();
   const preRegistrationLaunch = await cleanupPreRegistrationLaunch();
   const join = await cleanupLadderJoinTestData();
+  await deletePrizeCashWaiting({ testUser });
   const seasonStart = await cleanupLadderSeasonStartTestData(testUser);
   const listFilters = await cleanupLadderListFiltersTestData();
   await cleanupLadderEligibilityFixtures({ testUser });
@@ -182,27 +188,28 @@ export const cleanupLadderTestData = async ({
     MAESTRO_CL_LADDER_ID,
   ];
   await Promise.all(notificationLadderIds.map(deleteReportsForLadder));
-  if (testUser?.userId && notificationLadderIds.length) {
-    const notificationsRef = collection(
-      db,
-      "users",
-      testUser.userId,
-      "notifications",
-    );
-    const snap = await getDocs(
-      query(
-        notificationsRef,
-        where("data.ladderId", "in", notificationLadderIds),
+  if (testUser?.userId) {
+    const maestroLadder = (field) => [
+      where(field, ">=", MAESTRO_ID_PREFIX),
+      where(field, "<", `${MAESTRO_ID_PREFIX}\uf8ff`),
+    ];
+    const [notifications, chats] = await Promise.all([
+      getDocs(
+        query(
+          collection(db, "users", testUser.userId, "notifications"),
+          ...maestroLadder("data.ladderId"),
+        ),
       ),
-    );
-    await Promise.all(snap.docs.map((d) => deleteDoc(d.ref)));
-    const chats = await getDocs(
-      query(
-        collection(db, "users", testUser.userId, "chats"),
-        where("ladderId", "in", notificationLadderIds),
+      getDocs(
+        query(
+          collection(db, "users", testUser.userId, "chats"),
+          ...maestroLadder("ladderId"),
+        ),
       ),
+    ]);
+    await Promise.all(
+      [...notifications.docs, ...chats.docs].map((d) => deleteDoc(d.ref)),
     );
-    await Promise.all(chats.docs.map((d) => deleteDoc(d.ref)));
   }
 
   return {
