@@ -234,8 +234,7 @@ check in both sides.
   It does not go on the public match doc. Switching accounts on the same phone
   keeps the UUID, so the described case is caught. Reinstalling or clearing the
   app's data makes a new UUID: this deters, it does not prove. A native vendor
-  id (`expo-application`) can replace the UUID in the next store build (open
-  question 3).
+  id (`expo-application`) can replace the UUID in the next store build (decision 3).
 - **Same-device guard** (decision 4): refuse with `reason: "same_device"` if the
   caller's device hash already checked in a player on the **other side**, on any
   ladder. On a paid ladder (`entryFee > 0`), also refuse if it checked in the
@@ -372,7 +371,7 @@ Each step is its own PR. Every PR carries its own tests and Maestro coverage
 |---|---|---|---|
 | 0 | **Shared PR** (`courtchamps-shared`, branch `claude/ladders-server-side-scoring`): the moves and planners in section 2. The app re-imports `assertGameTransition` / `buildTournamentGameResult` from shared with no behaviour change | User merges, then Claude bakes the pin into the app and `functions/` lockfiles (CLAUDE.md workflow) | Revert the shared PR. The app/functions pins still point at the old commit until re-baked |
 | 1 | **Functions PR**: the callables, `applyLadderGameApproval` extracted from `autoApproveLadderGames`, the HMAC secret, the log-only `onLadderMatchWritten` audit trigger that logs scoring changes without `lastWriter: "server"`. Deploy to production | Emulator tests green. Deployed. Smoke-tested with a staff test account on a test ladder | `firebase functions:delete` the new callables, or redeploy the previous build. Nothing calls them yet |
-| 2 | **App PR + OTA** to `ios-3.1.1` and `android-3.1.1`: LadderContext / disputes service call the callables; device-id helper; rotating QR token; optional update gate. Maestro regression suite green against production functions | The audit trigger shows client-origin scoring writes near zero for an agreed period (for example 7 days), and the error rate on the callables is normal | `eas update:republish` the previous update group on both runtimes. Functions stay deployed and harmless |
+| 2 | **App PR + OTA** to `ios-3.1.1` and `android-3.1.1`: LadderContext / disputes service call the callables; device-id helper; rotating QR token; optional update gate. Maestro regression suite green against production functions | The audit trigger shows client-origin scoring writes at zero for 7 days, or straight away if no ladder has players (decision 10), and the error rate on the callables is normal | `eas update:republish` the previous update group on both runtimes. Functions stay deployed and harmless |
 | 3 | **Rules PR**: section 3, with `firestore-tests` replaying every row that must keep working plus the refused writes. Deploy `firestore:rules` only | `firestore-tests` green. Watch permission-denied errors in the app's logs for 48 h | Redeploy the previous `firestore.rules` from git (`firebase deploy --only firestore:rules`): seconds, no app change |
 | 4 | **Website PR** (optional): admin dispute actions through `resolveLadderDispute` | — | Revert the website deploy. Staff can still write directly |
 | 5 | Remove the audit trigger and the dead client code paths. Update the access-requirements doc's "Known gaps" | — | — |
@@ -493,7 +492,7 @@ kept below for reference.
 | Step | Size | Notes |
 |---|---|---|
 | 0 Shared PR | M | Two moves, three small planners, token helpers, tests |
-| 1 Functions | L | Six callables, an extraction, a secret, an audit trigger, unit and emulator tests |
+| 1 Functions | L | Eight callables (report, approve, three dispute, QR token, check-in, no-show) in `europe-west1` with App Check, an extraction, a secret, an audit trigger, unit and emulator tests |
 | 2 App + OTA | M–L | Call-site swaps keep the outcome shapes. QR token refresh, device id, Maestro seeds/flows |
 | 3 Rules | M | Allow-lists and starting-stats checks; a large `rules.test.js` addition |
 | 4 Website | S | Swap three service functions for one callable |
