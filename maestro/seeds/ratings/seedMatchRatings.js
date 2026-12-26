@@ -176,7 +176,7 @@ const writeNotification = async ({ key, recipientId, opponent, ladderId, matchId
   });
 };
 
-const writeLadderOpenNotification = async ({ testUser, ladderId, ladderName, matchId, tab = "Schedule" }) => {
+export const writeLadderOpenNotification = async ({ testUser, ladderId, ladderName, matchId, tab = "Schedule" }) => {
   await setDoc(doc(db, "users", testUser.userId, "notifications", `maestro-rating-open-${ladderId}`), {
     ...notificationSchema,
     createdAt: new Date(),

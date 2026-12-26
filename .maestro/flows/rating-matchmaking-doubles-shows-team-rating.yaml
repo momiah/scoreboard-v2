@@ -1,0 +1,41 @@
+appId: com.courtchamp
+onFlowStart:
+  - runFlow: ../login.yaml
+---
+- runFlow:
+    file: ../utilities/harness.yaml
+    env:
+      BUTTON: "maestro-seed-rating-matchmaking-doubles"
+- copyTextFrom:
+    id: "maestro-expected-mm-rating-doubles-match"
+- evalScript: ${output.match = maestro.copiedText}
+- copyTextFrom:
+    id: "maestro-expected-mm-rating-doubles-overall"
+- evalScript: ${output.overall = maestro.copiedText}
+
+- tapOn:
+    id: "tab-competitions"
+- tapOn:
+    id: "competitions-notifications-button"
+- extendedWaitUntil:
+    visible: ".*Maestro: open Maestro Matchmaking Rating Doubles Ladder on Matchmaking.*"
+    timeout: 15000
+- tapOn: ".*Maestro: open Maestro Matchmaking Rating Doubles Ladder on Matchmaking.*"
+
+# A doubles post shows the posting pair's team rating.
+- extendedWaitUntil:
+    visible:
+      id: "matchmaking-card-${output.match}-rating-overall"
+    timeout: 15000
+- assertVisible:
+    id: "matchmaking-card-${output.match}-rating"
+- assertVisible: "Team rating"
+- assertVisible:
+    id: "matchmaking-card-${output.match}-rating-overall"
+    text: "${output.overall}"
+- takeScreenshot: matchmaking-rating-doubles
+
+- runFlow:
+    file: ../utilities/harness.yaml
+    env:
+      BUTTON: "maestro-cleanup-rating-test-data"

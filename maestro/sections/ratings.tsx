@@ -5,6 +5,10 @@ import {
   seedMatchRating,
   seedProfileRating,
 } from "../seeds/ratings/seedMatchRatings";
+import {
+  cleanupMatchmakingRatings,
+  seedMatchmakingRatings,
+} from "../seeds/ratings/seedMatchmakingRatings";
 import type { HarnessSection, HarnessSectionProps } from "./types";
 
 const RatingButtons = ({ currentUser }: HarnessSectionProps) => (
@@ -37,11 +41,24 @@ const RatingButtons = ({ currentUser }: HarnessSectionProps) => (
       run={() => seedProfileRating({ testUser: currentUser })}
     />
     <SeedButton
+      id="maestro-seed-rating-matchmaking"
+      label="Rating: Matchmaking"
+      run={() => seedMatchmakingRatings({ testUser: currentUser })}
+    />
+    <SeedButton
+      id="maestro-seed-rating-matchmaking-doubles"
+      label="Rating: Matchmaking Doubles"
+      run={() => seedMatchmakingRatings({ testUser: currentUser, format: "doubles" })}
+    />
+    <SeedButton
       id="maestro-cleanup-rating-test-data"
       label="Clean Rating Data"
       success="Cleaned up"
       failure="Cleanup failed"
-      run={() => cleanupRatingTestData({ testUser: currentUser })}
+      run={async () => {
+        await cleanupRatingTestData({ testUser: currentUser });
+        await cleanupMatchmakingRatings({ testUser: currentUser });
+      }}
     />
   </>
 );
@@ -49,7 +66,10 @@ const RatingButtons = ({ currentUser }: HarnessSectionProps) => (
 const ratings: HarnessSection = {
   id: "ratings",
   Buttons: RatingButtons,
-  cleanup: ({ testUser }) => cleanupRatingTestData({ testUser }),
+  cleanup: async ({ testUser }) => {
+    await cleanupRatingTestData({ testUser });
+    await cleanupMatchmakingRatings({ testUser });
+  },
 };
 
 export default ratings;
