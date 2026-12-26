@@ -21,6 +21,8 @@ import MatchBonusPills, { PILL } from "./MatchBonusPills";
 import { MatchCpTotal } from "./CpBreakdown";
 import { getUserLadderMatchCp } from "../../helpers/ladderMatchCp";
 import type { LadderMatchBonuses } from "@shared/helpers";
+import { RatingBadge } from "../Rating/RatingCard";
+import type { PosterRating } from "../../hooks/useMatchmakingRatings";
 
 const { width: screenWidth } = Dimensions.get("window");
 const isSmallScreen = screenWidth < 400;
@@ -46,6 +48,7 @@ interface MatchCardProps {
   showBestOf?: boolean;
   bonuses?: LadderMatchBonuses | null;
   showCourtFee?: boolean;
+  posterRating?: PosterRating;
   testID?: string;
 }
 
@@ -66,6 +69,7 @@ const MatchCard: React.FC<MatchCardProps> = ({
   showBestOf = true,
   bonuses,
   showCourtFee = true,
+  posterRating,
   testID,
 }) => {
   const place = flat
@@ -271,6 +275,16 @@ const MatchCard: React.FC<MatchCardProps> = ({
             {sideBlock && !resultRow && <SideBottom>{sideBlock}</SideBottom>}
           </TagRow>
           {resultRow}
+          {posterRating ? (
+            <PosterRatingRow testID={testID ? `${testID}-rating` : undefined}>
+              <PosterRatingLabel>{posterRating.label}</PosterRatingLabel>
+              <RatingBadge
+                rating={posterRating.rating}
+                emptyLabel="New"
+                testID={testID ? `${testID}-rating-overall` : undefined}
+              />
+            </PosterRatingRow>
+          ) : null}
         </>
       )}
     </Card>
@@ -278,6 +292,18 @@ const MatchCard: React.FC<MatchCardProps> = ({
 };
 
 export default MatchCard;
+
+const PosterRatingRow = styled.View({
+  flexDirection: "row",
+  justifyContent: "space-between",
+  alignItems: "center",
+  marginTop: 12,
+  paddingTop: 10,
+  borderTopWidth: 1,
+  borderColor: "rgb(26, 28, 54)",
+});
+
+const PosterRatingLabel = styled.Text({ color: "#aaa", fontSize: 12 });
 
 const Card = styled.TouchableOpacity<{ isFlat: boolean }>(
   ({ isFlat }: { isFlat: boolean }) => ({

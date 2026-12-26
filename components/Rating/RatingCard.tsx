@@ -18,14 +18,41 @@ export const ratingColor = (score: number) =>
 
 const MUTED = "#9aa7b4";
 
-export const RatingPill = ({ score, testID }: { score: number | null; testID?: string }) => {
+export const RatingPill = ({
+  score,
+  testID,
+  emptyLabel = "–",
+}: {
+  score: number | null;
+  testID?: string;
+  emptyLabel?: string;
+}) => {
   const color = score === null ? MUTED : ratingColor(score);
   return (
     <Pill style={{ borderColor: color }}>
-      <PillText testID={testID} style={{ color }}>{score ?? "–"}</PillText>
+      <PillText testID={testID} style={{ color }}>{score ?? emptyLabel}</PillText>
     </Pill>
   );
 };
+
+export const RatingBadge = ({
+  rating,
+  testID,
+  emptyLabel,
+}: {
+  rating: Rating;
+  testID?: string;
+  emptyLabel?: string;
+}) => (
+  <Row>
+    <RatingPill score={rating.overall} testID={testID} emptyLabel={emptyLabel} />
+    {rating.overall !== null && rating.band ? (
+      <BandText testID={testID ? `${testID}-band` : undefined} style={{ color: ratingColor(rating.overall) }}>
+        {RATING_BAND_LABELS[rating.band]}
+      </BandText>
+    ) : null}
+  </Row>
+);
 
 export const RatingScore = ({ score, testID }: { score: number | null; testID?: string }) => (
   <ScoreText testID={testID} style={{ color: score === null ? MUTED : ratingColor(score) }}>
@@ -80,14 +107,7 @@ export const RatingCard = ({
     <Card testID={testID}>
       <Row>
         <Strong>{title}</Strong>
-        <Row>
-          <RatingPill score={rating.overall} testID={`${testID}-overall`} />
-          {rated && rating.band ? (
-            <BandText style={{ color: ratingColor(rating.overall as number) }}>
-              {RATING_BAND_LABELS[rating.band]}
-            </BandText>
-          ) : null}
-        </Row>
+        <RatingBadge rating={rating} testID={`${testID}-overall`} />
       </Row>
       {scope ? <Muted style={{ marginTop: 2 }}>{scope}</Muted> : null}
       {!rated ? (
