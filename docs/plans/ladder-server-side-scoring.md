@@ -43,7 +43,7 @@ says otherwise.
 
 Added in the step-0 shared PR, after "Check in at the court for every match…":
 
-- "Bring your own phone, charged, with the app signed in. On a paid ladder, every player checks in on their own phone. On a free ladder, partners may check in on one phone, but never on the same phone as an opponent."
+- "Bring your own phone, charged, with the app signed in. On a paid ladder, every player checks in on their own phone. You cannot use your partner's or opponent's phone to check in on paid ladders. On a free ladder, partners may check in on one phone, but never on the same phone as an opponent."
 - "If you can't check in (QR or code), the match can't be played: ask your opponent to reschedule."
 
 ## What is true today (checked in the code on 2026-12-22, `main` at `f7ae4ea`)
