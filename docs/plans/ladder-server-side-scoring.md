@@ -37,6 +37,7 @@ says otherwise.
 | 9 | No-show walkover winner | The server fills it in. A `reportLadderNoShow` callable creates the report with the walkover winner taken from the match (always the reporting player's side) and sets `noShowReported`. The admin reviews and approves or declines exactly as today |
 | 10 | Wait before the rules step | 7 days with no old-style scoring writes. If no ladder has players at the time, there is nothing to wait for and the rules can follow the OTA straight away |
 | 11 | Region | New callables in `europe-west1`, next to Firestore (`eur3`). The app calls them with `getFunctions(app, "europe-west1")`. Existing functions stay where they are |
+| 12 | A player can't check in (dead phone, no GPS signal, broken camera) | **No workaround: the match isn't played, it's rescheduled.** No "Cannot check in?" button, and no scores sent to support. Check-in is the only proof that both players were at the court, so a way around it would let two players who agree with each other post matches they never played. Rescheduling already works here: the only checks are that no game has been reported and that the new time is in the future. Changes: the check-in screen gets a "Can't check in? Reschedule the match" link that opens the existing reschedule request, and `ladderRules.ts` ("Check-in & no-shows") gets the line "If you can't check in (QR or code), the match can't be played: ask your opponent to reschedule." Maestro: `checkin-cant-check-in-links-to-reschedule.yaml` |
 
 ## What is true today (checked in the code on 2026-12-22, `main` at `f7ae4ea`)
 
