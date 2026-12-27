@@ -37,7 +37,8 @@ const USERS = "users";
  * Resolve a dispute as the system through the same shared path as the
  * website's admin actions: `void` when an evidence request went unanswered
  * (the original game is approved and scored), `discarded` when it's still open
- * as the ladder's standings become final (the game is kept unscored).
+ * as the ladder's standings become final (the game is kept unscored). The
+ * player dispute callable passes its own `actorId` and checks.
  */
 export const resolveDisputeAsSystem = async ({
   db,
@@ -45,18 +46,23 @@ export const resolveDisputeAsSystem = async ({
   nowMs,
   resolution,
   isDue,
+  actorId = DISPUTE_SYSTEM_ACTOR,
 }: {
   db: admin.firestore.Firestore;
   disputeRef: admin.firestore.DocumentReference;
   nowMs: number;
   resolution: DisputeResolution;
-  isDue: (dispute: Dispute) => boolean;
+  isDue: (
+    dispute: Dispute,
+    tx: admin.firestore.Transaction,
+  ) => boolean | Promise<boolean>;
+  actorId?: string;
 }): Promise<Dispute | null> =>
   db.runTransaction(async (tx) => {
     const disputeSnap = await tx.get(disputeRef);
     if (!disputeSnap.exists) return null;
     const dispute = disputeSnap.data() as Dispute;
-    if (!isDue(dispute)) return null;
+    if (!(await isDue(dispute, tx))) return null;
 
     const ladderRef = db.collection(LADDERS).doc(dispute.ladderId);
     const matchRef = ladderRef
@@ -97,7 +103,7 @@ export const resolveDisputeAsSystem = async ({
         .filter((snap) => snap.exists)
         .map((snap) => snap.data() as TeamStats),
       resolution,
-      actorId: DISPUTE_SYSTEM_ACTOR,
+      actorId,
       now,
     });
 

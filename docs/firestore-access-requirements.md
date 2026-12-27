@@ -113,7 +113,9 @@ anyone else's registrant document.
 `mail` (Trigger Email queue), `signupRateLimits`, `deletionTokens` (website delete-account functions), `userRoles` (players read
 their own), `noShowClaims`, `maestroBackups`, `ladders/*/playoffTies` (read
 only), `ladders/*/prizePayouts` (players read their own), `ladders/*/reportCounts`
-(read only), `ladderEligibility` (players read and delete their own), and any
+(read only), `ladderEligibility` (players read and delete their own),
+`ladderMatchCheckIns` (the hashed device each player checked in on, written by
+the `checkInLadderMatch` / `issueLadderCheckInToken` callables), and any
 collection not listed here.
 
 ## Courts and court submissions

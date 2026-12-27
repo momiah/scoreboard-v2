@@ -2,24 +2,14 @@ import { onSchedule } from "firebase-functions/v2/scheduler";
 import * as admin from "firebase-admin";
 
 import { LADDER_MATCH_STATUS } from "courtchamps-shared/types";
-import type {
-  LadderMatch,
-  ScoreboardProfile,
-  TeamStats,
-  UserProfile,
-} from "courtchamps-shared/types";
-import {
-  isLadderMatchPlayFrozen,
-  planLadderGameApproval,
-} from "courtchamps-shared/helpers";
+import type { LadderMatch } from "courtchamps-shared/types";
+import { isLadderMatchPlayFrozen } from "courtchamps-shared/helpers";
 
+import { applyLadderGameApproval } from "./helpers/applyLadderGameApproval";
 import { isDueForAutoApproval } from "./helpers/autoApproveHelpers";
 
 const LADDERS = "ladders";
 const LADDER_MATCHES = "ladderMatches";
-const LADDER_PARTICIPANTS = "ladderParticipants";
-const LADDER_TEAMS = "ladderTeams";
-const USERS = "users";
 
 /**
  * Auto-approves ladder games left pending past the window, then scores them and
@@ -119,68 +109,18 @@ const approveDueGame = (
       return false;
     }
 
-    const playerIds = match.participants ?? [];
-    const teamKeys =
-      (match.teams?.length ?? 0) >= 2
-        ? (match.teams ?? []).map((team) => team.teamKey)
-        : [];
-    const [participantSnaps, userSnaps, teamSnaps] = await Promise.all([
-      Promise.all(
-        playerIds.map((uid) =>
-          transaction.get(ladderRef.collection(LADDER_PARTICIPANTS).doc(uid)),
-        ),
-      ),
-      Promise.all(
-        playerIds.map((uid) => transaction.get(db.collection(USERS).doc(uid))),
-      ),
-      Promise.all(
-        teamKeys.map((key) =>
-          transaction.get(ladderRef.collection(LADDER_TEAMS).doc(key)),
-        ),
-      ),
-    ]);
-
-    const plan = await planLadderGameApproval({
+    const plan = await applyLadderGameApproval({
+      db,
+      tx: transaction,
+      ladderRef,
+      matchRef,
       match,
       gameId,
       actor: { kind: "auto" },
       ladderStatus: ladderSnap.data()?.status,
-      participants: participantSnaps
-        .filter((snap) => snap.exists)
-        .map((snap) => snap.data() as ScoreboardProfile),
-      users: userSnaps
-        .filter((snap) => snap.exists)
-        .map((snap) => snap.data() as UserProfile),
-      ladderTeams: teamSnaps
-        .filter((snap) => snap.exists)
-        .map((snap) => snap.data() as TeamStats),
       now: new Date(),
     });
-    if (!plan.ok) return false;
-
-    plan.participants.forEach((p) => {
-      if (p.userId) {
-        transaction.set(
-          ladderRef.collection(LADDER_PARTICIPANTS).doc(p.userId),
-          p,
-        );
-      }
-    });
-    plan.users.forEach((u) => {
-      if (u.userId) {
-        transaction.update(db.collection(USERS).doc(u.userId), {
-          profileDetail: u.profileDetail,
-        });
-      }
-    });
-    plan.teams.forEach((team) => {
-      transaction.set(
-        ladderRef.collection(LADDER_TEAMS).doc(team.teamKey),
-        team,
-      );
-    });
-    transaction.update(matchRef, plan.matchUpdate as Record<string, unknown>);
-    return true;
+    return plan.ok;
   });
 
 const processMatch = async (
