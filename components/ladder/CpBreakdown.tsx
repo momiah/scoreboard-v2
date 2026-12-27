@@ -1,7 +1,11 @@
 import React from "react";
 import type { ImageSourcePropType } from "react-native";
 import styled from "styled-components/native";
-import { DECISIVE_WIN_MARGIN, getLadderGameCpLines } from "@shared/helpers";
+import {
+  DECISIVE_WIN_MARGIN,
+  formatLadderCpShare,
+  getLadderGameCpLines,
+} from "@shared/helpers";
 import type { LadderGameCpLine } from "@shared/helpers";
 import type { LadderGameCp } from "@shared/types";
 
@@ -49,6 +53,11 @@ const describeLine = (line: LadderGameCpLine, won: boolean): LineView => {
         label: "Ranger",
         detail: `×${line.multiplier}`,
         icon: medalIcons.long_distance,
+      };
+    case "familiarity":
+      return {
+        label: "Familiarity",
+        detail: `played often · ${formatLadderCpShare(line.share ?? 1)} of the CP`,
       };
   }
 };

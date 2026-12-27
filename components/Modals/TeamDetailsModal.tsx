@@ -29,6 +29,7 @@ import MedalProgress from "../performance/MedalProgress";
 import TeamDetailsSkeleton from "../Skeletons/TeamDetailsSkeleton";
 import { LadderTeamRatingCard } from "../Rating/LadderRatingCards";
 import { buildNotification } from "../../helpers/notifications/buildNotification";
+import LadderFamiliarity from "../ladder/LadderFamiliarity";
 
 interface TeamDetailsModalProps {
   // Modal mode (Leagues / Tournaments / tapping a team in standings)
@@ -457,6 +458,13 @@ const TeamDetailsModal: React.FC<TeamDetailsModalProps> = ({
             testID="team-details-cp"
           />
           <StatsBlock team={statsTeam ?? team} useMatchLog />
+          {passedTeam && (
+            <LadderFamiliarity
+              meetings={passedTeam.opponentMeetings}
+              noun="team"
+              testID="team-details-familiarity"
+            />
+          )}
           {ratingLadderId && (statsTeam ?? team).teamKey ? (
             <LadderTeamRatingCard
               ladderId={ratingLadderId}

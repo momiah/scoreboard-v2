@@ -20,6 +20,7 @@ import {
 } from "@shared/helpers";
 import { sortLadderParticipantsByPlacement } from "@shared/helpers/getRankInCompetition";
 import { teamMemberIds } from "../../helpers/ladderTeamMembership";
+import LadderFamiliarity from "../ladder/LadderFamiliarity";
 
 import PrizeDistribution from "./PrizeDistribution";
 import PrizeContenders from "./PrizeContenders";
@@ -429,6 +430,10 @@ const LadderSummary: React.FC<LadderSummaryProps> = ({ ladder }) => {
                   }
                 />
               </PositionCard>
+              <LadderFamiliarity
+                meetings={userTeamRow.team.opponentMeetings}
+                noun="team"
+              />
             </PositionSection>
           )
         : userSummaryRow && (
@@ -444,6 +449,10 @@ const LadderSummary: React.FC<LadderSummaryProps> = ({ ladder }) => {
                   }
                 />
               </PositionCard>
+              <LadderFamiliarity
+                meetings={userSummaryRow.player.opponentMeetings}
+                noun="player"
+              />
             </PositionSection>
           )}
 
